@@ -1,0 +1,256 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AuditLog;
+use App\Models\Equipment;
+use App\Models\Expense;
+use App\Models\ExpenseCategory;
+use App\Models\User;
+use App\Models\WorkLog;
+use App\Services\AuditTrail;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use LogicException;
+use Tests\TestCase;
+
+class AuditLogTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_finance_can_view_audit_history_but_operators_cannot(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $operator = User::factory()->create(['role' => 'operator']);
+        AuditLog::query()->create([
+            'actor_id' => $finance->id,
+            'event' => 'expense.submitted',
+            'auditable_type' => Expense::class,
+            'auditable_id' => 42,
+            'summary' => 'Pengeluaran diajukan',
+            'changes' => ['status' => ['old' => null, 'new' => Expense::STATUS_PENDING]],
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('audit-logs.index'))
+            ->assertOk()
+            ->assertSee('Riwayat aktivitas')
+            ->assertSee('Pengeluaran diajukan')
+            ->assertSee('expense.submitted');
+
+        $this->actingAs($operator)
+            ->get(route('audit-logs.index'))
+            ->assertForbidden();
+
+        auth()->logout();
+        $this->get(route('audit-logs.index'))->assertRedirect(route('login'));
+    }
+
+    public function test_expense_submission_and_review_are_audited_and_rendered_safely(): void
+    {
+        $operator = User::factory()->create(['name' => 'Operator Lapangan', 'role' => 'operator']);
+        $finance = User::factory()->create(['name' => 'Tim Keuangan', 'role' => 'finance']);
+        $category = ExpenseCategory::factory()->create();
+
+        $this->actingAs($operator)
+            ->post(route('expenses.store'), [
+                'expense_category_id' => $category->id,
+                'amount' => 275000,
+                'expense_date' => today()->toDateString(),
+                'description' => 'Pembelian solar',
+                'evidence_missing_reason' => 'Nota tidak tersedia di lokasi.',
+            ])
+            ->assertRedirect(route('expenses.index'));
+
+        $expense = Expense::query()->sole();
+
+        $this->actingAs($finance)
+            ->post(route('expenses.review', $expense), [
+                'status' => Expense::STATUS_REJECTED,
+                'review_note' => '<script>alert("x")</script> Mohon lampirkan nota.',
+            ])
+            ->assertRedirect(route('expenses.index'));
+
+        $this->assertDatabaseCount('audit_logs', 2);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $operator->id,
+            'event' => 'expense.submitted',
+            'auditable_type' => Expense::class,
+            'auditable_id' => $expense->id,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $finance->id,
+            'event' => 'expense.reviewed',
+            'auditable_type' => Expense::class,
+            'auditable_id' => $expense->id,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('audit-logs.index'))
+            ->assertOk()
+            ->assertSee('&lt;script&gt;', false)
+            ->assertDontSee('<script>alert("x")</script>', false);
+    }
+
+    public function test_work_log_submission_and_review_are_audited(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $equipment = Equipment::factory()->create();
+
+        $this->actingAs($operator)
+            ->post(route('work-logs.store'), [
+                'equipment_id' => $equipment->id,
+                'work_date' => today()->toDateString(),
+                'start_time' => '07:00',
+                'end_time' => '17:00',
+                'description' => 'Mengangkut material',
+            ])
+            ->assertRedirect(route('work-logs.index'));
+
+        $workLog = WorkLog::query()->sole();
+
+        $this->actingAs($finance)
+            ->post(route('work-logs.review', $workLog), [
+                'status' => WorkLog::STATUS_APPROVED,
+                'review_note' => 'Jam operasi sudah diverifikasi.',
+            ])
+            ->assertRedirect(route('work-logs.index'));
+
+        $this->assertDatabaseCount('audit_logs', 2);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $operator->id,
+            'event' => 'work_log.submitted',
+            'auditable_type' => WorkLog::class,
+            'auditable_id' => $workLog->id,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $finance->id,
+            'event' => 'work_log.reviewed',
+            'auditable_type' => WorkLog::class,
+            'auditable_id' => $workLog->id,
+        ]);
+    }
+
+    public function test_user_changes_are_audited_without_storing_passwords(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($admin)
+            ->post(route('users.store'), [
+                'name' => 'Operator Baru',
+                'email' => 'operator-baru@example.com',
+                'role' => 'operator',
+                'password' => 'strong-password-123',
+                'password_confirmation' => 'strong-password-123',
+            ])
+            ->assertRedirect(route('users.index'));
+
+        $createdUser = User::query()->where('email', 'operator-baru@example.com')->sole();
+
+        $this->patch(route('users.update', $operator), [
+            'role' => 'finance',
+            'is_active' => '1',
+            'password' => 'replacement-password-123',
+            'password_confirmation' => 'replacement-password-123',
+        ])->assertRedirect(route('users.index'));
+
+        $logs = AuditLog::query()->where('auditable_type', User::class)->orderBy('id')->get();
+
+        $this->assertSame(2, $logs->count());
+        $this->assertSame('user.created', $logs[0]->event);
+        $this->assertSame('user.updated', $logs[1]->event);
+        $this->assertSame($createdUser->id, $logs[0]->auditable_id);
+        $this->assertTrue($logs[1]->changes['password_changed']);
+        $this->assertSame('operator', $logs[1]->changes['role']['old']);
+        $this->assertSame('finance', $logs[1]->changes['role']['new']);
+
+        $serializedLogs = json_encode($logs->toArray(), JSON_THROW_ON_ERROR);
+        $this->assertStringNotContainsString('strong-password-123', $serializedLogs);
+        $this->assertStringNotContainsString('replacement-password-123', $serializedLogs);
+        $this->assertStringNotContainsString('"password"', strtolower($serializedLogs));
+        $this->assertTrue(Hash::check('replacement-password-123', $operator->fresh()->password));
+    }
+
+    public function test_equipment_creation_is_audited(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->post(route('equipment.store'), [
+                'code' => 'DT-14',
+                'name' => 'Dump Truck 14',
+                'type' => 'dump_truck',
+            ])
+            ->assertRedirect(route('equipment.index'));
+
+        $equipment = Equipment::query()->sole();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $finance->id,
+            'event' => 'equipment.created',
+            'auditable_type' => Equipment::class,
+            'auditable_id' => $equipment->id,
+        ]);
+    }
+
+    public function test_sensitive_values_are_removed_from_audit_changes(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+        $subject = User::factory()->create(['role' => 'operator']);
+
+        $log = app(AuditTrail::class)->record(
+            $actor,
+            'user.updated',
+            $subject,
+            'Pengaturan akun diperbarui',
+            [
+                'password' => 'private-password',
+                'details' => [
+                    'access_token' => 'private-token',
+                    'role' => ['old' => 'operator', 'new' => 'finance'],
+                ],
+            ],
+        );
+
+        $this->assertSame([
+            'details' => [
+                'role' => ['old' => 'operator', 'new' => 'finance'],
+            ],
+        ], $log->changes);
+        $this->assertStringNotContainsString('private-password', json_encode($log->changes, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('private-token', json_encode($log->changes, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_audit_records_cannot_be_updated_or_deleted(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+        $log = AuditLog::query()->create([
+            'actor_id' => $actor->id,
+            'event' => 'user.created',
+            'auditable_type' => User::class,
+            'auditable_id' => $actor->id,
+            'summary' => 'Akun dibuat',
+        ]);
+
+        try {
+            $log->update(['summary' => 'Diubah']);
+            $this->fail('Audit record updates should be rejected.');
+        } catch (LogicException $exception) {
+            $this->assertSame('Audit records are immutable.', $exception->getMessage());
+        }
+
+        try {
+            $log->delete();
+            $this->fail('Audit record deletion should be rejected.');
+        } catch (LogicException $exception) {
+            $this->assertSame('Audit records are immutable.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('audit_logs', [
+            'id' => $log->id,
+            'summary' => 'Akun dibuat',
+        ]);
+    }
+}

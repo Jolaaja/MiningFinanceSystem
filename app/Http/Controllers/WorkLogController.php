@@ -6,6 +6,7 @@ use App\Models\Equipment;
 use App\Models\User;
 use App\Models\WorkLog;
 use App\Notifications\SubmissionNotification;
+use App\Services\AuditTrail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,11 +14,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class WorkLogController extends Controller
 {
+    public function __construct(private AuditTrail $auditTrail) {}
+
     public function index(Request $request): View
     {
         /** @var User $user */
@@ -93,6 +98,15 @@ class WorkLogController extends Controller
         return $this->workLogForm(null);
     }
 
+    public function edit(Request $request, WorkLog $workLog): View
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $this->ensureCanEditPending($workLog, $user);
+
+        return $this->workLogForm(null, $workLog);
+    }
+
     public function resubmit(Request $request, WorkLog $workLog): View
     {
         /** @var User $user */
@@ -102,13 +116,21 @@ class WorkLogController extends Controller
         return $this->workLogForm($workLog);
     }
 
-    private function workLogForm(?WorkLog $resubmission): View
+    private function workLogForm(?WorkLog $resubmission, ?WorkLog $editing = null): View
     {
+        $formRecord = $editing ?? $resubmission;
+
         return view('work-logs.create', [
-            'equipment' => Equipment::query()->where('is_active', true)->orderBy('code')->get(),
+            'equipment' => Equipment::query()
+                ->where('is_active', true)
+                ->when($editing !== null, fn (Builder $query) => $query->orWhereKey($editing->equipment_id))
+                ->orderBy('code')
+                ->get(),
             'resubmission' => $resubmission,
-            'hasReusableEvidence' => $resubmission?->evidence_path !== null
-                && Storage::disk('local')->exists($resubmission->evidence_path),
+            'editing' => $editing,
+            'formRecord' => $formRecord,
+            'hasReusableEvidence' => $formRecord?->evidence_path !== null
+                && Storage::disk('local')->exists($formRecord->evidence_path),
         ]);
     }
 
@@ -126,63 +148,212 @@ class WorkLogController extends Controller
         return $this->saveWorkLog($request, $workLog);
     }
 
-    private function saveWorkLog(Request $request, ?WorkLog $resubmission): RedirectResponse
+    public function updatePending(Request $request, WorkLog $workLog): RedirectResponse
     {
+        /** @var User $user */
+        $user = $request->user();
+        $this->ensureCanEditPending($workLog, $user);
+
+        return $this->saveWorkLog($request, null, $workLog);
+    }
+
+    private function saveWorkLog(Request $request, ?WorkLog $resubmission, ?WorkLog $editing = null): RedirectResponse
+    {
+        $source = $editing ?? $resubmission;
+        $equipmentId = $request->input('equipment_id');
+        $selectedEquipment = is_numeric($equipmentId)
+            ? Equipment::query()->find((int) $equipmentId)
+            : null;
+        $usesHourMeter = $selectedEquipment?->uses_hour_meter === true;
+        $meterRules = $usesHourMeter
+            ? ['required', 'numeric', 'decimal:0,1', 'min:0', 'max:999999999.9']
+            : ['prohibited'];
         $validated = $request->validate([
-            'equipment_id' => ['required', 'integer', Rule::exists('equipment', 'id')->where('is_active', true)],
+            'equipment_id' => [
+                'required',
+                'integer',
+                Rule::exists('equipment', 'id')->where(function ($query) use ($editing): void {
+                    $query->where('is_active', true);
+
+                    if ($editing !== null) {
+                        $query->orWhere('id', $editing->equipment_id);
+                    }
+                }),
+            ],
             'work_date' => ['required', 'date', 'before_or_equal:today'],
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'different:start_time'],
             'description' => ['required', 'string', 'max:2000'],
+            'meter_start' => $meterRules,
+            'meter_end' => [...$meterRules, 'gte:meter_start'],
             'evidence' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        $hasReusableEvidence = $resubmission?->evidence_path !== null
-            && Storage::disk('local')->exists($resubmission->evidence_path);
-        $evidencePath = $request->file('evidence')?->store('work-logs', 'local')
-            ?? ($hasReusableEvidence ? $resubmission?->evidence_path : null);
+        if (
+            $usesHourMeter
+            && $selectedEquipment?->current_hour_meter !== null
+            && (float) $validated['meter_start'] < (float) $selectedEquipment->current_hour_meter
+        ) {
+            throw ValidationException::withMessages([
+                'meter_start' => 'Angka hour meter mulai tidak boleh lebih rendah dari catatan terakhir unit.',
+            ]);
+        }
+
         unset($validated['evidence']);
 
         $attributes = [
             ...$validated,
             'user_id' => $request->user()->id,
-            'evidence_path' => $evidencePath,
             'status' => WorkLog::STATUS_PENDING,
             'resubmitted_from_id' => $resubmission?->id,
         ];
 
         /** @var User $user */
         $user = $request->user();
-        DB::transaction(function () use ($resubmission, $user, $attributes): void {
-            if ($resubmission !== null) {
-                $source = WorkLog::query()->lockForUpdate()->findOrFail($resubmission->id);
-                $this->ensureCanResubmit($source, $user);
+        $storedEvidencePath = null;
+
+        try {
+            DB::transaction(function () use ($resubmission, $editing, $request, $user, $attributes, &$storedEvidencePath): void {
+                $evidenceSource = null;
+
+                if ($resubmission !== null) {
+                    $source = WorkLog::query()->lockForUpdate()->findOrFail($resubmission->id);
+                    $this->ensureCanResubmit($source, $user);
+                    $evidenceSource = $source;
+                }
+
+                if ($editing !== null) {
+                    $workLog = WorkLog::query()->lockForUpdate()->findOrFail($editing->id);
+                    $this->ensureCanEditPending($workLog, $user);
+                    $evidenceSource = $workLog;
+                    $previousValues = [
+                        'equipment_id' => $workLog->equipment_id,
+                        'work_date' => $workLog->work_date->toDateString(),
+                        'start_time' => $workLog->start_time,
+                        'end_time' => $workLog->end_time,
+                        'description' => $workLog->description,
+                        'evidence_path' => $workLog->evidence_path,
+                        'meter_start' => $workLog->meter_start,
+                        'meter_end' => $workLog->meter_end,
+                    ];
+                    $attributes['evidence_path'] = $this->storeEvidence(
+                        $request,
+                        $evidenceSource?->evidence_path,
+                        $storedEvidencePath,
+                    );
+
+                    $workLog->update($attributes);
+                    $this->auditTrail->record(
+                        $user,
+                        'work_log.updated',
+                        $workLog,
+                        'Pengajuan aktivitas alat diperbarui',
+                        [
+                            'equipment_id' => ['old' => $previousValues['equipment_id'], 'new' => $workLog->equipment_id],
+                            'work_date' => ['old' => $previousValues['work_date'], 'new' => $workLog->work_date->toDateString()],
+                            'start_time' => ['old' => $previousValues['start_time'], 'new' => $workLog->start_time],
+                            'end_time' => ['old' => $previousValues['end_time'], 'new' => $workLog->end_time],
+                            'description' => ['old' => $previousValues['description'], 'new' => $workLog->description],
+                            'evidence_replaced' => $previousValues['evidence_path'] !== $workLog->evidence_path,
+                            'meter_start' => ['old' => $previousValues['meter_start'], 'new' => $workLog->meter_start],
+                            'meter_end' => ['old' => $previousValues['meter_end'], 'new' => $workLog->meter_end],
+                        ],
+                    );
+                    $equipmentCode = Equipment::query()->whereKey($workLog->equipment_id)->value('code');
+
+                    if (! is_string($equipmentCode)) {
+                        abort(404);
+                    }
+
+                    $financeUsers = User::query()
+                        ->whereIn('role', ['admin', 'finance'])
+                        ->where('is_active', true)
+                        ->get();
+
+                    Notification::send(
+                        $financeUsers,
+                        SubmissionNotification::workLogUpdated($workLog, $user->name, $equipmentCode),
+                    );
+
+                    return;
+                }
+
+                $attributes['evidence_path'] = $this->storeEvidence(
+                    $request,
+                    $evidenceSource?->evidence_path,
+                    $storedEvidencePath,
+                );
+
+                $workLog = WorkLog::create($attributes);
+                $this->auditTrail->record(
+                    $user,
+                    $resubmission === null ? 'work_log.submitted' : 'work_log.resubmitted',
+                    $workLog,
+                    $resubmission === null ? 'Aktivitas alat diajukan' : 'Pengajuan ulang aktivitas alat dikirim',
+                    [
+                        'status' => ['old' => null, 'new' => $workLog->status],
+                        'equipment_id' => ['old' => null, 'new' => $workLog->equipment_id],
+                        'work_date' => ['old' => null, 'new' => $workLog->work_date->toDateString()],
+                        'start_time' => ['old' => null, 'new' => $workLog->start_time],
+                        'end_time' => ['old' => null, 'new' => $workLog->end_time],
+                        'meter_start' => ['old' => null, 'new' => $workLog->meter_start],
+                        'meter_end' => ['old' => null, 'new' => $workLog->meter_end],
+                    ],
+                );
+                $equipmentCode = Equipment::query()->whereKey($workLog->equipment_id)->value('code');
+
+                if (! is_string($equipmentCode)) {
+                    abort(404);
+                }
+
+                $financeUsers = User::query()
+                    ->whereIn('role', ['admin', 'finance'])
+                    ->where('is_active', true)
+                    ->get();
+
+                Notification::send(
+                    $financeUsers,
+                    SubmissionNotification::workLogSubmitted($workLog, $user->name, $equipmentCode),
+                );
+            });
+        } catch (\Throwable $exception) {
+            if (
+                $storedEvidencePath !== null
+                && ! Storage::disk('local')->delete($storedEvidencePath)
+            ) {
+                report(new RuntimeException('Bukti aktivitas alat gagal dibersihkan setelah transaksi dibatalkan.'));
             }
 
-            $workLog = WorkLog::create($attributes);
-            $equipmentCode = Equipment::query()->whereKey($workLog->equipment_id)->value('code');
-
-            if (! is_string($equipmentCode)) {
-                abort(404);
-            }
-
-            $financeUsers = User::query()
-                ->whereIn('role', ['admin', 'finance'])
-                ->where('is_active', true)
-                ->get();
-
-            Notification::send(
-                $financeUsers,
-                SubmissionNotification::workLogSubmitted($workLog, $user->name, $equipmentCode),
-            );
-        });
+            throw $exception;
+        }
 
         return redirect()->route('work-logs.index')->with(
             'success',
-            $resubmission === null
+            $editing !== null
+                ? 'Perubahan aktivitas berhasil disimpan dan dikirim kembali untuk ditinjau.'
+                : ($resubmission === null
                 ? 'Aktivitas alat berhasil dikirim.'
-                : 'Pengajuan ulang berhasil dikirim. Riwayat penolakan sebelumnya tetap tersimpan.',
+                : 'Pengajuan ulang berhasil dikirim. Riwayat penolakan sebelumnya tetap tersimpan.'),
         );
+    }
+
+    private function storeEvidence(Request $request, ?string $existingPath, ?string &$storedPath): ?string
+    {
+        if ($request->hasFile('evidence')) {
+            $path = $request->file('evidence')->store('work-logs', 'local');
+
+            if (! is_string($path)) {
+                throw new RuntimeException('Bukti aktivitas alat gagal disimpan.');
+            }
+
+            $storedPath = $path;
+
+            return $path;
+        }
+
+        return $existingPath !== null && Storage::disk('local')->exists($existingPath)
+            ? $existingPath
+            : null;
     }
 
     public function review(Request $request, WorkLog $workLog): RedirectResponse
@@ -204,12 +375,52 @@ class WorkLogController extends Controller
                 abort(409, 'Aktivitas ini sudah pernah ditinjau.');
             }
 
+            $previousStatus = $lockedWorkLog->status;
             $lockedWorkLog->update([
                 'status' => $validated['status'],
                 'review_note' => $validated['review_note'] ?? null,
                 'reviewed_by' => $request->user()->id,
                 'reviewed_at' => now(),
             ]);
+
+            if ($validated['status'] === WorkLog::STATUS_APPROVED && $lockedWorkLog->meter_end !== null) {
+                $meterEquipment = Equipment::query()->lockForUpdate()->findOrFail($lockedWorkLog->equipment_id);
+                $previousMeter = $meterEquipment->current_hour_meter;
+
+                if (
+                    $previousMeter !== null
+                    && (float) $lockedWorkLog->meter_start < (float) $previousMeter
+                ) {
+                    abort(409, 'Catatan hour meter unit sudah berubah. Periksa kembali angka sebelum menyetujui aktivitas ini.');
+                }
+
+                $meterEquipment->update(['current_hour_meter' => $lockedWorkLog->meter_end]);
+                $this->auditTrail->record(
+                    $request->user(),
+                    'equipment.meter_updated',
+                    $meterEquipment,
+                    'Hour meter unit diperbarui: '.$meterEquipment->code,
+                    [
+                        'current_hour_meter' => [
+                            'old' => $previousMeter,
+                            'new' => $meterEquipment->current_hour_meter,
+                        ],
+                    ],
+                );
+            }
+
+            $this->auditTrail->record(
+                $request->user(),
+                'work_log.reviewed',
+                $lockedWorkLog,
+                $validated['status'] === WorkLog::STATUS_APPROVED
+                    ? 'Aktivitas alat disetujui'
+                    : 'Aktivitas alat ditolak',
+                [
+                    'status' => ['old' => $previousStatus, 'new' => $lockedWorkLog->status],
+                    'review_note' => ['old' => null, 'new' => $lockedWorkLog->review_note],
+                ],
+            );
 
             $lockedWorkLog->operator()->firstOrFail()->notify(
                 SubmissionNotification::workLogReviewed($lockedWorkLog),
@@ -240,5 +451,11 @@ class WorkLogController extends Controller
         abort_unless($user->id === $workLog->user_id, 404);
         abort_if($workLog->status !== WorkLog::STATUS_REJECTED, 409);
         abort_if($workLog->resubmissions()->exists(), 409);
+    }
+
+    private function ensureCanEditPending(WorkLog $workLog, User $user): void
+    {
+        abort_unless($user->id === $workLog->user_id, 404);
+        abort_if($workLog->status !== WorkLog::STATUS_PENDING, 409);
     }
 }

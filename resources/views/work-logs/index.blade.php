@@ -61,19 +61,23 @@
         @else
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Tanggal mulai</th><th>Unit</th><th>Jam / durasi</th><th>Operator</th><th>Kegiatan</th><th>Status</th><th>Bukti / tindakan</th></tr></thead>
+                    <thead><tr><th>Tanggal mulai</th><th>Unit</th><th>Jam / durasi</th><th>Hour meter</th><th>Operator</th><th>Kegiatan</th><th>Status</th><th>Bukti / tindakan</th></tr></thead>
                     <tbody>
                     @foreach ($workLogs as $log)
                         <tr id="work-log-{{ $log->id }}">
                             <td>{{ $log->work_date->format('d M Y') }}</td>
                             <td><strong>{{ $log->equipment->code }}</strong><small>{{ $log->equipment->name }}</small></td>
                             <td>{{ substr($log->start_time, 0, 5) }}–{{ $log->endDate()->format('d M') }} {{ substr($log->end_time, 0, 5) }}<small>{{ $log->durationLabel() }}@if ($log->endsNextDay()) · selesai esok hari @endif</small></td>
+                            <td>@if ($log->meter_start !== null && $log->meter_end !== null){{ $log->meter_start }}–{{ $log->meter_end }} jam<small>Perubahan {{ number_format((float) $log->meter_end - (float) $log->meter_start, 1, ',', '.') }} jam</small>@else<span class="muted">-</span>@endif</td>
                             <td>{{ $log->operator->name }}</td>
                             <td>{{ $log->description }}@if ($log->resubmitted_from_id)<small>Pengajuan ulang · riwayat sebelumnya tersimpan</small>@endif</td>
                             <td><span class="badge badge-{{ $log->status }}">{{ $statuses[$log->status] }}</span>@if ($log->review_note)<small class="review-note">{{ $log->review_note }}</small>@endif</td>
                             <td>
                                 <div class="table-actions">
                                     @if ($log->evidence_path)<a class="text-link" href="{{ route('work-logs.evidence', $log) }}" target="_blank" rel="noopener">Lihat foto</a>@endif
+                                    @if ($log->status === 'pending' && $log->user_id === auth()->id())
+                                        <a class="button button-small button-secondary" href="{{ route('work-logs.edit', $log) }}">Ubah aktivitas</a>
+                                    @endif
                                     @if ($log->status === 'rejected' && $log->user_id === auth()->id() && $log->resubmissions_count === 0)
                                         <a class="button button-small button-secondary" href="{{ route('work-logs.resubmit', $log) }}">Perbaiki &amp; ajukan ulang</a>
                                     @endif

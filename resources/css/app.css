@@ -1133,6 +1133,11 @@ input[type=file] {
     line-height: 1.5;
 }
 
+[data-meter-fields][hidden],
+[data-meter-interval][hidden] {
+    display: none;
+}
+
 .field-error {
     color: #a13e37;
     font-size: 12px;

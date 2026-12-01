@@ -26,6 +26,8 @@ class WorkLogFactory extends Factory
             'start_time' => '07:00',
             'end_time' => '17:00',
             'description' => fake()->sentence(),
+            'meter_start' => null,
+            'meter_end' => null,
             'status' => WorkLog::STATUS_PENDING,
         ];
     }

@@ -11,10 +11,16 @@ Web app internal untuk pencatatan aktivitas alat berat dan pengajuan pengeluaran
 - Pengajuan baru berstatus menunggu; keuangan dapat menyetujui atau menolak dengan catatan.
 - Pencarian dan filter pengeluaran/aktivitas berdasarkan kata kunci, status, unit, kategori, dan rentang tanggal; kondisi filter tetap dipertahankan saat berpindah halaman.
 - Notifikasi dalam aplikasi memberi tahu keuangan tentang pengajuan baru dan operator tentang keputusan serta catatan tinjauan; jumlah belum dibaca diperbarui otomatis.
+- Pemilik dapat memperbaiki pengajuan yang masih menunggu; perubahan tercatat dan keuangan diberi notifikasi untuk meninjau ulang.
 - Pengajuan yang ditolak dapat diperbaiki dan diajukan ulang sebagai catatan baru; riwayat penolakan lama tetap tersimpan.
 - Aktivitas lintas tengah malam menggunakan tanggal mulai sebagai tanggal laporan dan menampilkan durasi serta tanggal selesai.
 - Riwayat aktivitas dan pengeluaran dibatasi untuk pengaju; keuangan dapat melihat seluruh data.
-- Data unit, ringkasan biaya bulanan per kategori/unit/hari, dan unduhan CSV untuk tim keuangan.
+- Data unit dan kategori dapat dinonaktifkan tanpa menghapus transaksi historis.
+- Anggaran bulanan per kategori dibandingkan dengan pengeluaran yang disetujui; dashboard memberi peringatan saat realisasi mendekati atau melewati batas.
+- Pembayaran pengeluaran yang disetujui dicatat terpisah dari keputusan persetujuan, termasuk tanggal dan referensi pembayaran.
+- Unit dengan hour meter dapat dipantau berdasarkan jam operasi; catatan servis memperbarui jadwal perawatan berikutnya.
+- Riwayat audit mencatat perubahan penting dan hanya dapat dilihat oleh administrator atau keuangan.
+- Ringkasan biaya bulanan per kategori/unit/hari dan unduhan CSV untuk tim keuangan.
 - Antarmuka responsif dengan navigasi dan kontrol yang konsisten, serta umpan balik saat formulir sedang diproses.
 
 ## Menjalankan lokal
@@ -70,6 +76,8 @@ Pengujian otomatis memakai SQLite in-memory agar tidak menyentuh database kerja.
 - Buat akun terpisah untuk setiap staf dan bagikan kata sandi sementara melalui kanal yang aman.
 - Uji input, bukti transaksi, penolakan, pengajuan ulang, persetujuan, laporan dan ekspor bersama operator serta keuangan.
 - Uji notifikasi pengajuan baru, keputusan, tautan menuju daftar terkait, dan penanda sudah dibaca untuk setiap peran.
+- Uji pencatatan pembayaran, peringatan anggaran, koreksi pengajuan, dan akses riwayat audit dengan akun yang sesuai.
+- Untuk unit yang memakai hour meter, uji pembacaan awal/akhir, persetujuan aktivitas, pencatatan servis, dan jadwal servis berikutnya.
 - Pastikan tanggal shift lintas tengah malam mengikuti tanggal mulai shift.
 - Latih petugas keuangan untuk meninjau catatan yang menunggu dan menindaklanjuti catatan yang ditolak.
 

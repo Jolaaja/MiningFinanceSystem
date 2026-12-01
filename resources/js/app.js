@@ -42,6 +42,47 @@ document.querySelectorAll('[data-worklog-duration]').forEach((form) => {
     updateDuration();
 });
 
+document.querySelectorAll('[data-hour-meter-select]').forEach((equipmentSelect) => {
+    const form = equipmentSelect.closest('form');
+    const meterFields = form?.querySelector('[data-meter-fields]');
+
+    if (!meterFields) {
+        return;
+    }
+
+    const updateMeterFields = () => {
+        const selectedOption = equipmentSelect.selectedOptions[0];
+        const usesHourMeter = selectedOption?.dataset.usesHourMeter === '1';
+
+        meterFields.hidden = !usesHourMeter;
+        meterFields.querySelectorAll('input').forEach((input) => {
+            input.disabled = !usesHourMeter;
+        });
+    };
+
+    equipmentSelect.addEventListener('change', updateMeterFields);
+    updateMeterFields();
+});
+
+document.querySelectorAll('form[data-meter-settings]').forEach((form) => {
+    const meterToggle = form.querySelector('[data-meter-toggle]');
+    const intervalField = form.querySelector('[data-meter-interval]');
+
+    if (!meterToggle || !intervalField) {
+        return;
+    }
+
+    const updateIntervalField = () => {
+        intervalField.hidden = !meterToggle.checked;
+        intervalField.querySelectorAll('input').forEach((input) => {
+            input.disabled = !meterToggle.checked;
+        });
+    };
+
+    meterToggle.addEventListener('change', updateIntervalField);
+    updateIntervalField();
+});
+
 document.addEventListener('submit', (event) => {
     const form = event.target;
     const submitter = event.submitter;

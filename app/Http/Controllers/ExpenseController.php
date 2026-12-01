@@ -7,6 +7,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\User;
 use App\Notifications\SubmissionNotification;
+use App\Services\AuditTrail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,10 +16,13 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ExpenseController extends Controller
 {
+    public function __construct(private AuditTrail $auditTrail) {}
+
     public function index(Request $request): View
     {
         /** @var User $user */
@@ -35,7 +39,7 @@ class ExpenseController extends Controller
         $search = trim($filters['q'] ?? '');
         $status = $filters['status'] ?? null;
         $expenses = Expense::query()
-            ->with(['category', 'equipment', 'submitter'])
+            ->with(['category', 'equipment', 'submitter', 'payer'])
             ->withCount('resubmissions')
             ->when(! $user->canReviewFinance(), fn (Builder $query) => $query->where('user_id', $user->id))
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
@@ -93,6 +97,15 @@ class ExpenseController extends Controller
         return $this->expenseForm(null);
     }
 
+    public function edit(Request $request, Expense $expense): View
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $this->ensureCanEditPending($expense, $user);
+
+        return $this->expenseForm(null, $expense);
+    }
+
     public function resubmit(Request $request, Expense $expense): View
     {
         /** @var User $user */
@@ -102,14 +115,26 @@ class ExpenseController extends Controller
         return $this->expenseForm($expense);
     }
 
-    private function expenseForm(?Expense $resubmission): View
+    private function expenseForm(?Expense $resubmission, ?Expense $editing = null): View
     {
+        $formRecord = $editing ?? $resubmission;
+
         return view('expenses.create', [
-            'categories' => ExpenseCategory::query()->where('is_active', true)->orderBy('name')->get(),
-            'equipment' => Equipment::query()->where('is_active', true)->orderBy('code')->get(),
+            'categories' => ExpenseCategory::query()
+                ->where('is_active', true)
+                ->when($editing !== null, fn (Builder $query) => $query->orWhereKey($editing->expense_category_id))
+                ->orderBy('name')
+                ->get(),
+            'equipment' => Equipment::query()
+                ->where('is_active', true)
+                ->when($editing !== null && $editing->equipment_id !== null, fn (Builder $query) => $query->orWhereKey($editing->equipment_id))
+                ->orderBy('code')
+                ->get(),
             'resubmission' => $resubmission,
-            'hasReusableEvidence' => $resubmission?->evidence_path !== null
-                && Storage::disk('local')->exists($resubmission->evidence_path),
+            'editing' => $editing,
+            'formRecord' => $formRecord,
+            'hasReusableEvidence' => $formRecord?->evidence_path !== null
+                && Storage::disk('local')->exists($formRecord->evidence_path),
         ]);
     }
 
@@ -127,13 +152,43 @@ class ExpenseController extends Controller
         return $this->saveExpense($request, $expense);
     }
 
-    private function saveExpense(Request $request, ?Expense $resubmission): RedirectResponse
+    public function updatePending(Request $request, Expense $expense): RedirectResponse
     {
-        $hasReusableEvidence = $resubmission?->evidence_path !== null
-            && Storage::disk('local')->exists($resubmission->evidence_path);
+        /** @var User $user */
+        $user = $request->user();
+        $this->ensureCanEditPending($expense, $user);
+
+        return $this->saveExpense($request, null, $expense);
+    }
+
+    private function saveExpense(Request $request, ?Expense $resubmission, ?Expense $editing = null): RedirectResponse
+    {
+        $source = $editing ?? $resubmission;
+        $hasReusableEvidence = $source?->evidence_path !== null
+            && Storage::disk('local')->exists($source->evidence_path);
         $validated = $request->validate([
-            'expense_category_id' => ['required', 'integer', Rule::exists('expense_categories', 'id')->where('is_active', true)],
-            'equipment_id' => ['nullable', 'integer', Rule::exists('equipment', 'id')->where('is_active', true)],
+            'expense_category_id' => [
+                'required',
+                'integer',
+                Rule::exists('expense_categories', 'id')->where(function ($query) use ($editing): void {
+                    $query->where('is_active', true);
+
+                    if ($editing !== null) {
+                        $query->orWhere('id', $editing->expense_category_id);
+                    }
+                }),
+            ],
+            'equipment_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('equipment', 'id')->where(function ($query) use ($editing): void {
+                    $query->where('is_active', true);
+
+                    if ($editing !== null && $editing->equipment_id !== null) {
+                        $query->orWhere('id', $editing->equipment_id);
+                    }
+                }),
+            ],
             'amount' => ['required', 'integer', 'min:1', 'max:999999999999'],
             'expense_date' => ['required', 'date', 'before_or_equal:today'],
             'description' => ['required', 'string', 'max:2000'],
@@ -146,48 +201,152 @@ class ExpenseController extends Controller
             ],
         ]);
 
-        $evidencePath = $request->file('evidence')?->store('expenses', 'local')
-            ?? ($hasReusableEvidence ? $resubmission?->evidence_path : null);
-
         unset($validated['evidence']);
-        if ($evidencePath !== null) {
-            unset($validated['evidence_missing_reason']);
-        }
 
         $attributes = [
             ...$validated,
             'user_id' => $request->user()->id,
-            'evidence_path' => $evidencePath,
             'status' => Expense::STATUS_PENDING,
             'resubmitted_from_id' => $resubmission?->id,
         ];
 
         /** @var User $user */
         $user = $request->user();
-        DB::transaction(function () use ($resubmission, $user, $attributes): void {
-            if ($resubmission !== null) {
-                $source = Expense::query()->lockForUpdate()->findOrFail($resubmission->id);
-                $this->ensureCanResubmit($source, $user);
+        $storedEvidencePath = null;
+
+        try {
+            DB::transaction(function () use ($resubmission, $editing, $request, $user, $attributes, &$storedEvidencePath): void {
+                $evidenceSource = null;
+
+                if ($resubmission !== null) {
+                    $source = Expense::query()->lockForUpdate()->findOrFail($resubmission->id);
+                    $this->ensureCanResubmit($source, $user);
+                    $evidenceSource = $source;
+                }
+
+                if ($editing !== null) {
+                    $expense = Expense::query()->lockForUpdate()->findOrFail($editing->id);
+                    $this->ensureCanEditPending($expense, $user);
+                    $evidenceSource = $expense;
+                    $previousValues = [
+                        'expense_category_id' => $expense->expense_category_id,
+                        'equipment_id' => $expense->equipment_id,
+                        'amount' => $expense->amount,
+                        'expense_date' => $expense->expense_date->toDateString(),
+                        'description' => $expense->description,
+                        'evidence_path' => $expense->evidence_path,
+                        'evidence_missing_reason' => $expense->evidence_missing_reason,
+                    ];
+                    $attributes['evidence_path'] = $this->storeEvidence(
+                        $request,
+                        $evidenceSource?->evidence_path,
+                        $storedEvidencePath,
+                    );
+                    if ($attributes['evidence_path'] !== null) {
+                        unset($attributes['evidence_missing_reason']);
+                    }
+
+                    $expense->update($attributes);
+                    $this->auditTrail->record(
+                        $user,
+                        'expense.updated',
+                        $expense,
+                        'Pengajuan pengeluaran diperbarui',
+                        [
+                            'expense_category_id' => ['old' => $previousValues['expense_category_id'], 'new' => $expense->expense_category_id],
+                            'equipment_id' => ['old' => $previousValues['equipment_id'], 'new' => $expense->equipment_id],
+                            'amount' => ['old' => $previousValues['amount'], 'new' => $expense->amount],
+                            'expense_date' => ['old' => $previousValues['expense_date'], 'new' => $expense->expense_date->toDateString()],
+                            'description' => ['old' => $previousValues['description'], 'new' => $expense->description],
+                            'evidence_replaced' => $previousValues['evidence_path'] !== $expense->evidence_path,
+                            'evidence_missing_reason' => [
+                                'old' => $previousValues['evidence_missing_reason'],
+                                'new' => $expense->evidence_missing_reason,
+                            ],
+                        ],
+                    );
+                    $financeUsers = User::query()
+                        ->whereIn('role', ['admin', 'finance'])
+                        ->where('is_active', true)
+                        ->get();
+
+                    Notification::send(
+                        $financeUsers,
+                        SubmissionNotification::expenseUpdated($expense, $user->name),
+                    );
+
+                    return;
+                }
+
+                $attributes['evidence_path'] = $this->storeEvidence(
+                    $request,
+                    $evidenceSource?->evidence_path,
+                    $storedEvidencePath,
+                );
+                if ($attributes['evidence_path'] !== null) {
+                    unset($attributes['evidence_missing_reason']);
+                }
+
+                $expense = Expense::create($attributes);
+                $this->auditTrail->record(
+                    $user,
+                    $resubmission === null ? 'expense.submitted' : 'expense.resubmitted',
+                    $expense,
+                    $resubmission === null ? 'Pengeluaran diajukan' : 'Pengajuan ulang pengeluaran dikirim',
+                    [
+                        'status' => ['old' => null, 'new' => $expense->status],
+                        'amount' => ['old' => null, 'new' => $expense->amount],
+                        'expense_date' => ['old' => null, 'new' => $expense->expense_date->toDateString()],
+                    ],
+                );
+                $financeUsers = User::query()
+                    ->whereIn('role', ['admin', 'finance'])
+                    ->where('is_active', true)
+                    ->get();
+
+                Notification::send(
+                    $financeUsers,
+                    SubmissionNotification::expenseSubmitted($expense, $user->name),
+                );
+            });
+        } catch (\Throwable $exception) {
+            if (
+                $storedEvidencePath !== null
+                && ! Storage::disk('local')->delete($storedEvidencePath)
+            ) {
+                report(new RuntimeException('Bukti pengeluaran gagal dibersihkan setelah transaksi dibatalkan.'));
             }
 
-            $expense = Expense::create($attributes);
-            $financeUsers = User::query()
-                ->whereIn('role', ['admin', 'finance'])
-                ->where('is_active', true)
-                ->get();
-
-            Notification::send(
-                $financeUsers,
-                SubmissionNotification::expenseSubmitted($expense, $user->name),
-            );
-        });
+            throw $exception;
+        }
 
         return redirect()->route('expenses.index')->with(
             'success',
-            $resubmission === null
+            $editing !== null
+                ? 'Perubahan pengajuan berhasil disimpan dan dikirim kembali untuk ditinjau.'
+                : ($resubmission === null
                 ? 'Pengeluaran dikirim untuk ditinjau.'
-                : 'Pengajuan ulang berhasil dikirim. Riwayat penolakan sebelumnya tetap tersimpan.',
+                : 'Pengajuan ulang berhasil dikirim. Riwayat penolakan sebelumnya tetap tersimpan.'),
         );
+    }
+
+    private function storeEvidence(Request $request, ?string $existingPath, ?string &$storedPath): ?string
+    {
+        if ($request->hasFile('evidence')) {
+            $path = $request->file('evidence')->store('expenses', 'local');
+
+            if (! is_string($path)) {
+                throw new RuntimeException('Bukti pengeluaran gagal disimpan.');
+            }
+
+            $storedPath = $path;
+
+            return $path;
+        }
+
+        return $existingPath !== null && Storage::disk('local')->exists($existingPath)
+            ? $existingPath
+            : null;
     }
 
     public function review(Request $request, Expense $expense): RedirectResponse
@@ -209,6 +368,7 @@ class ExpenseController extends Controller
                 abort(409, 'Pengajuan ini sudah pernah ditinjau.');
             }
 
+            $previousStatus = $lockedExpense->status;
             $lockedExpense->update([
                 'status' => $validated['status'],
                 'review_note' => $validated['review_note'] ?? null,
@@ -216,12 +376,65 @@ class ExpenseController extends Controller
                 'reviewed_at' => now(),
             ]);
 
+            $this->auditTrail->record(
+                $request->user(),
+                'expense.reviewed',
+                $lockedExpense,
+                $validated['status'] === Expense::STATUS_APPROVED
+                    ? 'Pengeluaran disetujui'
+                    : 'Pengeluaran ditolak',
+                [
+                    'status' => ['old' => $previousStatus, 'new' => $lockedExpense->status],
+                    'review_note' => ['old' => null, 'new' => $lockedExpense->review_note],
+                ],
+            );
+
             $lockedExpense->submitter()->firstOrFail()->notify(
                 SubmissionNotification::expenseReviewed($lockedExpense),
             );
         });
 
         return redirect()->route('expenses.index')->with('success', 'Status pengeluaran berhasil diperbarui.');
+    }
+
+    public function markPaid(Request $request, Expense $expense): RedirectResponse
+    {
+        $validated = $request->validate([
+            'paid_date' => ['required', 'date', 'before_or_equal:today'],
+            'payment_reference' => ['required', 'string', 'max:255'],
+        ]);
+
+        DB::transaction(function () use ($expense, $validated, $request): void {
+            $lockedExpense = Expense::query()->lockForUpdate()->findOrFail($expense->id);
+
+            if ($lockedExpense->status !== Expense::STATUS_APPROVED) {
+                abort(409, 'Pembayaran hanya dapat dicatat untuk pengeluaran yang sudah disetujui.');
+            }
+
+            if ($lockedExpense->paid_date !== null) {
+                abort(409, 'Pembayaran pengeluaran ini sudah pernah dicatat.');
+            }
+
+            $lockedExpense->update([
+                'paid_date' => $validated['paid_date'],
+                'payment_reference' => trim($validated['payment_reference']),
+                'paid_by' => $request->user()->id,
+            ]);
+
+            $this->auditTrail->record(
+                $request->user(),
+                'expense.paid',
+                $lockedExpense,
+                'Pembayaran pengeluaran dicatat',
+                [
+                    'payment_status' => ['old' => 'unpaid', 'new' => 'paid'],
+                    'paid_date' => ['old' => null, 'new' => $lockedExpense->paid_date->toDateString()],
+                    'payment_reference' => ['old' => null, 'new' => $lockedExpense->payment_reference],
+                ],
+            );
+        });
+
+        return redirect()->route('expenses.index')->with('success', 'Pembayaran berhasil dicatat.');
     }
 
     public function evidence(Request $request, Expense $expense): BinaryFileResponse
@@ -257,5 +470,11 @@ class ExpenseController extends Controller
         abort_unless($user->id === $expense->user_id, 404);
         abort_if($expense->status !== Expense::STATUS_REJECTED, 409);
         abort_if($expense->resubmissions()->exists(), 409);
+    }
+
+    private function ensureCanEditPending(Expense $expense, User $user): void
+    {
+        abort_unless($user->id === $expense->user_id, 404);
+        abort_if($expense->status !== Expense::STATUS_PENDING, 409);
     }
 }

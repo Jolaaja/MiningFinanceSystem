@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'end_time',
     'description',
     'evidence_path',
+    'meter_start',
+    'meter_end',
     'status',
     'reviewed_by',
     'reviewed_at',
@@ -39,6 +41,8 @@ class WorkLog extends Model
     {
         return [
             'work_date' => 'date',
+            'meter_start' => 'decimal:1',
+            'meter_end' => 'decimal:1',
             'reviewed_at' => 'datetime',
         ];
     }

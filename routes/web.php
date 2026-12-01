@@ -1,9 +1,13 @@
 <?php
 
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EquipmentController;
+use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UserController;
@@ -31,14 +35,23 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::post('/notifikasi/{notification}/buka', [NotificationController::class, 'open'])
         ->name('notifications.open');
 
+    Route::get('/riwayat-aktivitas', [AuditLogController::class, 'index'])
+        ->middleware('can:review-finance')
+        ->name('audit-logs.index');
+
     Route::get('/pengeluaran', [ExpenseController::class, 'index'])->name('expenses.index');
     Route::get('/pengeluaran/baru', [ExpenseController::class, 'create'])->name('expenses.create');
     Route::post('/pengeluaran', [ExpenseController::class, 'store'])->name('expenses.store');
+    Route::get('/pengeluaran/{expense}/ubah', [ExpenseController::class, 'edit'])->name('expenses.edit');
+    Route::put('/pengeluaran/{expense}', [ExpenseController::class, 'updatePending'])->name('expenses.update');
     Route::get('/pengeluaran/{expense}/ajukan-ulang', [ExpenseController::class, 'resubmit'])->name('expenses.resubmit');
     Route::post('/pengeluaran/{expense}/ajukan-ulang', [ExpenseController::class, 'storeResubmission'])->name('expenses.resubmit.store');
     Route::post('/pengeluaran/{expense}/tinjau', [ExpenseController::class, 'review'])
         ->middleware('can:review-finance')
         ->name('expenses.review');
+    Route::post('/pengeluaran/{expense}/pembayaran', [ExpenseController::class, 'markPaid'])
+        ->middleware('can:review-finance')
+        ->name('expenses.payment.store');
     Route::get('/pengeluaran/{expense}/bukti', [ExpenseController::class, 'evidence'])->name('expenses.evidence');
     Route::get('/laporan', ReportController::class)
         ->middleware('can:review-finance')
@@ -47,9 +60,24 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         ->middleware('can:review-finance')
         ->name('reports.export');
 
+    Route::get('/anggaran', [BudgetController::class, 'index'])
+        ->middleware('can:review-finance')
+        ->name('budgets.index');
+    Route::post('/anggaran', [BudgetController::class, 'store'])
+        ->middleware('can:review-finance')
+        ->name('budgets.store');
+    Route::get('/perawatan', [MaintenanceController::class, 'index'])
+        ->middleware('can:review-finance')
+        ->name('maintenance.index');
+    Route::post('/perawatan', [MaintenanceController::class, 'store'])
+        ->middleware('can:review-finance')
+        ->name('maintenance.store');
+
     Route::get('/aktivitas-alat', [WorkLogController::class, 'index'])->name('work-logs.index');
     Route::get('/aktivitas-alat/baru', [WorkLogController::class, 'create'])->name('work-logs.create');
     Route::post('/aktivitas-alat', [WorkLogController::class, 'store'])->name('work-logs.store');
+    Route::get('/aktivitas-alat/{workLog}/ubah', [WorkLogController::class, 'edit'])->name('work-logs.edit');
+    Route::put('/aktivitas-alat/{workLog}', [WorkLogController::class, 'updatePending'])->name('work-logs.update');
     Route::get('/aktivitas-alat/{workLog}/ajukan-ulang', [WorkLogController::class, 'resubmit'])->name('work-logs.resubmit');
     Route::post('/aktivitas-alat/{workLog}/ajukan-ulang', [WorkLogController::class, 'storeResubmission'])->name('work-logs.resubmit.store');
     Route::post('/aktivitas-alat/{workLog}/tinjau', [WorkLogController::class, 'review'])
@@ -60,6 +88,10 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::middleware('can:review-finance')->group(function (): void {
         Route::get('/unit', [EquipmentController::class, 'index'])->name('equipment.index');
         Route::post('/unit', [EquipmentController::class, 'store'])->name('equipment.store');
+        Route::patch('/unit/{equipment}', [EquipmentController::class, 'update'])->name('equipment.update');
+        Route::get('/kategori-pengeluaran', [ExpenseCategoryController::class, 'index'])->name('expense-categories.index');
+        Route::post('/kategori-pengeluaran', [ExpenseCategoryController::class, 'store'])->name('expense-categories.store');
+        Route::patch('/kategori-pengeluaran/{expenseCategory}', [ExpenseCategoryController::class, 'update'])->name('expense-categories.update');
     });
 
     Route::middleware('can:manage-users')->group(function (): void {

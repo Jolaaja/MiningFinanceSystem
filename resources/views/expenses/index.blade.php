@@ -70,7 +70,7 @@
         @else
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Tanggal</th><th>Kategori &amp; keterangan</th><th>Unit</th><th>Pengaju</th><th>Jumlah</th><th>Status</th><th>Bukti / tindakan</th></tr></thead>
+                    <thead><tr><th>Tanggal</th><th>Kategori &amp; keterangan</th><th>Unit</th><th>Pengaju</th><th>Jumlah</th><th>Persetujuan</th><th>Pembayaran</th><th>Bukti / tindakan</th></tr></thead>
                     <tbody>
                     @foreach ($expenses as $expense)
                         <tr id="expense-{{ $expense->id }}">
@@ -81,8 +81,24 @@
                             <td class="amount">Rp {{ number_format($expense->amount, 0, ',', '.') }}</td>
                             <td><span class="badge badge-{{ $expense->status }}">{{ $statuses[$expense->status] }}</span>@if ($expense->review_note)<small class="review-note">{{ $expense->review_note }}</small>@endif</td>
                             <td>
+                                @if ($expense->status === 'approved')
+                                    @if ($expense->paid_date)
+                                        <span class="badge badge-approved">Sudah dibayar</span>
+                                        <small>{{ $expense->paid_date->format('d M Y') }} · {{ $expense->payer?->name ?? 'Pencatat dihapus' }}</small>
+                                        @if ($expense->payment_reference)<small>Ref: {{ $expense->payment_reference }}</small>@endif
+                                    @else
+                                        <span class="badge badge-pending">Belum dibayar</span>
+                                    @endif
+                                @else
+                                    <span class="muted">Belum disetujui</span>
+                                @endif
+                            </td>
+                            <td>
                                 <div class="table-actions">
                                     @if ($expense->evidence_path)<a class="text-link" href="{{ route('expenses.evidence', $expense) }}" target="_blank" rel="noopener">Lihat bukti</a>@endif
+                                    @if ($expense->status === 'pending' && $expense->user_id === auth()->id())
+                                        <a class="button button-small button-secondary" href="{{ route('expenses.edit', $expense) }}">Ubah pengajuan</a>
+                                    @endif
                                     @if ($expense->status === 'rejected' && $expense->user_id === auth()->id() && $expense->resubmissions_count === 0)
                                         <a class="button button-small button-secondary" href="{{ route('expenses.resubmit', $expense) }}">Perbaiki &amp; ajukan ulang</a>
                                     @endif
@@ -93,6 +109,16 @@
                                             <input id="expense-review-note-{{ $expense->id }}" name="review_note" maxlength="1000" placeholder="Catatan penolakan (wajib jika menolak)">
                                             <button class="button button-small button-primary" name="status" value="approved">Setujui</button>
                                             <button class="button button-small button-danger" name="status" value="rejected">Tolak</button>
+                                        </form>
+                                    @endif
+                                    @if ($canReview && $expense->status === 'approved' && $expense->paid_date === null)
+                                        <form method="POST" action="{{ route('expenses.payment.store', $expense) }}" class="review-form">
+                                            @csrf
+                                            <label class="sr-only" for="paid-date-{{ $expense->id }}">Tanggal pembayaran</label>
+                                            <input id="paid-date-{{ $expense->id }}" name="paid_date" type="date" max="{{ today()->toDateString() }}" value="{{ today()->toDateString() }}" required>
+                                            <label class="sr-only" for="payment-reference-{{ $expense->id }}">Referensi pembayaran</label>
+                                            <input id="payment-reference-{{ $expense->id }}" name="payment_reference" maxlength="255" placeholder="Nomor referensi pembayaran" required>
+                                            <button class="button button-small button-primary" type="submit">Catat pembayaran</button>
                                         </form>
                                     @endif
                                 </div>

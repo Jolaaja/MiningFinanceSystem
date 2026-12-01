@@ -22,6 +22,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'reviewed_by',
     'reviewed_at',
     'review_note',
+    'paid_date',
+    'payment_reference',
+    'paid_by',
     'resubmitted_from_id',
 ])]
 class Expense extends Model
@@ -39,6 +42,7 @@ class Expense extends Model
     {
         return [
             'expense_date' => 'date',
+            'paid_date' => 'date',
             'reviewed_at' => 'datetime',
         ];
     }
@@ -61,6 +65,11 @@ class Expense extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function payer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'paid_by');
     }
 
     public function resubmissions(): HasMany

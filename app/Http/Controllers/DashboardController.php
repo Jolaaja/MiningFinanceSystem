@@ -5,11 +5,19 @@ namespace App\Http\Controllers;
 use App\Models\Equipment;
 use App\Models\Expense;
 use App\Models\WorkLog;
+use App\Services\BudgetMonitor;
+use App\Services\MaintenanceSchedule;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 
 class DashboardController extends Controller
 {
+    public function __construct(
+        private BudgetMonitor $budgetMonitor,
+        private MaintenanceSchedule $maintenanceSchedule,
+    ) {}
+
     public function __invoke(): View
     {
         $user = auth()->user();
@@ -26,6 +34,16 @@ class DashboardController extends Controller
 
         return view('dashboard', [
             'canReview' => $canReview,
+            'budgetAlerts' => $canReview
+                ? $this->budgetMonitor->forMonth(CarbonImmutable::now())
+                    ->filter(fn (array $status): bool => $status['status'] !== 'on_track')
+                    ->values()
+                : collect(),
+            'maintenanceAlerts' => $canReview
+                ? $this->maintenanceSchedule->forMeterUnits()
+                    ->filter(fn (array $status): bool => $status['status'] === 'due')
+                    ->values()
+                : collect(),
             'activeEquipmentCount' => Equipment::query()->where('is_active', true)->count(),
             'approvedExpenseTotal' => (clone $monthExpenses)
                 ->where('status', Expense::STATUS_APPROVED)

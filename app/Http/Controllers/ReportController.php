@@ -17,15 +17,18 @@ class ReportController extends Controller
         [$month, $startDate, $endDate] = $this->monthRange($request);
         $approvedExpenses = $this->expensesForPeriod($startDate, $endDate)
             ->where('status', Expense::STATUS_APPROVED);
+        $paidExpenses = (clone $approvedExpenses)->whereNotNull('paid_date');
 
         return view('reports.index', [
             'month' => $month,
             'approvedTotal' => (clone $approvedExpenses)->sum('amount'),
+            'paidTotal' => (clone $paidExpenses)->sum('amount'),
+            'unpaidApprovedTotal' => (clone $approvedExpenses)->whereNull('paid_date')->sum('amount'),
             'pendingCount' => $this->expensesForPeriod($startDate, $endDate)
                 ->where('status', Expense::STATUS_PENDING)
                 ->count(),
             'expenses' => $this->expensesForPeriod($startDate, $endDate)
-                ->with(['category', 'equipment', 'submitter'])
+                ->with(['category', 'equipment', 'submitter', 'payer'])
                 ->latest('expense_date')
                 ->latest('id')
                 ->paginate(25)
@@ -71,6 +74,9 @@ class ReportController extends Controller
                     'Keterangan',
                     'Jumlah (Rp)',
                     'Status',
+                    'Tanggal pembayaran',
+                    'Referensi pembayaran',
+                    'Dicatat oleh',
                     'Alasan tanpa bukti',
                     'Catatan tinjauan',
                 ], ',', '"', '\\');
@@ -79,7 +85,7 @@ class ReportController extends Controller
 
                 $this->expensesForPeriod($startDate, $endDate)
                     ->where('id', '<=', $maximumId ?? 0)
-                    ->with(['category', 'equipment', 'submitter'])
+                    ->with(['category', 'equipment', 'submitter', 'payer'])
                     ->orderBy('expense_date')
                     ->orderBy('id')
                     ->chunk(250, function ($expenses) use ($stream): void {
@@ -92,6 +98,9 @@ class ReportController extends Controller
                                 $this->safeCell($expense->description),
                                 $expense->amount,
                                 ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'][$expense->status],
+                                $expense->paid_date?->format('Y-m-d') ?? '',
+                                $this->safeCell($expense->payment_reference ?? ''),
+                                $this->safeCell($expense->payer?->name ?? ''),
                                 $this->safeCell($expense->evidence_missing_reason ?? ''),
                                 $this->safeCell($expense->review_note ?? ''),
                             ], ',', '"', '\\');

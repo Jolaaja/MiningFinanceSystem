@@ -42,6 +42,48 @@
         </article>
     </section>
 
+    @if ($canReview && $budgetAlerts->isNotEmpty())
+        <section class="panel" aria-labelledby="budget-alerts-heading">
+            <div class="panel-heading">
+                <div>
+                    <h3 id="budget-alerts-heading">Perhatian anggaran bulan ini</h3>
+                    <p class="muted">Dihitung dari pengeluaran yang sudah disetujui. Peringatan tidak memblokir pengajuan.</p>
+                </div>
+                <a class="text-link" href="{{ route('budgets.index', ['month' => now()->format('Y-m')]) }}">Kelola anggaran →</a>
+            </div>
+            @foreach ($budgetAlerts as $status)
+                <div class="alert {{ $status['status'] === 'exceeded' ? 'alert-error' : 'alert-info' }}" role="status">
+                    <strong>{{ $status['status'] === 'exceeded' ? 'Anggaran terlampaui' : ($status['status'] === 'limit_reached' ? 'Batas anggaran tercapai' : 'Mendekati batas anggaran') }} · {{ $status['budget']->category->name }}</strong>
+                    <p>
+                        Terpakai {{ $status['percentage'] }}% (Rp {{ number_format($status['actual'], 0, ',', '.') }})
+                        dari Rp {{ number_format($status['budget']->amount, 0, ',', '.') }}.
+                    </p>
+                </div>
+            @endforeach
+        </section>
+    @endif
+
+    @if ($canReview && $maintenanceAlerts->isNotEmpty())
+        <section class="panel" aria-labelledby="maintenance-alerts-heading">
+            <div class="panel-heading">
+                <div>
+                    <h3 id="maintenance-alerts-heading">Jadwal servis perlu ditindaklanjuti</h3>
+                    <p class="muted">Jatuh tempo dihitung dari angka hour meter dan interval servis per unit.</p>
+                </div>
+                <a class="text-link" href="{{ route('maintenance.index') }}">Lihat jadwal →</a>
+            </div>
+            @foreach ($maintenanceAlerts as $schedule)
+                <div class="alert alert-error" role="status">
+                    <strong>{{ $schedule['equipment']->code }} · {{ $schedule['equipment']->name }}</strong>
+                    <p>
+                        Meter saat ini {{ number_format($schedule['current_meter'], 1, ',', '.') }} jam;
+                        servis berikutnya jatuh tempo pada {{ number_format($schedule['next_service_meter'], 1, ',', '.') }} jam.
+                    </p>
+                </div>
+            @endforeach
+        </section>
+    @endif
+
     <section class="content-grid">
         <article class="panel">
             <div class="panel-heading">

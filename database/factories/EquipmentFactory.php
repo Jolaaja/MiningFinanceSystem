@@ -23,6 +23,9 @@ class EquipmentFactory extends Factory
             'type' => 'dump_truck',
             'plate_number' => fake()->bothify('?? #### ??'),
             'is_active' => true,
+            'uses_hour_meter' => false,
+            'current_hour_meter' => null,
+            'service_interval_hours' => null,
         ];
     }
 }

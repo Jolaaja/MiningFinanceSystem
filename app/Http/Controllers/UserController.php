@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\AuditTrail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,8 @@ use Illuminate\View\View;
 
 class UserController extends Controller
 {
+    public function __construct(private AuditTrail $auditTrail) {}
+
     public function index(): View
     {
         return view('users.index', [
@@ -38,13 +41,26 @@ class UserController extends Controller
             'password' => ['required', 'string', 'min:12', 'confirmed'],
         ]);
 
-        User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'role' => $validated['role'],
-            'password' => $validated['password'],
-            'is_active' => true,
-        ]);
+        DB::transaction(function () use ($validated, $request): void {
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'role' => $validated['role'],
+                'password' => $validated['password'],
+                'is_active' => true,
+            ]);
+
+            $this->auditTrail->record(
+                $request->user(),
+                'user.created',
+                $user,
+                'Akun pengguna dibuat: '.$user->name,
+                [
+                    'role' => ['old' => null, 'new' => $user->role],
+                    'is_active' => ['old' => null, 'new' => $user->is_active],
+                ],
+            );
+        });
 
         return redirect()->route('users.index')->with('success', 'Akun pengguna berhasil dibuat.');
     }
@@ -59,6 +75,8 @@ class UserController extends Controller
 
         DB::transaction(function () use ($request, $user, $validated): void {
             $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
+            $previousRole = $lockedUser->role;
+            $previousActiveStatus = $lockedUser->is_active;
             $isActive = (bool) $validated['is_active'];
             $errors = [];
 
@@ -96,6 +114,17 @@ class UserController extends Controller
             }
 
             $lockedUser->save();
+            $this->auditTrail->record(
+                $request->user(),
+                'user.updated',
+                $lockedUser,
+                'Pengaturan akun diperbarui: '.$lockedUser->name,
+                [
+                    'role' => ['old' => $previousRole, 'new' => $lockedUser->role],
+                    'is_active' => ['old' => $previousActiveStatus, 'new' => $lockedUser->is_active],
+                    'password_changed' => filled($validated['password'] ?? null),
+                ],
+            );
         });
 
         return redirect()->route('users.index')->with('success', 'Pengaturan akun berhasil diperbarui.');

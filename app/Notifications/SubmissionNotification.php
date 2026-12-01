@@ -43,6 +43,17 @@ class SubmissionNotification extends Notification
         );
     }
 
+    public static function expenseUpdated(Expense $expense, string $submitterName): self
+    {
+        return new self(
+            'expense',
+            $expense->id,
+            Expense::STATUS_PENDING,
+            'Pengeluaran diperbarui, perlu ditinjau',
+            $submitterName.' memperbarui pengajuan pengeluaran Rp '.number_format($expense->amount, 0, ',', '.').'.',
+        );
+    }
+
     public static function workLogSubmitted(WorkLog $workLog, string $submitterName, string $equipmentCode): self
     {
         return new self(
@@ -51,6 +62,17 @@ class SubmissionNotification extends Notification
             WorkLog::STATUS_PENDING,
             'Aktivitas alat baru perlu ditinjau',
             $submitterName.' mengirim aktivitas '.$equipmentCode.' untuk tanggal '.$workLog->work_date->format('d M Y').'.',
+        );
+    }
+
+    public static function workLogUpdated(WorkLog $workLog, string $submitterName, string $equipmentCode): self
+    {
+        return new self(
+            'work_log',
+            $workLog->id,
+            WorkLog::STATUS_PENDING,
+            'Aktivitas alat diperbarui, perlu ditinjau',
+            $submitterName.' memperbarui aktivitas '.$equipmentCode.' untuk tanggal '.$workLog->work_date->format('d M Y').'.',
         );
     }
 

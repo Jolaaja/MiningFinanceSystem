@@ -21,7 +21,19 @@
             <div class="stat-icon icon-green">Rp</div>
             <div class="stat-label">Total disetujui</div>
             <div class="stat-value">Rp {{ number_format($approvedTotal, 0, ',', '.') }}</div>
-            <div class="stat-note">Untuk periode {{ \Carbon\Carbon::parse($month.'-01')->translatedFormat('F Y') }}</div>
+            <div class="stat-note">Semua pengeluaran yang disetujui pada periode ini</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-icon icon-green">✓</div>
+            <div class="stat-label">Sudah dibayar</div>
+            <div class="stat-value">Rp {{ number_format($paidTotal, 0, ',', '.') }}</div>
+            <div class="stat-note">Pembayaran yang sudah dicatat</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-icon icon-amber">◷</div>
+            <div class="stat-label">Menunggu pembayaran</div>
+            <div class="stat-value">Rp {{ number_format($unpaidApprovedTotal, 0, ',', '.') }}</div>
+            <div class="stat-note">Sudah disetujui, belum dibayar</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-amber">◷</div>
@@ -66,7 +78,7 @@
         @else
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Tanggal</th><th>Kategori &amp; keterangan</th><th>Unit</th><th>Pengaju</th><th>Jumlah</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Tanggal</th><th>Kategori &amp; keterangan</th><th>Unit</th><th>Pengaju</th><th>Jumlah</th><th>Persetujuan</th><th>Pembayaran</th></tr></thead>
                     <tbody>@foreach ($expenses as $expense)
                         <tr>
                             <td>{{ $expense->expense_date->format('d M Y') }}</td>
@@ -75,6 +87,17 @@
                             <td>{{ $expense->submitter->name }}</td>
                             <td class="amount">Rp {{ number_format($expense->amount, 0, ',', '.') }}</td>
                             <td><span class="badge badge-{{ $expense->status }}">{{ ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'][$expense->status] }}</span></td>
+                            <td>
+                                @if ($expense->status === 'approved' && $expense->paid_date)
+                                    <span class="badge badge-approved">Sudah dibayar</span>
+                                    <small>{{ $expense->paid_date->format('d M Y') }} · {{ $expense->payer?->name ?? 'Pencatat dihapus' }}</small>
+                                    @if ($expense->payment_reference)<small>Ref: {{ $expense->payment_reference }}</small>@endif
+                                @elseif ($expense->status === 'approved')
+                                    <span class="badge badge-pending">Belum dibayar</span>
+                                @else
+                                    <span class="muted">-</span>
+                                @endif
+                            </td>
                         </tr>
                     @endforeach</tbody>
                 </table>
