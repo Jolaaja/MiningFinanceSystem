@@ -1,0 +1,312 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Equipment;
+use App\Models\Expense;
+use App\Models\ExpenseCategory;
+use App\Models\User;
+use App\Models\WorkLog;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class FinanceWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guest_must_sign_in_to_open_the_dashboard(): void
+    {
+        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->get(route('login'))->assertOk()->assertSee('Selamat datang');
+    }
+
+    public function test_valid_credentials_sign_the_user_in(): void
+    {
+        $user = User::factory()->create(['email' => 'operator@example.com']);
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_login_limits_failed_attempts_per_email_and_ip(): void
+    {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->post(route('login.store'), [
+                'email' => 'unknown@example.com',
+                'password' => 'incorrect-password',
+            ])->assertRedirect();
+        }
+
+        $this->post(route('login.store'), [
+            'email' => 'unknown@example.com',
+            'password' => 'incorrect-password',
+        ])->assertStatus(429);
+    }
+
+    public function test_operator_can_submit_expense_and_finance_can_approve_it(): void
+    {
+        $this->freezeTime();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $category = ExpenseCategory::factory()->create();
+        $equipment = Equipment::factory()->create();
+
+        $this->actingAs($operator)
+            ->post(route('expenses.store'), [
+                'expense_category_id' => $category->id,
+                'equipment_id' => $equipment->id,
+                'amount' => 275000,
+                'expense_date' => today()->toDateString(),
+                'description' => 'Solar unit untuk operasional',
+                'evidence_missing_reason' => 'Transaksi tunai tanpa nota di lokasi.',
+                'status' => Expense::STATUS_APPROVED,
+                'user_id' => $finance->id,
+                'reviewed_by' => $finance->id,
+            ])
+            ->assertRedirect(route('expenses.index'));
+
+        $expense = Expense::query()->sole();
+        $this->assertSame(Expense::STATUS_PENDING, $expense->status);
+        $this->assertSame($operator->id, $expense->user_id);
+        $this->assertNull($expense->reviewed_by);
+
+        $this->actingAs($finance)
+            ->post(route('expenses.review', $expense), ['status' => Expense::STATUS_APPROVED])
+            ->assertRedirect(route('expenses.index'));
+
+        $this->assertDatabaseHas('expenses', [
+            'id' => $expense->id,
+            'status' => Expense::STATUS_APPROVED,
+            'reviewed_by' => $finance->id,
+            'amount' => 275000,
+            'evidence_missing_reason' => 'Transaksi tunai tanpa nota di lokasi.',
+        ]);
+
+        $this->get(route('dashboard'))->assertOk()->assertSee('275.000');
+    }
+
+    public function test_operator_cannot_review_expense_or_view_another_operators_expense(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $otherOperator = User::factory()->create(['role' => 'operator']);
+        $expense = Expense::factory()->create([
+            'user_id' => $otherOperator->id,
+            'description' => 'Keterangan milik operator lain',
+            'evidence_path' => 'expenses/private-proof.jpg',
+        ]);
+
+        $this->actingAs($operator)
+            ->get(route('expenses.index'))
+            ->assertOk()
+            ->assertDontSee('Keterangan milik operator lain');
+
+        $this->post(route('expenses.review', $expense), ['status' => Expense::STATUS_APPROVED])
+            ->assertForbidden();
+
+        $this->get(route('expenses.evidence', $expense))->assertNotFound();
+
+        $this->assertSame(Expense::STATUS_PENDING, $expense->fresh()->status);
+    }
+
+    public function test_invalid_status_filters_are_rejected_on_expense_and_work_log_lists(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->get(route('expenses.index', ['status' => 'unexpected']))
+            ->assertSessionHasErrors('status');
+
+        $this->get(route('work-logs.index', ['status' => ['pending', 'approved']]))
+            ->assertSessionHasErrors('status');
+    }
+
+    public function test_user_supplied_expense_description_is_escaped_in_the_html_response(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        Expense::factory()->create([
+            'user_id' => $operator->id,
+            'description' => '<script>alert("xss")</script>',
+        ]);
+
+        $this->actingAs($operator)
+            ->get(route('expenses.index'))
+            ->assertOk()
+            ->assertSee('&lt;script&gt;', false)
+            ->assertDontSee('<script>alert("xss")</script>', false);
+    }
+
+    public function test_expense_without_photo_requires_a_reason(): void
+    {
+        $this->freezeTime();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $category = ExpenseCategory::factory()->create();
+
+        $this->actingAs($operator)
+            ->get(route('expenses.create'))
+            ->assertOk()
+            ->assertSee('Alasan tanpa foto bukti')
+            ->assertSee('wajib jika tersedia');
+
+        $this->actingAs($operator)
+            ->from(route('expenses.create'))
+            ->post(route('expenses.store'), [
+                'expense_category_id' => $category->id,
+                'amount' => 50000,
+                'expense_date' => today()->toDateString(),
+                'description' => 'Pembelian air minum',
+            ])
+            ->assertSessionHasErrors('evidence_missing_reason');
+
+        $this->assertDatabaseCount('expenses', 0);
+    }
+
+    public function test_expense_with_photo_does_not_require_a_missing_evidence_reason(): void
+    {
+        Storage::fake('local');
+        $this->freezeTime();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $category = ExpenseCategory::factory()->create();
+
+        $this->actingAs($operator)
+            ->post(route('expenses.store'), [
+                'expense_category_id' => $category->id,
+                'amount' => 50000,
+                'expense_date' => today()->toDateString(),
+                'description' => 'Pembelian dengan nota',
+                'evidence' => UploadedFile::fake()->image('nota.png'),
+            ])
+            ->assertRedirect(route('expenses.index'));
+
+        $expense = Expense::query()->sole();
+
+        $this->assertTrue(Storage::disk('local')->exists($expense->evidence_path));
+        $this->assertNull($expense->evidence_missing_reason);
+        $this->get(route('expenses.evidence', $expense))
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+    }
+
+    public function test_rejected_expense_requires_a_reason_and_completed_review_cannot_be_changed(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $expense = Expense::factory()->create();
+
+        $this->actingAs($finance)
+            ->from(route('expenses.index'))
+            ->post(route('expenses.review', $expense), ['status' => Expense::STATUS_REJECTED])
+            ->assertSessionHasErrors('review_note');
+
+        $this->post(route('expenses.review', $expense), [
+            'status' => Expense::STATUS_REJECTED,
+            'review_note' => 'Mohon lampirkan bukti pembelian.',
+        ])->assertRedirect(route('expenses.index'));
+
+        $this->post(route('expenses.review', $expense), ['status' => Expense::STATUS_APPROVED])
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('expenses', [
+            'id' => $expense->id,
+            'status' => Expense::STATUS_REJECTED,
+            'review_note' => 'Mohon lampirkan bukti pembelian.',
+        ]);
+    }
+
+    public function test_operator_can_submit_work_log_with_valid_times(): void
+    {
+        $this->freezeTime();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $equipment = Equipment::factory()->create();
+
+        $this->actingAs($operator)
+            ->post(route('work-logs.store'), [
+                'equipment_id' => $equipment->id,
+                'work_date' => today()->toDateString(),
+                'start_time' => '07:00',
+                'end_time' => '17:00',
+                'description' => 'Pengangkutan material area utara',
+            ])
+            ->assertRedirect(route('work-logs.index'));
+
+        $this->assertDatabaseHas('work_logs', [
+            'equipment_id' => $equipment->id,
+            'user_id' => $operator->id,
+            'status' => WorkLog::STATUS_PENDING,
+            'description' => 'Pengangkutan material area utara',
+        ]);
+    }
+
+    public function test_operator_cannot_submit_work_log_with_end_time_before_start_time(): void
+    {
+        $this->freezeTime();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $equipment = Equipment::factory()->create();
+
+        $this->actingAs($operator)
+            ->from(route('work-logs.create'))
+            ->post(route('work-logs.store'), [
+                'equipment_id' => $equipment->id,
+                'work_date' => today()->toDateString(),
+                'start_time' => '17:00',
+                'end_time' => '07:00',
+                'description' => 'Aktivitas alat',
+            ])
+            ->assertSessionHasErrors('end_time');
+
+        $this->assertDatabaseCount('work_logs', 0);
+    }
+
+    public function test_finance_can_view_monthly_report_but_operators_cannot(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $operator = User::factory()->create(['role' => 'operator']);
+        Expense::factory()->create([
+            'amount' => 430000,
+            'expense_date' => today()->startOfMonth()->toDateString(),
+            'status' => Expense::STATUS_APPROVED,
+        ]);
+        Expense::factory()->create([
+            'amount' => 120000,
+            'expense_date' => today()->toDateString(),
+            'status' => Expense::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('reports.index', ['month' => today()->format('Y-m')]))
+            ->assertOk()
+            ->assertSee('430.000')
+            ->assertSee('120.000');
+
+        $this->get(route('reports.export', ['month' => today()->format('Y-m')]))
+            ->assertDownload('laporan-pengeluaran-'.today()->format('Y-m').'.csv');
+
+        $this->actingAs($operator)
+            ->get(route('reports.index'))
+            ->assertForbidden();
+    }
+
+    public function test_report_csv_escapes_spreadsheet_formulas_in_text_fields(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        Expense::factory()->create([
+            'expense_date' => today()->toDateString(),
+            'description' => '=HYPERLINK("https://example.invalid","open")',
+        ]);
+
+        $response = $this->actingAs($finance)
+            ->get(route('reports.export', ['month' => today()->format('Y-m')]))
+            ->assertDownload();
+
+        $this->assertStringContainsString(
+            "'=HYPERLINK",
+            $response->streamedContent(),
+        );
+    }
+}

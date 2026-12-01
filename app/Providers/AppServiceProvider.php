@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Providers;
+
+use App\Models\User;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
+
+class AppServiceProvider extends ServiceProvider
+{
+    /**
+     * Register any application services.
+     */
+    public function register(): void
+    {
+        //
+    }
+
+    /**
+     * Bootstrap any application services.
+     */
+    public function boot(): void
+    {
+        Gate::define('review-finance', fn (User $user): bool => $user->canReviewFinance());
+
+        RateLimiter::for('login', function (Request $request): array {
+            $email = Str::transliterate(Str::lower($request->string('email')->toString()));
+            $ipAddress = $request->ip() ?? 'unknown';
+
+            return [
+                Limit::perMinute(5)->by($email.'|'.$ipAddress),
+                Limit::perMinute(30)->by($ipAddress),
+            ];
+        });
+    }
+}
