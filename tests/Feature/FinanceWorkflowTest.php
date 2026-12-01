@@ -151,7 +151,7 @@ class FinanceWorkflowTest extends TestCase
             ->get(route('expenses.create'))
             ->assertOk()
             ->assertSee('Alasan tanpa foto bukti')
-            ->assertSee('wajib jika tersedia');
+            ->assertSee('unggah jika tersedia');
 
         $this->actingAs($operator)
             ->from(route('expenses.create'))
@@ -241,7 +241,33 @@ class FinanceWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_operator_cannot_submit_work_log_with_end_time_before_start_time(): void
+    public function test_operator_can_submit_overnight_work_log_and_see_its_duration(): void
+    {
+        $this->freezeTime();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $equipment = Equipment::factory()->create();
+
+        $this->actingAs($operator)
+            ->post(route('work-logs.store'), [
+                'equipment_id' => $equipment->id,
+                'work_date' => today()->toDateString(),
+                'start_time' => '20:00',
+                'end_time' => '06:00',
+                'description' => 'Shift malam area utara',
+            ])->assertRedirect(route('work-logs.index'));
+
+        $workLog = WorkLog::query()->sole();
+        $this->assertTrue($workLog->endsNextDay());
+        $this->assertSame(600, $workLog->durationMinutes());
+        $this->assertSame('10 jam', $workLog->durationLabel());
+
+        $this->get(route('work-logs.index'))
+            ->assertOk()
+            ->assertSee('10 jam')
+            ->assertSee('selesai esok hari');
+    }
+
+    public function test_operator_cannot_submit_work_log_with_identical_start_and_end_times(): void
     {
         $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
@@ -252,7 +278,7 @@ class FinanceWorkflowTest extends TestCase
             ->post(route('work-logs.store'), [
                 'equipment_id' => $equipment->id,
                 'work_date' => today()->toDateString(),
-                'start_time' => '17:00',
+                'start_time' => '07:00',
                 'end_time' => '07:00',
                 'description' => 'Aktivitas alat',
             ])
@@ -308,5 +334,40 @@ class FinanceWorkflowTest extends TestCase
             "'=HYPERLINK",
             $response->streamedContent(),
         );
+    }
+
+    public function test_report_csv_includes_backdated_records_across_multiple_chunks(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $operator = User::factory()->create(['role' => 'operator']);
+        $category = ExpenseCategory::factory()->create();
+
+        Expense::factory()->create([
+            'expense_category_id' => $category->id,
+            'equipment_id' => null,
+            'user_id' => $operator->id,
+            'expense_date' => today()->startOfMonth()->addDay()->toDateString(),
+            'description' => 'TRANSACTION-LATE-000',
+        ]);
+
+        for ($index = 1; $index <= 250; $index++) {
+            Expense::factory()->create([
+                'expense_category_id' => $category->id,
+                'equipment_id' => null,
+                'user_id' => $operator->id,
+                'expense_date' => today()->startOfMonth()->toDateString(),
+                'description' => 'TRANSACTION-EARLY-'.str_pad((string) $index, 3, '0', STR_PAD_LEFT),
+            ]);
+        }
+
+        $this->assertDatabaseCount('expenses', 251);
+        $this->assertDatabaseHas('expenses', ['description' => 'TRANSACTION-LATE-000']);
+
+        $response = $this->actingAs($finance)
+            ->get(route('reports.export', ['month' => today()->format('Y-m')]))
+            ->assertDownload();
+
+        $this->assertStringContainsString('TRANSACTION-LATE-000', $response->streamedContent());
     }
 }

@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Database\Factories\WorkLogFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'equipment_id',
@@ -20,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'reviewed_by',
     'reviewed_at',
     'review_note',
+    'resubmitted_from_id',
 ])]
 class WorkLog extends Model
 {
@@ -53,5 +56,39 @@ class WorkLog extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function resubmissions(): HasMany
+    {
+        return $this->hasMany(self::class, 'resubmitted_from_id');
+    }
+
+    public function endsNextDay(): bool
+    {
+        return substr($this->end_time, 0, 5) < substr($this->start_time, 0, 5);
+    }
+
+    public function endDate(): CarbonImmutable
+    {
+        $date = CarbonImmutable::parse($this->work_date->toDateString());
+
+        return $this->endsNextDay() ? $date->addDay() : $date;
+    }
+
+    public function durationMinutes(): int
+    {
+        $start = CarbonImmutable::parse($this->work_date->toDateString().' '.$this->start_time);
+        $end = CarbonImmutable::parse($this->endDate()->toDateString().' '.$this->end_time);
+
+        return (int) $start->diffInMinutes($end);
+    }
+
+    public function durationLabel(): string
+    {
+        $minutes = $this->durationMinutes();
+        $hours = intdiv($minutes, 60);
+        $remainingMinutes = $minutes % 60;
+
+        return $hours.' jam'.($remainingMinutes > 0 ? ' '.$remainingMinutes.' menit' : '');
     }
 }

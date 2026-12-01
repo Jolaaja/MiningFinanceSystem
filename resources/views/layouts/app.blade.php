@@ -8,6 +8,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body>
+    <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
     <div class="app-shell">
         <aside class="sidebar">
             <a class="brand" href="{{ route('dashboard') }}">
@@ -16,12 +17,15 @@
             </a>
             <div class="sidebar-label">MENU UTAMA</div>
             <nav class="main-nav" aria-label="Navigasi utama">
-                <a class="{{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}"><span>▦</span> Ringkasan</a>
-                <a class="{{ request()->routeIs('expenses.*') ? 'active' : '' }}" href="{{ route('expenses.index') }}"><span>↗</span> Pengeluaran</a>
-                <a class="{{ request()->routeIs('work-logs.*') ? 'active' : '' }}" href="{{ route('work-logs.index') }}"><span>◷</span> Aktivitas alat</a>
+                <a class="{{ request()->routeIs('dashboard') ? 'active' : '' }}" aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}" href="{{ route('dashboard') }}"><span aria-hidden="true">▦</span> Ringkasan</a>
+                <a class="{{ request()->routeIs('expenses.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}" href="{{ route('expenses.index') }}"><span aria-hidden="true">↗</span> Pengeluaran</a>
+                <a class="{{ request()->routeIs('work-logs.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('work-logs.*') ? 'page' : 'false' }}" href="{{ route('work-logs.index') }}"><span aria-hidden="true">◷</span> Aktivitas alat</a>
                 @can('review-finance')
-                    <a class="{{ request()->routeIs('reports.*') ? 'active' : '' }}" href="{{ route('reports.index') }}"><span>▤</span> Laporan</a>
-                    <a class="{{ request()->routeIs('equipment.*') ? 'active' : '' }}" href="{{ route('equipment.index') }}"><span>⚙</span> Data unit</a>
+                    <a class="{{ request()->routeIs('reports.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('reports.*') ? 'page' : 'false' }}" href="{{ route('reports.index') }}"><span aria-hidden="true">▤</span> Laporan</a>
+                    <a class="{{ request()->routeIs('equipment.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('equipment.*') ? 'page' : 'false' }}" href="{{ route('equipment.index') }}"><span aria-hidden="true">⚙</span> Data unit</a>
+                @endcan
+                @can('manage-users')
+                    <a class="{{ request()->routeIs('users.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('users.*') ? 'page' : 'false' }}" href="{{ route('users.index') }}"><span aria-hidden="true">♙</span> Pengguna</a>
                 @endcan
             </nav>
             <div class="sidebar-bottom">
@@ -36,7 +40,7 @@
             </div>
         </aside>
 
-        <main class="main-content">
+        <main class="main-content" id="main-content">
             <header class="topbar">
                 <div>
                     <span class="eyebrow">SISTEM OPERASIONAL TAMBANG</span>

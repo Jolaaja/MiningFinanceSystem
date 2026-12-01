@@ -5,7 +5,9 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkLogController;
+use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard');
@@ -17,13 +19,15 @@ Route::middleware('guest')->group(function (): void {
         ->name('login.store');
 });
 
-Route::middleware('auth')->group(function (): void {
+Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     Route::get('/pengeluaran', [ExpenseController::class, 'index'])->name('expenses.index');
     Route::get('/pengeluaran/baru', [ExpenseController::class, 'create'])->name('expenses.create');
     Route::post('/pengeluaran', [ExpenseController::class, 'store'])->name('expenses.store');
+    Route::get('/pengeluaran/{expense}/ajukan-ulang', [ExpenseController::class, 'resubmit'])->name('expenses.resubmit');
+    Route::post('/pengeluaran/{expense}/ajukan-ulang', [ExpenseController::class, 'storeResubmission'])->name('expenses.resubmit.store');
     Route::post('/pengeluaran/{expense}/tinjau', [ExpenseController::class, 'review'])
         ->middleware('can:review-finance')
         ->name('expenses.review');
@@ -38,6 +42,8 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/aktivitas-alat', [WorkLogController::class, 'index'])->name('work-logs.index');
     Route::get('/aktivitas-alat/baru', [WorkLogController::class, 'create'])->name('work-logs.create');
     Route::post('/aktivitas-alat', [WorkLogController::class, 'store'])->name('work-logs.store');
+    Route::get('/aktivitas-alat/{workLog}/ajukan-ulang', [WorkLogController::class, 'resubmit'])->name('work-logs.resubmit');
+    Route::post('/aktivitas-alat/{workLog}/ajukan-ulang', [WorkLogController::class, 'storeResubmission'])->name('work-logs.resubmit.store');
     Route::post('/aktivitas-alat/{workLog}/tinjau', [WorkLogController::class, 'review'])
         ->middleware('can:review-finance')
         ->name('work-logs.review');
@@ -46,5 +52,11 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware('can:review-finance')->group(function (): void {
         Route::get('/unit', [EquipmentController::class, 'index'])->name('equipment.index');
         Route::post('/unit', [EquipmentController::class, 'store'])->name('equipment.store');
+    });
+
+    Route::middleware('can:manage-users')->group(function (): void {
+        Route::get('/pengguna', [UserController::class, 'index'])->name('users.index');
+        Route::post('/pengguna', [UserController::class, 'store'])->name('users.store');
+        Route::patch('/pengguna/{user}', [UserController::class, 'update'])->name('users.update');
     });
 });

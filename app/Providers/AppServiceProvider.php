@@ -26,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::define('review-finance', fn (User $user): bool => $user->canReviewFinance());
+        Gate::define('manage-users', fn (User $user): bool => $user->role === 'admin');
 
         RateLimiter::for('login', function (Request $request): array {
             $email = Str::transliterate(Str::lower($request->string('email')->toString()));

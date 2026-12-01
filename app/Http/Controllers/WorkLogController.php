@@ -31,6 +31,7 @@ class WorkLogController extends Controller
         $status = $filters['status'] ?? null;
         $workLogs = WorkLog::query()
             ->with(['equipment', 'operator'])
+            ->withCount('resubmissions')
             ->when(! $user->canReviewFinance(), fn (Builder $query) => $query->where('user_id', $user->id))
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
             ->latest('work_date')
@@ -51,33 +52,85 @@ class WorkLogController extends Controller
 
     public function create(): View
     {
+        return $this->workLogForm(null);
+    }
+
+    public function resubmit(Request $request, WorkLog $workLog): View
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $this->ensureCanResubmit($workLog, $user);
+
+        return $this->workLogForm($workLog);
+    }
+
+    private function workLogForm(?WorkLog $resubmission): View
+    {
         return view('work-logs.create', [
             'equipment' => Equipment::query()->where('is_active', true)->orderBy('code')->get(),
+            'resubmission' => $resubmission,
+            'hasReusableEvidence' => $resubmission?->evidence_path !== null
+                && Storage::disk('local')->exists($resubmission->evidence_path),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
+        return $this->saveWorkLog($request, null);
+    }
+
+    public function storeResubmission(Request $request, WorkLog $workLog): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $this->ensureCanResubmit($workLog, $user);
+
+        return $this->saveWorkLog($request, $workLog);
+    }
+
+    private function saveWorkLog(Request $request, ?WorkLog $resubmission): RedirectResponse
+    {
         $validated = $request->validate([
             'equipment_id' => ['required', 'integer', Rule::exists('equipment', 'id')->where('is_active', true)],
             'work_date' => ['required', 'date', 'before_or_equal:today'],
             'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+            'end_time' => ['required', 'date_format:H:i', 'different:start_time'],
             'description' => ['required', 'string', 'max:2000'],
             'evidence' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        $evidencePath = $request->file('evidence')?->store('work-logs', 'local');
+        $hasReusableEvidence = $resubmission?->evidence_path !== null
+            && Storage::disk('local')->exists($resubmission->evidence_path);
+        $evidencePath = $request->file('evidence')?->store('work-logs', 'local')
+            ?? ($hasReusableEvidence ? $resubmission?->evidence_path : null);
         unset($validated['evidence']);
 
-        WorkLog::create([
+        $attributes = [
             ...$validated,
             'user_id' => $request->user()->id,
             'evidence_path' => $evidencePath,
             'status' => WorkLog::STATUS_PENDING,
-        ]);
+            'resubmitted_from_id' => $resubmission?->id,
+        ];
 
-        return redirect()->route('work-logs.index')->with('success', 'Aktivitas alat berhasil dikirim.');
+        if ($resubmission === null) {
+            WorkLog::create($attributes);
+        } else {
+            /** @var User $user */
+            $user = $request->user();
+            DB::transaction(function () use ($resubmission, $user, $attributes): void {
+                $source = WorkLog::query()->lockForUpdate()->findOrFail($resubmission->id);
+                $this->ensureCanResubmit($source, $user);
+                WorkLog::create($attributes);
+            });
+        }
+
+        return redirect()->route('work-logs.index')->with(
+            'success',
+            $resubmission === null
+                ? 'Aktivitas alat berhasil dikirim.'
+                : 'Pengajuan ulang berhasil dikirim. Riwayat penolakan sebelumnya tetap tersimpan.',
+        );
     }
 
     public function review(Request $request, WorkLog $workLog): RedirectResponse
@@ -124,5 +177,12 @@ class WorkLogController extends Controller
         return response()->file($disk->path($workLog->evidence_path), [
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    private function ensureCanResubmit(WorkLog $workLog, User $user): void
+    {
+        abort_unless($user->id === $workLog->user_id, 404);
+        abort_if($workLog->status !== WorkLog::STATUS_REJECTED, 409);
+        abort_if($workLog->resubmissions()->exists(), 409);
     }
 }

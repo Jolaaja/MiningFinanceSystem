@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'expense_category_id',
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'reviewed_by',
     'reviewed_at',
     'review_note',
+    'resubmitted_from_id',
 ])]
 class Expense extends Model
 {
@@ -59,5 +61,10 @@ class Expense extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function resubmissions(): HasMany
+    {
+        return $this->hasMany(self::class, 'resubmitted_from_id');
     }
 }

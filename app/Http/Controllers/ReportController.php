@@ -75,11 +75,14 @@ class ReportController extends Controller
                     'Catatan tinjauan',
                 ], ',', '"', '\\');
 
+                $maximumId = $this->expensesForPeriod($startDate, $endDate)->max('id');
+
                 $this->expensesForPeriod($startDate, $endDate)
+                    ->where('id', '<=', $maximumId ?? 0)
                     ->with(['category', 'equipment', 'submitter'])
                     ->orderBy('expense_date')
                     ->orderBy('id')
-                    ->chunkById(250, function ($expenses) use ($stream): void {
+                    ->chunk(250, function ($expenses) use ($stream): void {
                         foreach ($expenses as $expense) {
                             fputcsv($stream, [
                                 $expense->expense_date->format('Y-m-d'),
