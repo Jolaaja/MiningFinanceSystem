@@ -1,0 +1,224 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Equipment;
+use App\Models\Expense;
+use App\Models\ExpenseCategory;
+use App\Models\User;
+use App\Models\WorkLog;
+use App\Notifications\SubmissionNotification;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class NotificationWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_new_expenses_notify_active_finance_and_admin_users(): void
+    {
+        $this->freezeTime();
+        $operator = User::factory()->create(['name' => 'Operator Lapangan', 'role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $inactiveFinance = User::factory()->create(['role' => 'finance', 'is_active' => false]);
+        $category = ExpenseCategory::factory()->create();
+
+        $this->actingAs($operator)
+            ->post(route('expenses.store'), [
+                'expense_category_id' => $category->id,
+                'amount' => 275000,
+                'expense_date' => today()->toDateString(),
+                'description' => 'Pembelian solar untuk unit',
+                'evidence_missing_reason' => 'Nota tidak tersedia di lokasi.',
+            ])
+            ->assertRedirect(route('expenses.index'));
+
+        $expense = Expense::query()->sole();
+        $financeNotification = $finance->notifications()->sole();
+
+        $this->assertSame(1, $admin->notifications()->count());
+        $this->assertSame(0, $inactiveFinance->notifications()->count());
+        $this->assertSame(0, $operator->notifications()->count());
+        $this->assertSame('expense', $financeNotification->data['subject']);
+        $this->assertSame($expense->id, $financeNotification->data['subject_id']);
+        $this->assertSame(Expense::STATUS_PENDING, $financeNotification->data['status']);
+        $this->assertStringContainsString('275.000', $financeNotification->data['message']);
+        $this->assertDatabaseCount('notifications', 2);
+    }
+
+    public function test_new_work_logs_notify_finance_with_the_equipment_code(): void
+    {
+        $this->freezeTime();
+        $operator = User::factory()->create(['name' => 'Operator Lapangan', 'role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $equipment = Equipment::factory()->create(['code' => 'DT-14']);
+
+        $this->actingAs($operator)
+            ->post(route('work-logs.store'), [
+                'equipment_id' => $equipment->id,
+                'work_date' => today()->toDateString(),
+                'start_time' => '07:00',
+                'end_time' => '17:00',
+                'description' => 'Mengangkut material',
+            ])
+            ->assertRedirect(route('work-logs.index'));
+
+        $workLog = WorkLog::query()->sole();
+        $notification = $finance->notifications()->sole();
+
+        $this->assertSame('work_log', $notification->data['subject']);
+        $this->assertSame($workLog->id, $notification->data['subject_id']);
+        $this->assertSame(WorkLog::STATUS_PENDING, $notification->data['status']);
+        $this->assertStringContainsString('DT-14', $notification->data['message']);
+        $this->assertDatabaseCount('notifications', 1);
+    }
+
+    public function test_submission_decisions_notify_operators_with_the_finance_note(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $expense = Expense::factory()->create([
+            'user_id' => $operator->id,
+            'status' => Expense::STATUS_PENDING,
+        ]);
+        $workLog = WorkLog::factory()->create([
+            'user_id' => $operator->id,
+            'status' => WorkLog::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($finance)
+            ->post(route('expenses.review', $expense), [
+                'status' => Expense::STATUS_REJECTED,
+                'review_note' => 'Mohon lampirkan bukti pembelian.',
+            ])
+            ->assertRedirect(route('expenses.index'));
+
+        $this->post(route('work-logs.review', $workLog), [
+            'status' => WorkLog::STATUS_APPROVED,
+            'review_note' => 'Jam operasi sudah diverifikasi.',
+        ])->assertRedirect(route('work-logs.index'));
+
+        $notifications = $operator->notifications()->get();
+        $expenseNotification = $notifications->first(
+            fn ($notification): bool => $notification->data['subject'] === 'expense'
+                && $notification->data['subject_id'] === $expense->id,
+        );
+        $workLogNotification = $notifications->first(
+            fn ($notification): bool => $notification->data['subject'] === 'work_log'
+                && $notification->data['subject_id'] === $workLog->id,
+        );
+
+        $this->assertNotNull($expenseNotification);
+        $this->assertSame(Expense::STATUS_REJECTED, $expenseNotification->data['status']);
+        $this->assertStringContainsString('Mohon lampirkan bukti pembelian.', $expenseNotification->data['message']);
+        $this->assertNotNull($workLogNotification);
+        $this->assertSame(WorkLog::STATUS_APPROVED, $workLogNotification->data['status']);
+        $this->assertStringContainsString('Jam operasi sudah diverifikasi.', $workLogNotification->data['message']);
+        $this->assertDatabaseCount('notifications', 2);
+    }
+
+    public function test_notification_center_scopes_users_marks_items_read_and_updates_the_unread_count(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $otherOperator = User::factory()->create(['role' => 'operator']);
+        $operator->notify(new SubmissionNotification(
+            'expense',
+            123,
+            Expense::STATUS_PENDING,
+            'Pengajuan milik operator',
+            'Rincian <script>alert("x")</script> notifikasi pribadi.',
+        ));
+        $otherOperator->notify(new SubmissionNotification(
+            'expense',
+            456,
+            Expense::STATUS_REJECTED,
+            'Notifikasi rahasia pengguna lain',
+            'Tidak boleh terlihat.',
+        ));
+        $notification = $operator->notifications()->sole();
+        $otherNotification = $otherOperator->notifications()->sole();
+
+        $this->actingAs($operator)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSee('Pengajuan milik operator')
+            ->assertSee('Belum dibaca')
+            ->assertSee('Tandai semua dibaca')
+            ->assertSee('Buka pengajuan')
+            ->assertSee('&lt;script&gt;', false)
+            ->assertDontSee('<script>alert("x")</script>', false)
+            ->assertDontSee('Notifikasi rahasia pengguna lain');
+
+        $unreadCountResponse = $this->get(route('notifications.unread-count'))
+            ->assertOk()
+            ->assertExactJson(['count' => 1]);
+        $this->assertStringContainsString('no-store', $unreadCountResponse->headers->get('Cache-Control'));
+
+        $this->post(route('notifications.open', $notification->id))
+            ->assertRedirect(route('expenses.index', ['status' => Expense::STATUS_PENDING]).'#expense-123');
+
+        $this->assertNotNull($notification->fresh()->read_at);
+
+        $this->post(route('notifications.open', $otherNotification->id))
+            ->assertNotFound();
+
+        $this->assertNull($otherNotification->fresh()->read_at);
+
+        $operator->notify(new SubmissionNotification(
+            'work_log',
+            789,
+            WorkLog::STATUS_APPROVED,
+            'Aktivitas disetujui',
+            'Pengajuan aktivitas Anda disetujui.',
+        ));
+
+        $workLogNotification = $operator->notifications()->get()->first(
+            fn ($item): bool => $item->data['subject'] === 'work_log'
+                && $item->data['subject_id'] === 789,
+        );
+        $this->assertNotNull($workLogNotification);
+
+        $this->post(route('notifications.open', $workLogNotification->id))
+            ->assertRedirect(route('work-logs.index', ['status' => WorkLog::STATUS_APPROVED]).'#work-log-789');
+
+        $this->assertNotNull($workLogNotification->fresh()->read_at);
+
+        $operator->notify(new SubmissionNotification(
+            'expense',
+            999,
+            Expense::STATUS_REJECTED,
+            'Pengeluaran ditolak',
+            'Catatan untuk pengajuan.',
+        ));
+
+        $this->post(route('notifications.read-all'))
+            ->assertRedirect(route('notifications.index'));
+
+        $this->assertSame(0, $operator->unreadNotifications()->count());
+        $this->get(route('notifications.unread-count'))->assertExactJson(['count' => 0]);
+    }
+
+    public function test_guests_cannot_open_the_notification_center_or_count_endpoint(): void
+    {
+        $this->get(route('notifications.index'))->assertRedirect(route('login'));
+        $this->get(route('notifications.unread-count'))->assertRedirect(route('login'));
+    }
+
+    public function test_failed_review_does_not_change_submission_or_create_a_notification(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $expense = Expense::factory()->create([
+            'user_id' => $operator->id,
+            'status' => Expense::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($finance)
+            ->post(route('expenses.review', $expense), ['status' => Expense::STATUS_REJECTED])
+            ->assertSessionHasErrors('review_note');
+
+        $this->assertSame(Expense::STATUS_PENDING, $expense->fresh()->status);
+        $this->assertDatabaseCount('notifications', 0);
+    }
+}

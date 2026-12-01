@@ -6,10 +6,12 @@ use App\Models\Equipment;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\User;
+use App\Notifications\SubmissionNotification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -117,17 +119,25 @@ class ExpenseController extends Controller
             'resubmitted_from_id' => $resubmission?->id,
         ];
 
-        if ($resubmission === null) {
-            Expense::create($attributes);
-        } else {
-            /** @var User $user */
-            $user = $request->user();
-            DB::transaction(function () use ($resubmission, $user, $attributes): void {
+        /** @var User $user */
+        $user = $request->user();
+        DB::transaction(function () use ($resubmission, $user, $attributes): void {
+            if ($resubmission !== null) {
                 $source = Expense::query()->lockForUpdate()->findOrFail($resubmission->id);
                 $this->ensureCanResubmit($source, $user);
-                Expense::create($attributes);
-            });
-        }
+            }
+
+            $expense = Expense::create($attributes);
+            $financeUsers = User::query()
+                ->whereIn('role', ['admin', 'finance'])
+                ->where('is_active', true)
+                ->get();
+
+            Notification::send(
+                $financeUsers,
+                SubmissionNotification::expenseSubmitted($expense, $user->name),
+            );
+        });
 
         return redirect()->route('expenses.index')->with(
             'success',
@@ -162,6 +172,10 @@ class ExpenseController extends Controller
                 'reviewed_by' => $request->user()->id,
                 'reviewed_at' => now(),
             ]);
+
+            $lockedExpense->submitter()->firstOrFail()->notify(
+                SubmissionNotification::expenseReviewed($lockedExpense),
+            );
         });
 
         return redirect()->route('expenses.index')->with('success', 'Status pengeluaran berhasil diperbarui.');

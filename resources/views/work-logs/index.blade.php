@@ -27,7 +27,7 @@
                     <thead><tr><th>Tanggal mulai</th><th>Unit</th><th>Jam / durasi</th><th>Operator</th><th>Kegiatan</th><th>Status</th><th>Bukti / tindakan</th></tr></thead>
                     <tbody>
                     @foreach ($workLogs as $log)
-                        <tr>
+                        <tr id="work-log-{{ $log->id }}">
                             <td>{{ $log->work_date->format('d M Y') }}</td>
                             <td><strong>{{ $log->equipment->code }}</strong><small>{{ $log->equipment->name }}</small></td>
                             <td>{{ substr($log->start_time, 0, 5) }}–{{ $log->endDate()->format('d M') }} {{ substr($log->end_time, 0, 5) }}<small>{{ $log->durationLabel() }}@if ($log->endsNextDay()) · selesai esok hari @endif</small></td>

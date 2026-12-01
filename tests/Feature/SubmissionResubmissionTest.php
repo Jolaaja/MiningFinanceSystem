@@ -20,6 +20,7 @@ class SubmissionResubmissionTest extends TestCase
     {
         $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
         $category = ExpenseCategory::factory()->create();
         $equipment = Equipment::factory()->create();
         $expense = Expense::factory()->create([
@@ -52,6 +53,7 @@ class SubmissionResubmissionTest extends TestCase
         $this->assertSame(Expense::STATUS_PENDING, $newExpense->status);
         $this->assertSame('Pembelian dengan rincian lengkap', $newExpense->description);
         $this->assertNull($newExpense->reviewed_by);
+        $this->assertSame(1, $finance->notifications()->count());
 
         $this->get(route('expenses.resubmit', $expense))->assertStatus(409);
         $this->assertDatabaseCount('expenses', 2);
@@ -106,6 +108,7 @@ class SubmissionResubmissionTest extends TestCase
     {
         $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
         $equipment = Equipment::factory()->create();
         $workLog = WorkLog::factory()->create([
             'user_id' => $operator->id,
@@ -131,6 +134,7 @@ class SubmissionResubmissionTest extends TestCase
         $this->assertSame(WorkLog::STATUS_PENDING, $newWorkLog->status);
         $this->assertTrue($newWorkLog->endsNextDay());
         $this->assertSame(600, $newWorkLog->durationMinutes());
+        $this->assertSame(1, $finance->notifications()->count());
 
         $this->get(route('work-logs.resubmit', $workLog))->assertStatus(409);
         $this->assertDatabaseCount('work_logs', 2);

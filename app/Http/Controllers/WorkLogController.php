@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Equipment;
 use App\Models\User;
 use App\Models\WorkLog;
+use App\Notifications\SubmissionNotification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -113,17 +115,31 @@ class WorkLogController extends Controller
             'resubmitted_from_id' => $resubmission?->id,
         ];
 
-        if ($resubmission === null) {
-            WorkLog::create($attributes);
-        } else {
-            /** @var User $user */
-            $user = $request->user();
-            DB::transaction(function () use ($resubmission, $user, $attributes): void {
+        /** @var User $user */
+        $user = $request->user();
+        DB::transaction(function () use ($resubmission, $user, $attributes): void {
+            if ($resubmission !== null) {
                 $source = WorkLog::query()->lockForUpdate()->findOrFail($resubmission->id);
                 $this->ensureCanResubmit($source, $user);
-                WorkLog::create($attributes);
-            });
-        }
+            }
+
+            $workLog = WorkLog::create($attributes);
+            $equipmentCode = Equipment::query()->whereKey($workLog->equipment_id)->value('code');
+
+            if (! is_string($equipmentCode)) {
+                abort(404);
+            }
+
+            $financeUsers = User::query()
+                ->whereIn('role', ['admin', 'finance'])
+                ->where('is_active', true)
+                ->get();
+
+            Notification::send(
+                $financeUsers,
+                SubmissionNotification::workLogSubmitted($workLog, $user->name, $equipmentCode),
+            );
+        });
 
         return redirect()->route('work-logs.index')->with(
             'success',
@@ -158,6 +174,10 @@ class WorkLogController extends Controller
                 'reviewed_by' => $request->user()->id,
                 'reviewed_at' => now(),
             ]);
+
+            $lockedWorkLog->operator()->firstOrFail()->notify(
+                SubmissionNotification::workLogReviewed($lockedWorkLog),
+            );
         });
 
         return redirect()->route('work-logs.index')->with('success', 'Status aktivitas berhasil diperbarui.');

@@ -41,3 +41,45 @@ document.querySelectorAll('[data-worklog-duration]').forEach((form) => {
     endField.addEventListener('input', updateDuration);
     updateDuration();
 });
+
+const unreadNotificationCount = document.querySelector('[data-unread-notification-count]');
+
+if (unreadNotificationCount) {
+    const refreshUnreadNotificationCount = async () => {
+        if (document.visibilityState === 'hidden') {
+            return;
+        }
+
+        const response = await fetch(unreadNotificationCount.dataset.countUrl, {
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        });
+
+        if (!response.ok) {
+            throw new Error(`Notifikasi gagal diperbarui (HTTP ${response.status}).`);
+        }
+
+        const payload = await response.json();
+
+        if (!Number.isSafeInteger(payload.count) || payload.count < 0) {
+            throw new Error('Jumlah notifikasi yang diterima tidak valid.');
+        }
+
+        unreadNotificationCount.textContent = payload.count > 99 ? '99+' : String(payload.count);
+        unreadNotificationCount.hidden = payload.count === 0;
+        unreadNotificationCount.setAttribute('aria-label', `${payload.count} notifikasi belum dibaca`);
+        unreadNotificationCount.closest('a')?.setAttribute(
+            'aria-label',
+            `Notifikasi, ${payload.count} belum dibaca`,
+        );
+    };
+
+    const refreshWithErrorLogging = () => {
+        refreshUnreadNotificationCount().catch((error) => {
+            console.error('Gagal memperbarui jumlah notifikasi:', error);
+        });
+    };
+
+    window.setInterval(refreshWithErrorLogging, 60_000);
+    document.addEventListener('visibilitychange', refreshWithErrorLogging);
+}

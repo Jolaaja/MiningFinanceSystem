@@ -27,7 +27,7 @@
                     <thead><tr><th>Tanggal</th><th>Kategori &amp; keterangan</th><th>Unit</th><th>Pengaju</th><th>Jumlah</th><th>Status</th><th>Bukti / tindakan</th></tr></thead>
                     <tbody>
                     @foreach ($expenses as $expense)
-                        <tr>
+                        <tr id="expense-{{ $expense->id }}">
                             <td>{{ $expense->expense_date->format('d M Y') }}</td>
                             <td><strong>{{ $expense->category->name }}</strong><small>{{ $expense->description }}</small>@if ($expense->resubmitted_from_id)<small>Pengajuan ulang · riwayat sebelumnya tersimpan</small>@endif @if ($expense->evidence_missing_reason)<small class="evidence-note">Tanpa bukti: {{ $expense->evidence_missing_reason }}</small>@endif</td>
                             <td>{{ $expense->equipment?->code ?? 'Umum' }}</td>

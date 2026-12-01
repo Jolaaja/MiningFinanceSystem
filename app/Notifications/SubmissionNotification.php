@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Notifications;
+
+use App\Models\Expense;
+use App\Models\WorkLog;
+use Illuminate\Notifications\Notification;
+
+class SubmissionNotification extends Notification
+{
+    public function __construct(
+        public readonly string $subject,
+        public readonly int $subjectId,
+        public readonly string $status,
+        public readonly string $title,
+        public readonly string $message,
+    ) {}
+
+    public function via(object $notifiable): array
+    {
+        return ['database'];
+    }
+
+    public function toDatabase(object $notifiable): array
+    {
+        return [
+            'subject' => $this->subject,
+            'subject_id' => $this->subjectId,
+            'status' => $this->status,
+            'title' => $this->title,
+            'message' => $this->message,
+        ];
+    }
+
+    public static function expenseSubmitted(Expense $expense, string $submitterName): self
+    {
+        return new self(
+            'expense',
+            $expense->id,
+            Expense::STATUS_PENDING,
+            'Pengeluaran baru perlu ditinjau',
+            $submitterName.' mengajukan pengeluaran Rp '.number_format($expense->amount, 0, ',', '.').'.',
+        );
+    }
+
+    public static function workLogSubmitted(WorkLog $workLog, string $submitterName, string $equipmentCode): self
+    {
+        return new self(
+            'work_log',
+            $workLog->id,
+            WorkLog::STATUS_PENDING,
+            'Aktivitas alat baru perlu ditinjau',
+            $submitterName.' mengirim aktivitas '.$equipmentCode.' untuk tanggal '.$workLog->work_date->format('d M Y').'.',
+        );
+    }
+
+    public static function expenseReviewed(Expense $expense): self
+    {
+        $statusLabel = $expense->status === Expense::STATUS_APPROVED ? 'disetujui' : 'ditolak';
+        $message = 'Pengajuan pengeluaran Anda '.$statusLabel.'.';
+
+        if ($expense->review_note !== null && $expense->review_note !== '') {
+            $message .= ' Catatan keuangan: '.$expense->review_note;
+        }
+
+        return new self(
+            'expense',
+            $expense->id,
+            $expense->status,
+            'Pengeluaran '.$statusLabel,
+            $message,
+        );
+    }
+
+    public static function workLogReviewed(WorkLog $workLog): self
+    {
+        $statusLabel = $workLog->status === WorkLog::STATUS_APPROVED ? 'disetujui' : 'ditolak';
+        $message = 'Pengajuan aktivitas alat Anda '.$statusLabel.'.';
+
+        if ($workLog->review_note !== null && $workLog->review_note !== '') {
+            $message .= ' Catatan keuangan: '.$workLog->review_note;
+        }
+
+        return new self(
+            'work_log',
+            $workLog->id,
+            $workLog->status,
+            'Aktivitas alat '.$statusLabel,
+            $message,
+        );
+    }
+}
