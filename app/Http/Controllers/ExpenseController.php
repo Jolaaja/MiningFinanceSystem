@@ -25,14 +25,53 @@ class ExpenseController extends Controller
         $user = $request->user();
         $statusOptions = array_keys($this->statuses());
         $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in($statusOptions)],
+            'category_id' => ['nullable', 'integer', Rule::exists('expense_categories', 'id')],
+            'equipment_id' => ['nullable', 'integer', Rule::exists('equipment', 'id')],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
         ]);
+        $search = trim($filters['q'] ?? '');
         $status = $filters['status'] ?? null;
         $expenses = Expense::query()
             ->with(['category', 'equipment', 'submitter'])
             ->withCount('resubmissions')
             ->when(! $user->canReviewFinance(), fn (Builder $query) => $query->where('user_id', $user->id))
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
+            ->when(
+                ($filters['category_id'] ?? null) !== null,
+                fn (Builder $query) => $query->where('expense_category_id', $filters['category_id']),
+            )
+            ->when(
+                ($filters['equipment_id'] ?? null) !== null,
+                fn (Builder $query) => $query->where('equipment_id', $filters['equipment_id']),
+            )
+            ->when(
+                ($filters['date_from'] ?? null) !== null,
+                fn (Builder $query) => $query->where('expense_date', '>=', $filters['date_from']),
+            )
+            ->when(
+                ($filters['date_to'] ?? null) !== null,
+                fn (Builder $query) => $query->where('expense_date', '<=', $filters['date_to']),
+            )
+            ->when($search !== '', function (Builder $query) use ($search, $user): void {
+                $query->where(function (Builder $searchQuery) use ($search, $user): void {
+                    $pattern = '%'.$search.'%';
+                    $searchQuery
+                        ->where('description', 'like', $pattern)
+                        ->orWhereHas('category', fn (Builder $categoryQuery) => $categoryQuery->where('name', 'like', $pattern))
+                        ->orWhereHas('equipment', fn (Builder $equipmentQuery) => $equipmentQuery->where(
+                            fn (Builder $equipmentColumns) => $equipmentColumns
+                                ->where('code', 'like', $pattern)
+                                ->orWhere('name', 'like', $pattern),
+                        ));
+
+                    if ($user->canReviewFinance()) {
+                        $searchQuery->orWhereHas('submitter', fn (Builder $submitterQuery) => $submitterQuery->where('name', 'like', $pattern));
+                    }
+                });
+            })
             ->latest('expense_date')
             ->latest('id')
             ->paginate(15)
@@ -42,6 +81,10 @@ class ExpenseController extends Controller
             'expenses' => $expenses,
             'canReview' => $user->canReviewFinance(),
             'statuses' => $this->statuses(),
+            'categories' => ExpenseCategory::query()->orderBy('name')->get(),
+            'equipmentOptions' => Equipment::query()->orderBy('code')->get(),
+            'filters' => $filters,
+            'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
         ]);
     }
 

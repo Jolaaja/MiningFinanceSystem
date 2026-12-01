@@ -42,6 +42,36 @@ document.querySelectorAll('[data-worklog-duration]').forEach((form) => {
     updateDuration();
 });
 
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    const submitter = event.submitter;
+
+    if (!(form instanceof HTMLFormElement) || form.method === 'get' || !(submitter instanceof HTMLButtonElement)) {
+        return;
+    }
+
+    if (form.dataset.submitting === 'true') {
+        event.preventDefault();
+        return;
+    }
+
+    form.dataset.submitting = 'true';
+    submitter.dataset.originalContent = submitter.innerHTML;
+    submitter.setAttribute('aria-busy', 'true');
+    submitter.textContent = submitter.dataset.loadingLabel || 'Memproses...';
+});
+
+window.addEventListener('pageshow', () => {
+    document.querySelectorAll('form[data-submitting="true"]').forEach((form) => {
+        form.removeAttribute('data-submitting');
+        form.querySelectorAll('button[aria-busy="true"]').forEach((button) => {
+            button.removeAttribute('aria-busy');
+            button.innerHTML = button.dataset.originalContent || button.innerHTML;
+            delete button.dataset.originalContent;
+        });
+    });
+});
+
 const unreadNotificationCount = document.querySelector('[data-unread-notification-count]');
 
 if (unreadNotificationCount) {

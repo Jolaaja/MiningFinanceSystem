@@ -25,8 +25,8 @@
         <article class="stat-card">
             <div class="stat-icon icon-amber">◷</div>
             <div class="stat-label">Menunggu tinjauan</div>
-            <div class="stat-value">{{ number_format($pendingExpenseCount, 0, ',', '.') }} <span class="stat-unit">pengajuan</span></div>
-            <div class="stat-note">Pengeluaran yang belum diputuskan</div>
+            <div class="stat-value">{{ number_format($pendingExpenseCount + $pendingWorkLogCount, 0, ',', '.') }} <span class="stat-unit">pengajuan</span></div>
+            <div class="stat-note">{{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-blue">⚙</div>

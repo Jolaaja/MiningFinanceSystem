@@ -28,14 +28,47 @@ class WorkLogController extends Controller
             WorkLog::STATUS_REJECTED,
         ];
         $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in($statusOptions)],
+            'equipment_id' => ['nullable', 'integer', Rule::exists('equipment', 'id')],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
         ]);
+        $search = trim($filters['q'] ?? '');
         $status = $filters['status'] ?? null;
         $workLogs = WorkLog::query()
             ->with(['equipment', 'operator'])
             ->withCount('resubmissions')
             ->when(! $user->canReviewFinance(), fn (Builder $query) => $query->where('user_id', $user->id))
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
+            ->when(
+                ($filters['equipment_id'] ?? null) !== null,
+                fn (Builder $query) => $query->where('equipment_id', $filters['equipment_id']),
+            )
+            ->when(
+                ($filters['date_from'] ?? null) !== null,
+                fn (Builder $query) => $query->where('work_date', '>=', $filters['date_from']),
+            )
+            ->when(
+                ($filters['date_to'] ?? null) !== null,
+                fn (Builder $query) => $query->where('work_date', '<=', $filters['date_to']),
+            )
+            ->when($search !== '', function (Builder $query) use ($search, $user): void {
+                $query->where(function (Builder $searchQuery) use ($search, $user): void {
+                    $pattern = '%'.$search.'%';
+                    $searchQuery
+                        ->where('description', 'like', $pattern)
+                        ->orWhereHas('equipment', fn (Builder $equipmentQuery) => $equipmentQuery->where(
+                            fn (Builder $equipmentColumns) => $equipmentColumns
+                                ->where('code', 'like', $pattern)
+                                ->orWhere('name', 'like', $pattern),
+                        ));
+
+                    if ($user->canReviewFinance()) {
+                        $searchQuery->orWhereHas('operator', fn (Builder $operatorQuery) => $operatorQuery->where('name', 'like', $pattern));
+                    }
+                });
+            })
             ->latest('work_date')
             ->latest('id')
             ->paginate(15)
@@ -44,6 +77,9 @@ class WorkLogController extends Controller
         return view('work-logs.index', [
             'workLogs' => $workLogs,
             'canReview' => $user->canReviewFinance(),
+            'equipmentOptions' => Equipment::query()->orderBy('code')->get(),
+            'filters' => $filters,
+            'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
             'statuses' => [
                 WorkLog::STATUS_PENDING => 'Menunggu',
                 WorkLog::STATUS_APPROVED => 'Disetujui',

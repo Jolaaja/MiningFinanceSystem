@@ -9,11 +9,13 @@ Web app internal untuk pencatatan aktivitas alat berat dan pengajuan pengeluaran
 - Administrator dapat membuat akun, mengatur peran, menonaktifkan akun, dan mereset kata sandi staf.
 - Input aktivitas unit dan pengeluaran dengan foto bukti. Jika bukti pengeluaran tidak tersedia, pengaju wajib menulis alasannya.
 - Pengajuan baru berstatus menunggu; keuangan dapat menyetujui atau menolak dengan catatan.
+- Pencarian dan filter pengeluaran/aktivitas berdasarkan kata kunci, status, unit, kategori, dan rentang tanggal; kondisi filter tetap dipertahankan saat berpindah halaman.
 - Notifikasi dalam aplikasi memberi tahu keuangan tentang pengajuan baru dan operator tentang keputusan serta catatan tinjauan; jumlah belum dibaca diperbarui otomatis.
 - Pengajuan yang ditolak dapat diperbaiki dan diajukan ulang sebagai catatan baru; riwayat penolakan lama tetap tersimpan.
 - Aktivitas lintas tengah malam menggunakan tanggal mulai sebagai tanggal laporan dan menampilkan durasi serta tanggal selesai.
 - Riwayat aktivitas dan pengeluaran dibatasi untuk pengaju; keuangan dapat melihat seluruh data.
 - Data unit, ringkasan biaya bulanan per kategori/unit/hari, dan unduhan CSV untuk tim keuangan.
+- Antarmuka responsif dengan navigasi dan kontrol yang konsisten, serta umpan balik saat formulir sedang diproses.
 
 ## Menjalankan lokal
 

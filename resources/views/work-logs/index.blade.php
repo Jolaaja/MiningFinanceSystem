@@ -9,18 +9,55 @@
         <a class="button button-primary" href="{{ route('work-logs.create') }}">＋ Catat aktivitas</a>
     </div>
     <section class="panel">
-        <form method="GET" class="filter-row">
-            <label for="status-filter">Status</label>
-            <select id="status-filter" name="status" onchange="this.form.submit()">
-                <option value="">Semua status</option>
-                @foreach ($statuses as $value => $label)
-                    <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
-                @endforeach
-            </select>
-            @if (request('status'))<a class="text-link" href="{{ route('work-logs.index') }}">Hapus filter</a>@endif
+        <form method="GET" action="{{ route('work-logs.index') }}" class="filter-row" role="search" aria-label="Cari dan filter aktivitas alat">
+            <div class="field filter-search">
+                <label for="work-log-search">Cari aktivitas</label>
+                <input id="work-log-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Kegiatan, unit, atau nama operator">
+            </div>
+            <div class="field">
+                <label for="equipment-filter">Unit</label>
+                <select id="equipment-filter" name="equipment_id">
+                    <option value="">Semua unit</option>
+                    @foreach ($equipmentOptions as $unit)
+                        <option value="{{ $unit->id }}" @selected(($filters['equipment_id'] ?? '') == $unit->id)>{{ $unit->code }} — {{ $unit->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="field">
+                <label for="status-filter">Status</label>
+                <select id="status-filter" name="status">
+                    <option value="">Semua status</option>
+                    @foreach ($statuses as $value => $label)
+                        <option value="{{ $value }}" @selected(($filters['status'] ?? '') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="field">
+                <label for="date-from">Dari tanggal</label>
+                <input id="date-from" name="date_from" type="date" value="{{ $filters['date_from'] ?? '' }}">
+            </div>
+            <div class="field">
+                <label for="date-to">Sampai tanggal</label>
+                <input id="date-to" name="date_to" type="date" value="{{ $filters['date_to'] ?? '' }}">
+            </div>
+            <div class="filter-actions">
+                <button class="button button-primary" type="submit">Terapkan filter</button>
+                @if ($hasFilters)
+                    <a class="button button-quiet" href="{{ route('work-logs.index') }}">Reset</a>
+                @endif
+            </div>
         </form>
+        <div class="list-summary" aria-live="polite">
+            <strong>{{ number_format($workLogs->total(), 0, ',', '.') }}</strong> aktivitas ditemukan
+            @if ($hasFilters)<span>Filter sedang diterapkan</span>@endif
+        </div>
         @if ($workLogs->isEmpty())
-            <div class="empty-state"><span>◷</span><strong>Belum ada aktivitas alat</strong><p>Catatan operator akan ditampilkan di sini.</p></div>
+            <div class="empty-state">
+                <span>◷</span>
+                <strong>{{ $hasFilters ? 'Tidak ada aktivitas yang cocok' : 'Belum ada aktivitas alat' }}</strong>
+                <p>{{ $hasFilters ? 'Coba ubah kata kunci atau reset filter untuk melihat data lainnya.' : 'Catatan operator akan ditampilkan di sini.' }}</p>
+                @if ($hasFilters)<a class="button button-secondary button-small" href="{{ route('work-logs.index') }}">Reset filter</a>@endif
+            </div>
         @else
             <div class="table-wrap">
                 <table>

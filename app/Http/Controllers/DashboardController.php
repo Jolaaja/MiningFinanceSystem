@@ -31,6 +31,7 @@ class DashboardController extends Controller
                 ->where('status', Expense::STATUS_APPROVED)
                 ->sum('amount'),
             'pendingExpenseCount' => (clone $expenses)->where('status', Expense::STATUS_PENDING)->count(),
+            'pendingWorkLogCount' => (clone $workLogs)->where('status', WorkLog::STATUS_PENDING)->count(),
             'todayWorkLogCount' => (clone $workLogs)->whereDate('work_date', today())->count(),
             'recentExpenses' => (clone $expenses)
                 ->with(['category', 'equipment', 'submitter'])

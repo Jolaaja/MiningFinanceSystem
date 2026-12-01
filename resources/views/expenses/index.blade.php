@@ -9,18 +9,64 @@
         <a class="button button-primary" href="{{ route('expenses.create') }}">＋ Catat pengeluaran</a>
     </div>
     <section class="panel">
-        <form method="GET" class="filter-row">
-            <label for="status-filter">Status</label>
-            <select id="status-filter" name="status" onchange="this.form.submit()">
+        <form method="GET" action="{{ route('expenses.index') }}" class="filter-row" role="search" aria-label="Cari dan filter pengeluaran">
+            <div class="field filter-search">
+                <label for="expense-search">Cari pengeluaran</label>
+                <input id="expense-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Keterangan, kategori, unit, atau pengaju">
+            </div>
+            <div class="field">
+                <label for="category-filter">Kategori</label>
+                <select id="category-filter" name="category_id">
+                    <option value="">Semua kategori</option>
+                    @foreach ($categories as $category)
+                        <option value="{{ $category->id }}" @selected(($filters['category_id'] ?? '') == $category->id)>{{ $category->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="field">
+                <label for="equipment-filter">Unit</label>
+                <select id="equipment-filter" name="equipment_id">
+                    <option value="">Semua unit</option>
+                    @foreach ($equipmentOptions as $unit)
+                        <option value="{{ $unit->id }}" @selected(($filters['equipment_id'] ?? '') == $unit->id)>{{ $unit->code }} — {{ $unit->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="field">
+                <label for="status-filter">Status</label>
+                <select id="status-filter" name="status">
                 <option value="">Semua status</option>
                 @foreach ($statuses as $value => $label)
-                    <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
+                    <option value="{{ $value }}" @selected(($filters['status'] ?? '') === $value)>{{ $label }}</option>
                 @endforeach
-            </select>
-            @if (request('status'))<a class="text-link" href="{{ route('expenses.index') }}">Hapus filter</a>@endif
+                </select>
+            </div>
+            <div class="field">
+                <label for="date-from">Dari tanggal</label>
+                <input id="date-from" name="date_from" type="date" value="{{ $filters['date_from'] ?? '' }}">
+            </div>
+            <div class="field">
+                <label for="date-to">Sampai tanggal</label>
+                <input id="date-to" name="date_to" type="date" value="{{ $filters['date_to'] ?? '' }}">
+            </div>
+            <div class="filter-actions">
+                <button class="button button-primary" type="submit">Terapkan filter</button>
+                @if ($hasFilters)
+                    <a class="button button-quiet" href="{{ route('expenses.index') }}">Reset</a>
+                @endif
+            </div>
         </form>
+        <div class="list-summary" aria-live="polite">
+            <strong>{{ number_format($expenses->total(), 0, ',', '.') }}</strong> pengeluaran ditemukan
+            @if ($hasFilters)<span>Filter sedang diterapkan</span>@endif
+        </div>
         @if ($expenses->isEmpty())
-            <div class="empty-state"><span>↗</span><strong>Belum ada data pengeluaran</strong><p>Mulai dengan mencatat pengeluaran pertama.</p></div>
+            <div class="empty-state">
+                <span>↗</span>
+                <strong>{{ $hasFilters ? 'Tidak ada pengeluaran yang cocok' : 'Belum ada data pengeluaran' }}</strong>
+                <p>{{ $hasFilters ? 'Coba ubah kata kunci atau reset filter untuk melihat data lainnya.' : 'Mulai dengan mencatat pengeluaran pertama.' }}</p>
+                @if ($hasFilters)<a class="button button-secondary button-small" href="{{ route('expenses.index') }}">Reset filter</a>@endif
+            </div>
         @else
             <div class="table-wrap">
                 <table>

@@ -91,6 +91,19 @@ class FinanceWorkflowTest extends TestCase
         $this->get(route('dashboard'))->assertOk()->assertSee('275.000');
     }
 
+    public function test_dashboard_counts_pending_expenses_and_work_logs_together(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        Expense::factory()->create(['status' => Expense::STATUS_PENDING]);
+        WorkLog::factory()->create(['status' => WorkLog::STATUS_PENDING]);
+
+        $this->actingAs($finance)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSeeText('2 pengajuan')
+            ->assertSeeText('1 pengeluaran · 1 aktivitas alat');
+    }
+
     public function test_operator_cannot_review_expense_or_view_another_operators_expense(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);
@@ -102,9 +115,9 @@ class FinanceWorkflowTest extends TestCase
         ]);
 
         $this->actingAs($operator)
-            ->get(route('expenses.index'))
+            ->get(route('expenses.index', ['q' => 'Keterangan milik operator lain']))
             ->assertOk()
-            ->assertDontSee('Keterangan milik operator lain');
+            ->assertSeeText('0 pengeluaran ditemukan');
 
         $this->post(route('expenses.review', $expense), ['status' => Expense::STATUS_APPROVED])
             ->assertForbidden();
@@ -124,6 +137,91 @@ class FinanceWorkflowTest extends TestCase
 
         $this->get(route('work-logs.index', ['status' => ['pending', 'approved']]))
             ->assertSessionHasErrors('status');
+
+        $this->get(route('expenses.index', [
+            'date_from' => '2026-12-10',
+            'date_to' => '2026-12-01',
+        ]))->assertSessionHasErrors('date_to');
+
+        $this->get(route('work-logs.index', [
+            'date_from' => '2026-12-10',
+            'date_to' => '2026-12-01',
+        ]))->assertSessionHasErrors('date_to');
+    }
+
+    public function test_finance_can_filter_expenses_by_search_status_category_unit_and_date_range(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $category = ExpenseCategory::factory()->create(['name' => 'BBM Solar']);
+        $otherCategory = ExpenseCategory::factory()->create(['name' => 'Sparepart']);
+        $equipment = Equipment::factory()->create(['code' => 'DT-01', 'name' => 'Dump Truck']);
+
+        Expense::factory()->create([
+            'expense_category_id' => $category->id,
+            'equipment_id' => $equipment->id,
+            'expense_date' => '2026-12-04',
+            'description' => 'Pembelian solar shift pagi',
+            'status' => Expense::STATUS_PENDING,
+        ]);
+        Expense::factory()->create([
+            'expense_category_id' => $otherCategory->id,
+            'equipment_id' => $equipment->id,
+            'expense_date' => '2026-12-04',
+            'description' => 'Pembelian solar shift pagi',
+            'status' => Expense::STATUS_PENDING,
+        ]);
+        Expense::factory()->create([
+            'expense_category_id' => $category->id,
+            'equipment_id' => $equipment->id,
+            'expense_date' => '2026-11-30',
+            'description' => 'Pembelian solar shift pagi',
+            'status' => Expense::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('expenses.index', [
+                'q' => 'shift pagi',
+                'status' => Expense::STATUS_PENDING,
+                'category_id' => $category->id,
+                'equipment_id' => $equipment->id,
+                'date_from' => '2026-12-01',
+                'date_to' => '2026-12-10',
+            ]))
+            ->assertOk()
+            ->assertSee('Pembelian solar shift pagi')
+            ->assertSeeText('1 pengeluaran ditemukan');
+    }
+
+    public function test_finance_can_filter_work_logs_by_search_unit_status_and_date_range(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $equipment = Equipment::factory()->create(['code' => 'EX-01', 'name' => 'Excavator']);
+
+        WorkLog::factory()->create([
+            'equipment_id' => $equipment->id,
+            'work_date' => '2026-12-04',
+            'description' => 'Mengangkut material area utara',
+            'status' => WorkLog::STATUS_PENDING,
+        ]);
+        WorkLog::factory()->create([
+            'equipment_id' => $equipment->id,
+            'work_date' => '2026-11-30',
+            'description' => 'Mengangkut material area selatan',
+            'status' => WorkLog::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('work-logs.index', [
+                'q' => 'EX-01',
+                'equipment_id' => $equipment->id,
+                'status' => WorkLog::STATUS_PENDING,
+                'date_from' => '2026-12-01',
+                'date_to' => '2026-12-10',
+            ]))
+            ->assertOk()
+            ->assertSee('Mengangkut material area utara')
+            ->assertSeeText('1 aktivitas ditemukan')
+            ->assertDontSee('area selatan');
     }
 
     public function test_user_supplied_expense_description_is_escaped_in_the_html_response(): void
