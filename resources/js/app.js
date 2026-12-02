@@ -13,12 +13,6 @@ const updateThemeControls = (theme) => {
 
         toggle.setAttribute('aria-label', label);
         toggle.setAttribute('title', label);
-
-        const visibleLabel = toggle.querySelector('[data-theme-label]');
-
-        if (visibleLabel) {
-            visibleLabel.textContent = isDark ? 'Mode terang' : 'Mode malam';
-        }
     });
 };
 

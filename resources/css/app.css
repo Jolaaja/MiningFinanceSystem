@@ -416,12 +416,13 @@ select {
 }
 
 .theme-toggle {
+    width: 42px;
     min-height: 42px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 0 12px;
+    padding: 0;
     border: 1px solid #dce5f0;
     border-radius: 11px;
     color: #344358;
@@ -3016,17 +3017,6 @@ textarea:focus-visible {
 
     .stat-grid {
         grid-template-columns: minmax(0, 1fr);
-    }
-}
-
-@media (max-width: 720px) {
-    .theme-toggle {
-        width: 42px;
-        padding: 0;
-    }
-
-    .theme-toggle span {
-        display: none;
     }
 }
 
