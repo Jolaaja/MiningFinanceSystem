@@ -16,7 +16,7 @@
                 <span><strong>Mining Finance</strong><small>Operations &amp; finance</small></span>
             </a>
             <div class="sidebar-label">NAVIGASI</div>
-            <nav class="main-nav" aria-label="Navigasi utama">
+            <nav class="main-nav" id="primary-navigation" aria-label="Navigasi utama">
                 <div class="nav-section-label">UTAMA</div>
                 <a class="{{ request()->routeIs('dashboard') ? 'active' : '' }}" aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}" href="{{ route('dashboard') }}">
                     <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>
@@ -128,5 +128,38 @@
             @yield('content')
         </main>
     </div>
+
+    <nav class="mobile-tabbar" aria-label="Navigasi cepat">
+        <a class="mobile-tabbar-item {{ request()->routeIs('dashboard') ? 'active' : '' }}"
+            aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}"
+            href="{{ route('dashboard') }}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+            <span>Beranda</span>
+        </a>
+        <a class="mobile-tabbar-item {{ request()->routeIs('work-logs.*') ? 'active' : '' }}"
+            aria-current="{{ request()->routeIs('work-logs.*') ? 'page' : 'false' }}"
+            href="{{ route('work-logs.index') }}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.3 2"/></svg>
+            <span>Aktivitas</span>
+        </a>
+        <a class="mobile-tabbar-item {{ request()->routeIs('deliveries.*') ? 'active' : '' }}"
+            aria-current="{{ request()->routeIs('deliveries.*') ? 'page' : 'false' }}"
+            href="{{ route('deliveries.index') }}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg>
+            <span>Perjalanan</span>
+        </a>
+        <a class="mobile-tabbar-item {{ request()->routeIs('expenses.*') ? 'active' : '' }}"
+            aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}"
+            href="{{ route('expenses.index') }}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/><path d="M7 7.5V5.8A1.8 1.8 0 0 1 8.8 4H18"/></svg>
+            <span>Biaya</span>
+        </a>
+        <button class="mobile-tabbar-item mobile-tabbar-menu" type="button"
+            data-mobile-menu-toggle aria-controls="primary-navigation" aria-expanded="false" aria-label="Buka menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+            <span>Menu</span>
+        </button>
+    </nav>
+    <button class="mobile-menu-backdrop" type="button" data-mobile-menu-close aria-label="Tutup menu"></button>
 </body>
 </html>
