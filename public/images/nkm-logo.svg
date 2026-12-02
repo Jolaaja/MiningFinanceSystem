@@ -1,42 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="590" height="144" viewBox="0 0 590 144" role="img" aria-labelledby="title description">
   <title id="title">NKM - CV Nadia Karya Mandiri</title>
-  <desc id="description">Logo NKM dengan lambang zamrud tiga dimensi dan identitas CV Nadia Karya Mandiri.</desc>
+  <desc id="description">Logo NKM dengan simbol kubus isometrik bergradasi biru dan latar transparan, serta identitas CV Nadia Karya Mandiri.</desc>
   <defs>
-    <linearGradient id="shield" x1="20" y1="14" x2="105" y2="112" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#2e8057"/>
-      <stop offset=".52" stop-color="#145338"/>
-      <stop offset="1" stop-color="#08291e"/>
+    <linearGradient id="leftBlue" x1="37" y1="37" x2="63" y2="83" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#d7e4ef"/>
+      <stop offset=".52" stop-color="#91adc5"/>
+      <stop offset="1" stop-color="#5d86ad"/>
     </linearGradient>
-    <linearGradient id="facetTop" x1="26" y1="15" x2="89" y2="61" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#65bd87"/>
-      <stop offset="1" stop-color="#24704b"/>
+    <linearGradient id="upperBlue" x1="60" y1="32" x2="91" y2="74" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#b8d1e8"/>
+      <stop offset=".52" stop-color="#6c91b5"/>
+      <stop offset="1" stop-color="#315c87"/>
     </linearGradient>
-    <linearGradient id="facetSide" x1="32" y1="54" x2="84" y2="110" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#1b5b3e"/>
-      <stop offset="1" stop-color="#09291f"/>
+    <linearGradient id="baseBlue" x1="47" y1="69" x2="89" y2="96" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#89a9c6"/>
+      <stop offset=".55" stop-color="#4b7096"/>
+      <stop offset="1" stop-color="#1d3f63"/>
     </linearGradient>
-    <linearGradient id="gold" x1="43" y1="42" x2="88" y2="88" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#fff0b0"/>
-      <stop offset=".48" stop-color="#e6c36b"/>
-      <stop offset="1" stop-color="#b77c28"/>
+    <linearGradient id="wordmarkRule" x1="153" y1="0" x2="554" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6c91b5"/>
+      <stop offset=".5" stop-color="#456d96"/>
+      <stop offset="1" stop-color="#1d3f63"/>
     </linearGradient>
-    <filter id="depth" x="-25%" y="-20%" width="150%" height="155%" color-interpolation-filters="sRGB">
-      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#06251a" flood-opacity=".28"/>
-    </filter>
   </defs>
   <g transform="translate(5 8)">
-    <g filter="url(#depth)">
-      <path d="M64 7 111 33v58l-47 30L17 91V33L64 7Z" fill="url(#shield)" stroke="url(#gold)" stroke-width="2.5" stroke-linejoin="round"/>
-      <path d="m64 9 44 25-44 25-44-25L64 9Z" fill="url(#facetTop)" opacity=".92"/>
-      <path d="m20 36 42 25v55L20 89V36Z" fill="url(#facetSide)"/>
-      <path d="m108 36-42 25v55l42-27V36Z" fill="#0b3325" opacity=".8"/>
-      <path d="m42 83V44l44 41V46" fill="none" stroke="#7d531e" stroke-width="11" stroke-linecap="square" stroke-linejoin="round" opacity=".65" transform="translate(0 2)"/>
-      <path d="m42 81V42l44 41V44" fill="none" stroke="url(#gold)" stroke-width="8" stroke-linecap="square" stroke-linejoin="round"/>
-      <path d="m21 35 43 25 43-25" fill="none" stroke="#ffffff" stroke-opacity=".22" stroke-width="1.5"/>
+    <g transform="translate(-19.2 -19.2) scale(1.3)" shape-rendering="geometricPrecision">
+      <path d="M36.9 48.5 56.8 36.9v31.5l4.7 2.7-17.3 11.3-7.3-4.2zM42.1 49.9l3-1.7v28.1l-3 1.8zM50.1 45.4l3-1.8v26.1l-3-1.8z" fill="url(#leftBlue)" fill-rule="evenodd"/>
+      <path d="m59.7 32.2 31.5 18.3v5L59.7 37.2zM59.7 41.5l31.5 18.3v5L59.7 46.5zM59.7 50.8l31.5 18.3v5L59.7 55.8z" fill="url(#upperBlue)"/>
+      <path d="m60 32.6 30.8 17.9M60 51.2l30.8 17.9" fill="none" stroke="#a9c2d9" stroke-width="1.1" stroke-linecap="square" opacity=".8"/>
+      <path d="m44.7 83.3 26-16.2L91.2 79v4.7L63.8 96 44.7 84.9zM52.7 82.4l18.5-11.6 12.2 7.1-19.8 11.3z" fill="url(#baseBlue)" fill-rule="evenodd"/>
+      <path d="m58 84.5 16.4-9.7 3.9 2.2-16.8 9.8z" fill="url(#upperBlue)"/>
+      <path d="m45.3 83.4 25.4-15.8 19.8 11.5" fill="none" stroke="#7898b4" stroke-width="1.1" stroke-linecap="square" opacity=".8"/>
     </g>
   </g>
-  <text x="150" y="70" fill="#123b2b" font-family="Arial, sans-serif" font-size="58" font-weight="800" letter-spacing="3">NKM</text>
-  <path d="M153 84h401" stroke="url(#gold)" stroke-width="2"/>
-  <text x="153" y="108" fill="#28543d" font-family="Arial, sans-serif" font-size="16" font-weight="700" letter-spacing="1.35">CV NADIA KARYA MANDIRI</text>
-  <text x="153" y="128" fill="#718177" font-family="Arial, sans-serif" font-size="10" font-weight="600" letter-spacing="2">OPERASIONAL TAMBANG  |  KEUANGAN  |  LOGISTIK</text>
+  <text x="150" y="70" fill="#102a53" font-family="Arial, sans-serif" font-size="58" font-weight="800" letter-spacing="3">NKM</text>
+  <path d="M153 84h401" stroke="url(#wordmarkRule)" stroke-width="2"/>
+  <text x="153" y="108" fill="#244d8c" font-family="Arial, sans-serif" font-size="16" font-weight="700" letter-spacing="1.35">CV NADIA KARYA MANDIRI</text>
+  <text x="153" y="128" fill="#7183a0" font-family="Arial, sans-serif" font-size="10" font-weight="600" letter-spacing="2">OPERASIONAL TAMBANG  |  KEUANGAN  |  LOGISTIK</text>
 </svg>
