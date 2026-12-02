@@ -51,7 +51,12 @@ class OperationalFundWorkflowTest extends TestCase
             ->get(route('fund-requests.index'))
             ->assertOk()
             ->assertSee('Azka')
-            ->assertSee('Solar untuk unit DT-01');
+            ->assertSee('Solar untuk unit DT-01')
+            ->assertSee('Tanggal pengajuan')
+            ->assertSee('Jumlah diminta')
+            ->assertSee('Dari tanggal')
+            ->assertSee('Sampai tanggal')
+            ->assertSee('Rincian');
 
         $this->post(route('fund-requests.review', $fundRequest), [
             'status' => FundRequest::STATUS_APPROVED,
@@ -67,6 +72,61 @@ class OperationalFundWorkflowTest extends TestCase
         $this->actingAs($finance)
             ->post(route('notifications.open', $finance->notifications()->sole()->id))
             ->assertRedirect(route('fund-requests.index', ['status' => FundRequest::STATUS_PENDING]).'#fund-request-'.$fundRequest->id);
+    }
+
+    public function test_fund_requests_can_be_filtered_by_submission_date_range(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $category = ExpenseCategory::factory()->create();
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        FundRequest::factory()->create([
+            'user_id' => $operator->id,
+            'expense_category_id' => $category->id,
+            'purpose' => 'Sebelum rentang',
+            'created_at' => '2026-03-31 23:59:59',
+        ]);
+        FundRequest::factory()->create([
+            'user_id' => $operator->id,
+            'expense_category_id' => $category->id,
+            'purpose' => 'Awal rentang',
+            'created_at' => '2026-04-01 00:00:00',
+        ]);
+        FundRequest::factory()->create([
+            'user_id' => $operator->id,
+            'expense_category_id' => $category->id,
+            'purpose' => 'Akhir rentang',
+            'created_at' => '2026-04-30 23:59:59',
+        ]);
+        FundRequest::factory()->create([
+            'user_id' => $operator->id,
+            'expense_category_id' => $category->id,
+            'purpose' => 'Sesudah rentang',
+            'created_at' => '2026-05-01 00:00:00',
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('fund-requests.index', [
+                'date_from' => '2026-04-01',
+                'date_to' => '2026-04-30',
+            ]))
+            ->assertOk()
+            ->assertSeeText('Awal rentang')
+            ->assertSeeText('Akhir rentang')
+            ->assertDontSeeText('Sebelum rentang')
+            ->assertDontSeeText('Sesudah rentang');
+    }
+
+    public function test_fund_request_date_filter_rejects_an_end_date_before_start_date(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->get(route('fund-requests.index', [
+                'date_from' => '2026-04-30',
+                'date_to' => '2026-04-01',
+            ]))
+            ->assertSessionHasErrors('date_to');
     }
 
     public function test_finance_can_complete_fund_request_and_reconcile_the_disbursed_amount(): void

@@ -1225,11 +1225,6 @@ input[type=file] {
     grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.record-list {
-    display: grid;
-    gap: 14px;
-}
-
 .record-heading {
     display: flex;
     align-items: flex-start;
@@ -1246,6 +1241,127 @@ input[type=file] {
 
 .record-heading p {
     margin: 0;
+}
+
+.fund-request-list {
+    margin-top: 12px;
+    border-top: 1px solid var(--line);
+}
+
+.fund-request-list-heading,
+.fund-request-summary {
+    display: grid;
+    grid-template-columns: minmax(125px, .75fr) minmax(200px, 1.8fr) minmax(115px, .8fr) minmax(90px, .55fr) minmax(95px, .55fr);
+    align-items: center;
+    gap: 12px;
+}
+
+.fund-request-list-heading {
+    padding: 10px;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .45px;
+    text-transform: uppercase;
+}
+
+.fund-request-list .fund-request-item {
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.fund-request-list .fund-request-item[open] {
+    padding: 0;
+    box-shadow: none;
+}
+
+.fund-request-summary {
+    padding: 13px 10px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.fund-request-summary::-webkit-details-marker {
+    display: none;
+}
+
+.fund-request-summary:hover {
+    background: #f3f1e9;
+}
+
+.fund-request-list .fund-request-item[open] > .fund-request-summary {
+    margin: 0;
+    padding: 13px 10px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-raised);
+}
+
+.fund-request-date {
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.fund-request-identity {
+    min-width: 0;
+}
+
+.fund-request-identity strong,
+.fund-request-identity small,
+.fund-request-amount strong,
+.fund-request-amount small {
+    display: block;
+}
+
+.fund-request-identity strong {
+    overflow: hidden;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fund-request-identity small {
+    overflow: hidden;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fund-request-amount small {
+    margin-bottom: 3px;
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.fund-request-amount strong {
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.fund-request-action {
+    color: var(--brand-dark);
+    font-size: 11px;
+    font-weight: 750;
+}
+
+.fund-request-expanded {
+    padding: 14px 12px 18px;
+    background: var(--surface-raised);
+}
+
+.fund-request-expanded > p:first-child {
+    margin-top: 0;
 }
 
 .order-metrics {
@@ -2858,6 +2974,60 @@ textarea:focus-visible {
         min-width: 620px;
     }
 
+    .fund-request-list-heading {
+        display: none;
+    }
+
+    .fund-request-summary {
+        position: relative;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 5px 12px;
+        padding: 12px 30px 12px 8px;
+    }
+
+    .fund-request-date {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .fund-request-identity {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .fund-request-amount {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .fund-request-summary > .badge {
+        grid-column: 2;
+        grid-row: 2;
+        justify-self: end;
+    }
+
+    .fund-request-action {
+        display: none;
+    }
+
+    .fund-request-summary::after {
+        position: absolute;
+        top: 50%;
+        right: 8px;
+        color: var(--muted);
+        content: '›';
+        font-size: 20px;
+        transform: translateY(-50%);
+    }
+
+    .fund-request-list .fund-request-item[open] > .fund-request-summary::after {
+        transform: translateY(-50%) rotate(90deg);
+    }
+
+    .fund-request-expanded {
+        padding: 12px 8px;
+    }
+
     .filter-row {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -3401,6 +3571,25 @@ html[data-theme="dark"] details summary {
 
 html[data-theme="dark"] details[open] summary {
     border-color: #40504d;
+}
+
+html[data-theme="dark"] .fund-request-list .fund-request-item {
+    border-color: #354745;
+}
+
+html[data-theme="dark"] .fund-request-list-heading {
+    border-color: #40504d;
+    color: #b6c0b8;
+}
+
+html[data-theme="dark"] .fund-request-summary:hover,
+html[data-theme="dark"] .fund-request-list .fund-request-item[open] > .fund-request-summary,
+html[data-theme="dark"] .fund-request-expanded {
+    background: #2a3b3e;
+}
+
+html[data-theme="dark"] .fund-request-action {
+    color: #9ed5ac;
 }
 
 html[data-theme="dark"] .topbar-date::before {

@@ -33,6 +33,8 @@ class FundRequestController extends Controller
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(array_keys($this->statuses()))],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
         ]);
         $search = trim($filters['q'] ?? '');
         $canViewAll = in_array($user->role, ['admin', 'finance', 'owner'], true);
@@ -43,6 +45,14 @@ class FundRequestController extends Controller
             ->when(
                 ($filters['status'] ?? null) !== null,
                 fn (Builder $query) => $query->where('status', $filters['status']),
+            )
+            ->when(
+                ($filters['date_from'] ?? null) !== null,
+                fn (Builder $query) => $query->whereDate('created_at', '>=', $filters['date_from']),
+            )
+            ->when(
+                ($filters['date_to'] ?? null) !== null,
+                fn (Builder $query) => $query->whereDate('created_at', '<=', $filters['date_to']),
             )
             ->when($search !== '', function (Builder $query) use ($search, $canViewAll): void {
                 $pattern = '%'.$search.'%';

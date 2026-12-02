@@ -29,6 +29,14 @@
                     @endforeach
                 </select>
             </div>
+            <div class="field">
+                <label for="fund-request-date-from">Dari tanggal</label>
+                <input id="fund-request-date-from" name="date_from" type="date" value="{{ $filters['date_from'] ?? '' }}">
+            </div>
+            <div class="field">
+                <label for="fund-request-date-to">Sampai tanggal</label>
+                <input id="fund-request-date-to" name="date_to" type="date" value="{{ $filters['date_to'] ?? '' }}">
+            </div>
             <div class="filter-actions">
                 <button class="button button-primary" type="submit">Terapkan penyaringan</button>
                 @if ($hasFilters)
@@ -42,178 +50,205 @@
             @if ($hasFilters)<span>Penyaringan aktif</span>@endif
         </div>
 
-        <div class="record-list">
+        <div class="fund-request-list">
+            <div class="fund-request-list-heading" aria-hidden="true">
+                <span>Tanggal pengajuan</span>
+                <span>Operator · kebutuhan</span>
+                <span>Jumlah diminta</span>
+                <span>Status</span>
+                <span></span>
+            </div>
             @forelse ($fundRequests as $fundRequest)
                 @php
                     $badgeClass = in_array($fundRequest->status, ['approved', 'disbursed', 'settled'], true)
                         ? 'badge-approved'
                         : ($fundRequest->status === 'rejected' ? 'badge-rejected' : 'badge-pending');
                 @endphp
-                <article class="panel" id="fund-request-{{ $fundRequest->id }}">
-                    <div class="record-heading">
-                        <div>
-                            <h2>{{ $fundRequest->category->name }} · {{ $fundRequest->requester->name }}</h2>
-                            <p>{{ $fundRequest->equipment?->code ?? 'Umum' }} · Diajukan {{ $fundRequest->created_at->translatedFormat('d M Y, H:i') }}</p>
-                        </div>
+                <details class="fund-request-item" id="fund-request-{{ $fundRequest->id }}">
+                    <summary class="fund-request-summary">
+                        <span class="fund-request-date">{{ $fundRequest->created_at->translatedFormat('d M Y, H:i') }}</span>
+                        <span class="fund-request-identity">
+                            <strong>{{ $fundRequest->category->name }} · {{ $fundRequest->requester->name }}</strong>
+                            <small title="{{ $fundRequest->purpose }}">{{ $fundRequest->purpose }}</small>
+                        </span>
+                        <span class="fund-request-amount">
+                            <small>Diminta</small>
+                            <strong>Rp {{ number_format($fundRequest->requested_amount, 0, ',', '.') }}</strong>
+                        </span>
                         <span class="badge {{ $badgeClass }}">{{ $statuses[$fundRequest->status] }}</span>
-                    </div>
-
-                    <div class="order-metrics">
-                        <div><span>Diminta</span><strong>Rp {{ number_format($fundRequest->requested_amount, 0, ',', '.') }}</strong></div>
-                        @if ($fundRequest->approved_amount !== null)
-                            <div><span>Disetujui</span><strong>Rp {{ number_format($fundRequest->approved_amount, 0, ',', '.') }}</strong></div>
-                        @endif
-                        @if ($fundRequest->disbursed_amount !== null)
-                            <div><span>Dicairkan</span><strong>Rp {{ number_format($fundRequest->disbursed_amount, 0, ',', '.') }}</strong></div>
-                        @endif
-                        @if ($fundRequest->spent_amount !== null)
-                            <div><span>Terpakai</span><strong>Rp {{ number_format($fundRequest->spent_amount, 0, ',', '.') }}</strong></div>
-                        @endif
-                        @if ($fundRequest->returned_amount !== null)
-                            <div><span>Dikembalikan</span><strong>Rp {{ number_format($fundRequest->returned_amount, 0, ',', '.') }}</strong></div>
-                        @endif
-                    </div>
-
-                    <p>{{ $fundRequest->purpose }}</p>
-                    <p class="muted">Dibutuhkan paling lambat {{ $fundRequest->needed_by->translatedFormat('d M Y') }}</p>
-
-                    @if ($canViewHistory)
-                        <p><a class="text-link" href="{{ route('operator-history.show', $fundRequest->requester) }}">Lihat riwayat {{ $fundRequest->requester->name }}</a></p>
-                    @endif
-
-                    @if ($fundRequest->review_note)
-                        <p class="review-note">{{ $fundRequest->review_note }}</p>
-                    @endif
-                    @if ($fundRequest->disbursement_evidence_path)
-                        <p><a class="text-link" href="{{ route('fund-requests.disbursement-evidence', $fundRequest) }}" target="_blank" rel="noopener">Lihat screenshot bukti transfer</a></p>
-                    @endif
-
-                    @if ($canReview && $fundRequest->status === 'pending')
-                        <form method="POST" action="{{ route('fund-requests.review', $fundRequest) }}" class="form-stack compact-panel">
-                            @csrf
-                            <div class="form-grid">
-                                <div class="field">
-                                    <label for="approved-amount-{{ $fundRequest->id }}">Jumlah disetujui (Rp)</label>
-                                    <input id="approved-amount-{{ $fundRequest->id }}" name="approved_amount" type="number" min="1" max="{{ $fundRequest->requested_amount }}" step="1" value="{{ $fundRequest->requested_amount }}">
-                                </div>
-                                <div class="field">
-                                    <label for="review-note-{{ $fundRequest->id }}">Catatan penolakan <span class="optional">(wajib jika menolak)</span></label>
-                                    <input id="review-note-{{ $fundRequest->id }}" name="review_note" maxlength="1000" placeholder="Jelaskan alasan penolakan">
-                                </div>
-                            </div>
-                            <div class="action-row">
-                                <button class="button button-primary" name="status" value="approved">Setujui permintaan</button>
-                                <button class="button button-danger" name="status" value="rejected">Tolak permintaan</button>
-                            </div>
-                        </form>
-                    @endif
-
-                    @if ($canReview && $fundRequest->status === 'approved')
-                        <div class="panel compact-panel">
-                            <h3>Catat pencairan</h3>
-                            @if ($fundRequest->requester->hasPayoutBankAccount())
-                                <p class="muted">
-                                    Rekening Operator: {{ $fundRequest->requester->bank_name }} ·
-                                    {{ $fundRequest->requester->bank_account_name }} ·
-                                    {{ $fundRequest->requester->bank_account_number }}
-                                </p>
+                        <span class="fund-request-action">
+                            @if ($canReview && $fundRequest->status === 'pending')
+                                Tinjau
+                            @elseif ($canReview && $fundRequest->status === 'approved')
+                                Cairkan
+                            @elseif ($fundRequest->status === 'disbursed' && $fundRequest->user_id === auth()->id())
+                                Pertanggungjawaban
+                            @elseif ($canReview && $fundRequest->status === 'settlement_submitted')
+                                Verifikasi
                             @else
-                                <p class="form-hint">Rekening Operator belum tersedia. Pilih pencairan tunai atau minta Operator melengkapi rekeningnya.</p>
+                                Rincian
                             @endif
-                            <form method="POST" action="{{ route('fund-requests.disburse', $fundRequest) }}" enctype="multipart/form-data" class="form-stack">
+                        </span>
+                    </summary>
+                    <div class="fund-request-expanded">
+                        <p><strong>{{ $fundRequest->category->name }}</strong> · {{ $fundRequest->equipment?->code ?? 'Umum' }}</p>
+                        <p>{{ $fundRequest->purpose }}</p>
+                        <p class="muted">Diajukan {{ $fundRequest->created_at->translatedFormat('d M Y, H:i') }} · Dibutuhkan paling lambat {{ $fundRequest->needed_by->translatedFormat('d M Y') }}</p>
+
+                        <div class="order-metrics">
+                            <div><span>Diminta</span><strong>Rp {{ number_format($fundRequest->requested_amount, 0, ',', '.') }}</strong></div>
+                            @if ($fundRequest->approved_amount !== null)
+                                <div><span>Disetujui</span><strong>Rp {{ number_format($fundRequest->approved_amount, 0, ',', '.') }}</strong></div>
+                            @endif
+                            @if ($fundRequest->disbursed_amount !== null)
+                                <div><span>Dicairkan</span><strong>Rp {{ number_format($fundRequest->disbursed_amount, 0, ',', '.') }}</strong></div>
+                            @endif
+                            @if ($fundRequest->spent_amount !== null)
+                                <div><span>Terpakai</span><strong>Rp {{ number_format($fundRequest->spent_amount, 0, ',', '.') }}</strong></div>
+                            @endif
+                            @if ($fundRequest->returned_amount !== null)
+                                <div><span>Dikembalikan</span><strong>Rp {{ number_format($fundRequest->returned_amount, 0, ',', '.') }}</strong></div>
+                            @endif
+                        </div>
+
+                        @if ($canViewHistory)
+                            <p><a class="text-link" href="{{ route('operator-history.show', $fundRequest->requester) }}">Lihat riwayat {{ $fundRequest->requester->name }}</a></p>
+                        @endif
+
+                        @if ($fundRequest->review_note)
+                            <p class="review-note">{{ $fundRequest->review_note }}</p>
+                        @endif
+                        @if ($fundRequest->disbursement_evidence_path)
+                            <p><a class="text-link" href="{{ route('fund-requests.disbursement-evidence', $fundRequest) }}" target="_blank" rel="noopener">Lihat screenshot bukti transfer</a></p>
+                        @endif
+
+                        @if ($canReview && $fundRequest->status === 'pending')
+                            <form method="POST" action="{{ route('fund-requests.review', $fundRequest) }}" class="form-stack compact-panel">
                                 @csrf
                                 <div class="form-grid">
                                     <div class="field">
-                                        <label for="disbursed-amount-{{ $fundRequest->id }}">Jumlah dicairkan (Rp)</label>
-                                        <input id="disbursed-amount-{{ $fundRequest->id }}" name="disbursed_amount" type="number" min="1" max="{{ $fundRequest->approved_amount }}" step="1" value="{{ $fundRequest->approved_amount }}" required>
+                                        <label for="approved-amount-{{ $fundRequest->id }}">Jumlah disetujui (Rp)</label>
+                                        <input id="approved-amount-{{ $fundRequest->id }}" name="approved_amount" type="number" min="1" max="{{ $fundRequest->requested_amount }}" step="1" value="{{ $fundRequest->requested_amount }}">
                                     </div>
                                     <div class="field">
-                                        <label for="disbursement-method-{{ $fundRequest->id }}">Metode</label>
-                                        <select id="disbursement-method-{{ $fundRequest->id }}" name="disbursement_method" required>
-                                            <option value="transfer">Transfer ke rekening</option>
-                                            <option value="cash">Tunai</option>
-                                        </select>
-                                    </div>
-                                    <div class="field">
-                                        <label for="disbursed-date-{{ $fundRequest->id }}">Tanggal pencairan</label>
-                                        <input id="disbursed-date-{{ $fundRequest->id }}" name="disbursed_date" type="date" max="{{ today()->toDateString() }}" value="{{ today()->toDateString() }}" required>
-                                    </div>
-                                    <div class="field">
-                                        <label for="disbursement-reference-{{ $fundRequest->id }}">Referensi transfer <span class="optional">(wajib untuk transfer)</span></label>
-                                        <input id="disbursement-reference-{{ $fundRequest->id }}" name="disbursement_reference" maxlength="255" placeholder="Nomor referensi / bukti transfer">
-                                    </div>
-                                    <div class="field field-full">
-                                        <label for="disbursement-evidence-{{ $fundRequest->id }}">Screenshot bukti transfer <span class="optional">(opsional, JPG/PNG/WebP maks. 5 MB)</span></label>
-                                        <input id="disbursement-evidence-{{ $fundRequest->id }}" name="disbursement_evidence" type="file" accept="image/jpeg,image/png,image/webp">
+                                        <label for="review-note-{{ $fundRequest->id }}">Catatan penolakan <span class="optional">(wajib jika menolak)</span></label>
+                                        <input id="review-note-{{ $fundRequest->id }}" name="review_note" maxlength="1000" placeholder="Jelaskan alasan penolakan">
                                     </div>
                                 </div>
-                                <div class="form-actions"><button class="button button-primary" type="submit">Simpan pencairan</button></div>
-                            </form>
-                        </div>
-                    @endif
-
-                    @if ($fundRequest->status === 'disbursed' && $fundRequest->user_id === auth()->id())
-                        <div class="panel compact-panel">
-                            <h3>Kirim pertanggungjawaban</h3>
-                            <p class="form-hint">Unggah foto nota atau bukti. Jika tidak ada foto, jelaskan alasannya. Jika ada sisa dana, Keuangan akan mencatat pengembaliannya.</p>
-                            <form method="POST" action="{{ route('fund-requests.settlement.store', $fundRequest) }}" enctype="multipart/form-data" class="form-stack">
-                                @csrf
-                                <div class="form-grid">
-                                    <div class="field">
-                                        <label for="spent-amount-{{ $fundRequest->id }}">Jumlah yang benar-benar dipakai (Rp)</label>
-                                        <input id="spent-amount-{{ $fundRequest->id }}" name="spent_amount" type="number" min="0" max="{{ $fundRequest->disbursed_amount }}" step="1" required>
-                                    </div>
-                                    <div class="field">
-                                        <label for="settlement-evidence-{{ $fundRequest->id }}">Foto nota / bukti <span class="optional">(opsional)</span></label>
-                                        <input id="settlement-evidence-{{ $fundRequest->id }}" name="evidence" type="file" accept="image/jpeg,image/png,image/webp">
-                                    </div>
-                                    <div class="field field-full">
-                                        <label for="evidence-reason-{{ $fundRequest->id }}">Alasan tanpa foto bukti <span class="optional">(wajib jika foto tidak diunggah)</span></label>
-                                        <textarea id="evidence-reason-{{ $fundRequest->id }}" name="evidence_missing_reason" rows="2" maxlength="500"></textarea>
-                                    </div>
+                                <div class="action-row">
+                                    <button class="button button-primary" name="status" value="approved">Setujui permintaan</button>
+                                    <button class="button button-danger" name="status" value="rejected">Tolak permintaan</button>
                                 </div>
-                                <div class="form-actions"><button class="button button-primary" type="submit">Kirim pertanggungjawaban</button></div>
                             </form>
-                        </div>
-                    @endif
+                        @endif
 
-                    @if ($fundRequest->status === 'settlement_submitted')
-                        <div class="panel compact-panel">
-                            <h3>Bukti pertanggungjawaban</h3>
-                            @if ($fundRequest->evidence_path)
-                                <a class="text-link" href="{{ route('fund-requests.evidence', $fundRequest) }}" target="_blank" rel="noopener">Lihat foto bukti</a>
-                            @else
-                                <p class="evidence-note">Tanpa foto: {{ $fundRequest->evidence_missing_reason }}</p>
-                            @endif
-                            <p class="muted">Sisa yang harus dikembalikan: Rp {{ number_format($fundRequest->disbursed_amount - $fundRequest->spent_amount, 0, ',', '.') }}</p>
-                            @if ($canReview)
-                                <form method="POST" action="{{ route('fund-requests.settlement.verify', $fundRequest) }}" class="form-stack">
+                        @if ($canReview && $fundRequest->status === 'approved')
+                            <div class="panel compact-panel">
+                                <h3>Catat pencairan</h3>
+                                @if ($fundRequest->requester->hasPayoutBankAccount())
+                                    <p class="muted">
+                                        Rekening Operator: {{ $fundRequest->requester->bank_name }} ·
+                                        {{ $fundRequest->requester->bank_account_name }} ·
+                                        {{ $fundRequest->requester->bank_account_number }}
+                                    </p>
+                                @else
+                                    <p class="form-hint">Rekening Operator belum tersedia. Pilih pencairan tunai atau minta Operator melengkapi rekeningnya.</p>
+                                @endif
+                                <form method="POST" action="{{ route('fund-requests.disburse', $fundRequest) }}" enctype="multipart/form-data" class="form-stack">
                                     @csrf
                                     <div class="form-grid">
                                         <div class="field">
-                                            <label for="returned-amount-{{ $fundRequest->id }}">Jumlah dikembalikan (Rp)</label>
-                                            <input id="returned-amount-{{ $fundRequest->id }}" name="returned_amount" type="number" min="0" max="{{ $fundRequest->disbursed_amount }}" step="1" value="{{ $fundRequest->disbursed_amount - $fundRequest->spent_amount }}" required>
+                                            <label for="disbursed-amount-{{ $fundRequest->id }}">Jumlah dicairkan (Rp)</label>
+                                            <input id="disbursed-amount-{{ $fundRequest->id }}" name="disbursed_amount" type="number" min="1" max="{{ $fundRequest->approved_amount }}" step="1" value="{{ $fundRequest->approved_amount }}" required>
                                         </div>
                                         <div class="field">
-                                            <label for="return-reference-{{ $fundRequest->id }}">Referensi pengembalian <span class="optional">(opsional)</span></label>
-                                            <input id="return-reference-{{ $fundRequest->id }}" name="return_reference" maxlength="255">
+                                            <label for="disbursement-method-{{ $fundRequest->id }}">Metode</label>
+                                            <select id="disbursement-method-{{ $fundRequest->id }}" name="disbursement_method" required>
+                                                <option value="transfer">Transfer ke rekening</option>
+                                                <option value="cash">Tunai</option>
+                                            </select>
+                                        </div>
+                                        <div class="field">
+                                            <label for="disbursed-date-{{ $fundRequest->id }}">Tanggal pencairan</label>
+                                            <input id="disbursed-date-{{ $fundRequest->id }}" name="disbursed_date" type="date" max="{{ today()->toDateString() }}" value="{{ today()->toDateString() }}" required>
+                                        </div>
+                                        <div class="field">
+                                            <label for="disbursement-reference-{{ $fundRequest->id }}">Referensi transfer <span class="optional">(wajib untuk transfer)</span></label>
+                                            <input id="disbursement-reference-{{ $fundRequest->id }}" name="disbursement_reference" maxlength="255" placeholder="Nomor referensi / bukti transfer">
                                         </div>
                                         <div class="field field-full">
-                                            <label for="settlement-note-{{ $fundRequest->id }}">Catatan verifikasi <span class="optional">(opsional)</span></label>
-                                            <input id="settlement-note-{{ $fundRequest->id }}" name="settlement_note" maxlength="1000">
+                                            <label for="disbursement-evidence-{{ $fundRequest->id }}">Screenshot bukti transfer <span class="optional">(opsional, JPG/PNG/WebP maks. 5 MB)</span></label>
+                                            <input id="disbursement-evidence-{{ $fundRequest->id }}" name="disbursement_evidence" type="file" accept="image/jpeg,image/png,image/webp">
                                         </div>
                                     </div>
-                                    <div class="form-actions"><button class="button button-primary" type="submit">Verifikasi &amp; tutup</button></div>
+                                    <div class="form-actions"><button class="button button-primary" type="submit">Simpan pencairan</button></div>
                                 </form>
-                            @endif
-                        </div>
-                    @endif
+                            </div>
+                        @endif
 
-                    @if ($fundRequest->status === 'settled')
-                        <p class="muted">Pertanggungjawaban diverifikasi {{ $fundRequest->settlement_verified_at?->translatedFormat('d M Y, H:i') }} oleh {{ $fundRequest->settlementVerifier?->name ?? 'staf Keuangan' }}.</p>
-                        @if ($fundRequest->settlement_note)<p>{{ $fundRequest->settlement_note }}</p>@endif
-                    @endif
-                </article>
+                        @if ($fundRequest->status === 'disbursed' && $fundRequest->user_id === auth()->id())
+                            <div class="panel compact-panel">
+                                <h3>Kirim pertanggungjawaban</h3>
+                                <p class="form-hint">Unggah foto nota atau bukti. Jika tidak ada foto, jelaskan alasannya. Jika ada sisa dana, Keuangan akan mencatat pengembaliannya.</p>
+                                <form method="POST" action="{{ route('fund-requests.settlement.store', $fundRequest) }}" enctype="multipart/form-data" class="form-stack">
+                                    @csrf
+                                    <div class="form-grid">
+                                        <div class="field">
+                                            <label for="spent-amount-{{ $fundRequest->id }}">Jumlah yang benar-benar dipakai (Rp)</label>
+                                            <input id="spent-amount-{{ $fundRequest->id }}" name="spent_amount" type="number" min="0" max="{{ $fundRequest->disbursed_amount }}" step="1" required>
+                                        </div>
+                                        <div class="field">
+                                            <label for="settlement-evidence-{{ $fundRequest->id }}">Foto nota / bukti <span class="optional">(opsional)</span></label>
+                                            <input id="settlement-evidence-{{ $fundRequest->id }}" name="evidence" type="file" accept="image/jpeg,image/png,image/webp">
+                                        </div>
+                                        <div class="field field-full">
+                                            <label for="evidence-reason-{{ $fundRequest->id }}">Alasan tanpa foto bukti <span class="optional">(wajib jika foto tidak diunggah)</span></label>
+                                            <textarea id="evidence-reason-{{ $fundRequest->id }}" name="evidence_missing_reason" rows="2" maxlength="500"></textarea>
+                                        </div>
+                                    </div>
+                                    <div class="form-actions"><button class="button button-primary" type="submit">Kirim pertanggungjawaban</button></div>
+                                </form>
+                            </div>
+                        @endif
+
+                        @if ($fundRequest->status === 'settlement_submitted')
+                            <div class="panel compact-panel">
+                                <h3>Bukti pertanggungjawaban</h3>
+                                @if ($fundRequest->evidence_path)
+                                    <a class="text-link" href="{{ route('fund-requests.evidence', $fundRequest) }}" target="_blank" rel="noopener">Lihat foto bukti</a>
+                                @else
+                                    <p class="evidence-note">Tanpa foto: {{ $fundRequest->evidence_missing_reason }}</p>
+                                @endif
+                                <p class="muted">Sisa yang harus dikembalikan: Rp {{ number_format($fundRequest->disbursed_amount - $fundRequest->spent_amount, 0, ',', '.') }}</p>
+                                @if ($canReview)
+                                    <form method="POST" action="{{ route('fund-requests.settlement.verify', $fundRequest) }}" class="form-stack">
+                                        @csrf
+                                        <div class="form-grid">
+                                            <div class="field">
+                                                <label for="returned-amount-{{ $fundRequest->id }}">Jumlah dikembalikan (Rp)</label>
+                                                <input id="returned-amount-{{ $fundRequest->id }}" name="returned_amount" type="number" min="0" max="{{ $fundRequest->disbursed_amount }}" step="1" value="{{ $fundRequest->disbursed_amount - $fundRequest->spent_amount }}" required>
+                                            </div>
+                                            <div class="field">
+                                                <label for="return-reference-{{ $fundRequest->id }}">Referensi pengembalian <span class="optional">(opsional)</span></label>
+                                                <input id="return-reference-{{ $fundRequest->id }}" name="return_reference" maxlength="255">
+                                            </div>
+                                            <div class="field field-full">
+                                                <label for="settlement-note-{{ $fundRequest->id }}">Catatan verifikasi <span class="optional">(opsional)</span></label>
+                                                <input id="settlement-note-{{ $fundRequest->id }}" name="settlement_note" maxlength="1000">
+                                            </div>
+                                        </div>
+                                        <div class="form-actions"><button class="button button-primary" type="submit">Verifikasi &amp; tutup</button></div>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
+
+                        @if ($fundRequest->status === 'settled')
+                            <p class="muted">Pertanggungjawaban diverifikasi {{ $fundRequest->settlement_verified_at?->translatedFormat('d M Y, H:i') }} oleh {{ $fundRequest->settlementVerifier?->name ?? 'staf Keuangan' }}.</p>
+                            @if ($fundRequest->settlement_note)<p>{{ $fundRequest->settlement_note }}</p>@endif
+                        @endif
+                    </div>
+                </details>
             @empty
                 <div class="empty-state">
                     <strong>{{ $hasFilters ? 'Tidak ada permintaan yang cocok' : 'Belum ada permintaan dana' }}</strong>
