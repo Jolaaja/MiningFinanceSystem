@@ -8,7 +8,7 @@ Web app internal CV Nadia Karya Mandiri untuk pencatatan aktivitas alat berat, p
 - Peran `admin`, `finance`, `owner`, dan `operator`, dengan akses berbeda untuk administrasi, keuangan, pemantauan, dan input lapangan.
 - Admin mengelola akun pengguna, dapat melihat laporan usaha, membuat pesanan, dan mengirim catatan muat-bongkar; admin tidak menyetujui pengajuan, mencatat pembayaran, mengelola anggaran, data unit/kategori, perawatan, atau riwayat audit.
 - Keuangan menjadi satu-satunya role yang meninjau pengeluaran, aktivitas alat, dan muat-bongkar; mencatat pembayaran; serta mengelola anggaran, data unit/kategori, perawatan, dan riwayat audit. Keuangan juga dapat melihat laporan dan membuat pesanan.
-- Owner mempertahankan akses untuk melihat laporan, membuat pesanan, dan mengirim catatan muat-bongkar, tanpa hak tinjauan keuangan atau pengelolaan akun.
+- Owner dapat melihat laporan usaha dan seluruh permintaan dana beserta buktinya secara read-only, membuat pesanan, dan mengirim catatan muat-bongkar; Owner tidak melihat rekening payout dan tidak dapat meninjau atau mencairkan dana maupun mengelola akun.
 - Operator berfokus pada input aktivitas alat, pengeluaran, dan catatan muat-bongkar. Formulir pengeluaran dan aktivitas alat juga tersedia bagi role lain; data aktivitas dan pengeluaran operator dibatasi pada pengajuannya sendiri.
 - Input aktivitas unit dan pengeluaran dengan foto bukti. Jika bukti pengeluaran tidak tersedia, pengaju wajib menulis alasannya.
 - Pengajuan baru berstatus menunggu; keuangan dapat menyetujui atau menolak dengan catatan.
@@ -21,7 +21,7 @@ Web app internal CV Nadia Karya Mandiri untuk pencatatan aktivitas alat berat, p
 - Data unit dan kategori dapat dinonaktifkan tanpa menghapus transaksi historis.
 - Anggaran bulanan per kategori dibandingkan dengan pengeluaran yang disetujui; dashboard memberi peringatan saat realisasi mendekati atau melewati batas.
 - Pembayaran pengeluaran yang disetujui dicatat terpisah dari keputusan persetujuan, termasuk tanggal dan referensi pembayaran.
-- Operator dapat meminta dana sebelum berbelanja; hanya Keuangan yang menyetujui, mencatat pencairan transfer/tunai, dan memverifikasi pertanggungjawaban. Bukti foto atau alasan tanpa foto wajib disertakan; sisa dana harus direkonsiliasi, sedangkan kelebihan biaya diajukan melalui penggantian biaya terpisah.
+- Operator dapat meminta dana sebelum berbelanja; hanya Keuangan yang menyetujui, mencatat pencairan transfer/tunai, dan memverifikasi pertanggungjawaban. Screenshot transfer dapat dilampirkan sebagai bukti pencairan. Bukti foto atau alasan tanpa foto wajib disertakan untuk pertanggungjawaban; sisa dana harus direkonsiliasi, sedangkan kelebihan biaya diajukan melalui penggantian biaya terpisah.
 - Operator dapat mengelola rekening pencairannya sendiri. Nomor rekening disimpan terenkripsi dan hanya ditampilkan kepada Operator terkait serta Keuangan.
 - Admin dan Keuangan dapat membuka riwayat transaksi per Operator, termasuk pengeluaran, permintaan dana, bukti, dan keterangan jika foto tidak tersedia.
 - Unit dengan hour meter dapat dipantau berdasarkan jam operasi; catatan servis memperbarui jadwal perawatan berikutnya.

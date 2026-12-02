@@ -35,7 +35,7 @@ class FundRequestController extends Controller
             'status' => ['nullable', Rule::in(array_keys($this->statuses()))],
         ]);
         $search = trim($filters['q'] ?? '');
-        $canViewAll = in_array($user->role, ['admin', 'finance'], true);
+        $canViewAll = in_array($user->role, ['admin', 'finance', 'owner'], true);
 
         $fundRequests = FundRequest::query()
             ->with(['requester', 'category', 'equipment', 'reviewer', 'disburser', 'settlementVerifier'])
@@ -226,59 +226,97 @@ class FundRequestController extends Controller
                 'string',
                 'max:255',
             ],
+            'disbursement_evidence' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], [
+            'disbursed_amount.required' => 'Jumlah pencairan wajib diisi.',
+            'disbursement_method.required' => 'Metode pencairan wajib dipilih.',
+            'disbursed_date.required' => 'Tanggal pencairan wajib diisi.',
+            'disbursement_reference.required' => 'Nomor referensi transfer wajib diisi untuk metode transfer.',
         ]);
 
-        $fundRequest = DB::transaction(function () use ($fundRequest, $validated, $request): FundRequest {
-            $lockedRequest = FundRequest::query()
-                ->with('requester')
-                ->lockForUpdate()
-                ->findOrFail($fundRequest->id);
+        $storedEvidencePath = null;
+        try {
+            $fundRequest = DB::transaction(function () use (
+                $fundRequest,
+                $validated,
+                $request,
+                &$storedEvidencePath,
+            ): FundRequest {
+                $lockedRequest = FundRequest::query()
+                    ->with('requester')
+                    ->lockForUpdate()
+                    ->findOrFail($fundRequest->id);
 
-            if ($lockedRequest->status !== FundRequest::STATUS_APPROVED) {
-                abort(409, 'Dana hanya dapat dicairkan setelah permintaan disetujui.');
-            }
+                if ($lockedRequest->status !== FundRequest::STATUS_APPROVED) {
+                    abort(409, 'Dana hanya dapat dicairkan setelah permintaan disetujui.');
+                }
 
-            if ((int) $validated['disbursed_amount'] > (int) $lockedRequest->approved_amount) {
-                throw ValidationException::withMessages([
-                    'disbursed_amount' => 'Jumlah pencairan tidak boleh melebihi jumlah yang disetujui.',
+                if ((int) $validated['disbursed_amount'] > (int) $lockedRequest->approved_amount) {
+                    throw ValidationException::withMessages([
+                        'disbursed_amount' => 'Jumlah pencairan tidak boleh melebihi jumlah yang disetujui.',
+                    ]);
+                }
+
+                if (
+                    $validated['disbursement_method'] === FundRequest::DISBURSEMENT_TRANSFER
+                    && ! $lockedRequest->requester->hasPayoutBankAccount()
+                ) {
+                    throw ValidationException::withMessages([
+                        'disbursement_method' => 'Operator belum melengkapi rekening. Minta Operator mengisi rekening atau pilih pencairan tunai.',
+                    ]);
+                }
+
+                $disbursementEvidencePath = null;
+                if ($request->hasFile('disbursement_evidence')) {
+                    $storedPath = $request->file('disbursement_evidence')->store(
+                        'fund-requests/'.$lockedRequest->id.'/disbursement',
+                        'local',
+                    );
+                    if (! is_string($storedPath)) {
+                        throw new RuntimeException('Bukti pencairan gagal disimpan.');
+                    }
+                    $disbursementEvidencePath = $storedPath;
+                    $storedEvidencePath = $storedPath;
+                }
+
+                $lockedRequest->update([
+                    'status' => FundRequest::STATUS_DISBURSED,
+                    'disbursed_amount' => $validated['disbursed_amount'],
+                    'disbursement_method' => $validated['disbursement_method'],
+                    'disbursed_at' => CarbonImmutable::parse($validated['disbursed_date'])->startOfDay(),
+                    'disbursement_reference' => filled($validated['disbursement_reference'] ?? null)
+                        ? trim($validated['disbursement_reference'])
+                        : null,
+                    'disbursement_evidence_path' => $disbursementEvidencePath,
+                    'disbursed_by' => $request->user()->id,
                 ]);
-            }
 
+                $this->auditTrail->record(
+                    $request->user(),
+                    'fund_request.disbursed',
+                    $lockedRequest,
+                    'Dana operasional dicairkan',
+                    [
+                        'status' => ['old' => FundRequest::STATUS_APPROVED, 'new' => FundRequest::STATUS_DISBURSED],
+                        'disbursed_amount' => ['old' => null, 'new' => $lockedRequest->disbursed_amount],
+                        'disbursement_method' => ['old' => null, 'new' => $lockedRequest->disbursement_method],
+                        'disbursement_reference' => ['old' => null, 'new' => $lockedRequest->disbursement_reference],
+                        'disbursement_evidence_attached' => ['old' => false, 'new' => $lockedRequest->disbursement_evidence_path !== null],
+                    ],
+                );
+
+                return $lockedRequest;
+            });
+        } catch (Throwable $exception) {
             if (
-                $validated['disbursement_method'] === FundRequest::DISBURSEMENT_TRANSFER
-                && ! $lockedRequest->requester->hasPayoutBankAccount()
+                $storedEvidencePath !== null
+                && ! Storage::disk('local')->delete($storedEvidencePath)
             ) {
-                throw ValidationException::withMessages([
-                    'disbursement_method' => 'Operator belum melengkapi rekening. Minta Operator mengisi rekening atau pilih pencairan tunai.',
-                ]);
+                report(new RuntimeException('Bukti pencairan gagal dibersihkan setelah transaksi dibatalkan.'));
             }
 
-            $lockedRequest->update([
-                'status' => FundRequest::STATUS_DISBURSED,
-                'disbursed_amount' => $validated['disbursed_amount'],
-                'disbursement_method' => $validated['disbursement_method'],
-                'disbursed_at' => CarbonImmutable::parse($validated['disbursed_date'])->startOfDay(),
-                'disbursement_reference' => filled($validated['disbursement_reference'] ?? null)
-                    ? trim($validated['disbursement_reference'])
-                    : null,
-                'disbursed_by' => $request->user()->id,
-            ]);
-
-            $this->auditTrail->record(
-                $request->user(),
-                'fund_request.disbursed',
-                $lockedRequest,
-                'Dana operasional dicairkan',
-                [
-                    'status' => ['old' => FundRequest::STATUS_APPROVED, 'new' => FundRequest::STATUS_DISBURSED],
-                    'disbursed_amount' => ['old' => null, 'new' => $lockedRequest->disbursed_amount],
-                    'disbursement_method' => ['old' => null, 'new' => $lockedRequest->disbursement_method],
-                    'disbursement_reference' => ['old' => null, 'new' => $lockedRequest->disbursement_reference],
-                ],
-            );
-
-            return $lockedRequest;
-        });
+            throw $exception;
+        }
 
         $fundRequest->requester()->firstOrFail()->notify(
             SubmissionNotification::fundRequestDisbursed($fundRequest),
@@ -446,20 +484,29 @@ class FundRequestController extends Controller
 
     public function evidence(Request $request, FundRequest $fundRequest): BinaryFileResponse
     {
-        abort_if($fundRequest->evidence_path === null, 404);
+        return $this->serveEvidence($request, $fundRequest, $fundRequest->evidence_path);
+    }
 
+    public function disbursementEvidence(Request $request, FundRequest $fundRequest): BinaryFileResponse
+    {
+        return $this->serveEvidence($request, $fundRequest, $fundRequest->disbursement_evidence_path);
+    }
+
+    private function serveEvidence(Request $request, FundRequest $fundRequest, ?string $evidencePath): BinaryFileResponse
+    {
+        abort_if($evidencePath === null, 404);
         /** @var User $user */
         $user = $request->user();
         abort_unless(
-            in_array($user->role, ['admin', 'finance'], true) || $user->id === $fundRequest->user_id,
+            in_array($user->role, ['admin', 'finance', 'owner'], true) || $user->id === $fundRequest->user_id,
             404,
         );
-        abort_unless(str_starts_with($fundRequest->evidence_path, 'fund-requests/'), 404);
+        abort_unless(str_starts_with($evidencePath, 'fund-requests/'.$fundRequest->id.'/'), 404);
 
         $disk = Storage::disk('local');
-        abort_unless($disk->exists($fundRequest->evidence_path), 404);
+        abort_unless($disk->exists($evidencePath), 404);
 
-        return response()->file($disk->path($fundRequest->evidence_path), [
+        return response()->file($disk->path($evidencePath), [
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

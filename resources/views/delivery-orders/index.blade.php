@@ -17,7 +17,7 @@
             <input id="order-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Pelanggan, pasir, atau tujuan">
             <button class="button button-secondary button-small" type="submit">Cari</button>
             @if (! empty($filters['q']))
-                <a class="button button-quiet button-small" href="{{ route('delivery-orders.index') }}">Reset</a>
+                <a class="button button-quiet button-small" href="{{ route('delivery-orders.index') }}">Hapus penyaringan</a>
             @endif
         </form>
     </section>

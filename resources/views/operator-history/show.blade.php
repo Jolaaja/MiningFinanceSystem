@@ -56,6 +56,9 @@
                     @elseif ($fundRequest->evidence_missing_reason)
                         <p class="evidence-note">Tanpa foto: {{ $fundRequest->evidence_missing_reason }}</p>
                     @endif
+                    @if ($fundRequest->disbursement_evidence_path)
+                        <p><a class="text-link" href="{{ route('fund-requests.disbursement-evidence', $fundRequest) }}" target="_blank" rel="noopener">Lihat screenshot bukti transfer</a></p>
+                    @endif
                     @if ($fundRequest->settlement_note)<p>Catatan verifikasi: {{ $fundRequest->settlement_note }}</p>@endif
                 </article>
             @empty

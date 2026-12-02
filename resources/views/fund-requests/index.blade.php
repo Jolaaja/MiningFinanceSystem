@@ -15,7 +15,7 @@
     </div>
 
     <section class="panel">
-        <form method="GET" action="{{ route('fund-requests.index') }}" class="filter-row" role="search" aria-label="Cari dan filter permintaan dana">
+        <form method="GET" action="{{ route('fund-requests.index') }}" class="filter-row" role="search" aria-label="Cari dan saring permintaan dana">
             <div class="field filter-search">
                 <label for="fund-request-search">Cari permintaan</label>
                 <input id="fund-request-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Nama Operator, tujuan, atau kategori">
@@ -30,16 +30,16 @@
                 </select>
             </div>
             <div class="filter-actions">
-                <button class="button button-primary" type="submit">Terapkan filter</button>
+                <button class="button button-primary" type="submit">Terapkan penyaringan</button>
                 @if ($hasFilters)
-                    <a class="button button-quiet" href="{{ route('fund-requests.index') }}">Reset</a>
+                    <a class="button button-quiet" href="{{ route('fund-requests.index') }}">Hapus penyaringan</a>
                 @endif
             </div>
         </form>
 
         <div class="list-summary" aria-live="polite">
             <strong>{{ number_format($fundRequests->total(), 0, ',', '.') }}</strong> permintaan ditemukan
-            @if ($hasFilters)<span>Filter sedang diterapkan</span>@endif
+            @if ($hasFilters)<span>Penyaringan aktif</span>@endif
         </div>
 
         <div class="record-list">
@@ -84,6 +84,9 @@
                     @if ($fundRequest->review_note)
                         <p class="review-note">{{ $fundRequest->review_note }}</p>
                     @endif
+                    @if ($fundRequest->disbursement_evidence_path)
+                        <p><a class="text-link" href="{{ route('fund-requests.disbursement-evidence', $fundRequest) }}" target="_blank" rel="noopener">Lihat screenshot bukti transfer</a></p>
+                    @endif
 
                     @if ($canReview && $fundRequest->status === 'pending')
                         <form method="POST" action="{{ route('fund-requests.review', $fundRequest) }}" class="form-stack compact-panel">
@@ -117,7 +120,7 @@
                             @else
                                 <p class="form-hint">Rekening Operator belum tersedia. Pilih pencairan tunai atau minta Operator melengkapi rekeningnya.</p>
                             @endif
-                            <form method="POST" action="{{ route('fund-requests.disburse', $fundRequest) }}" class="form-stack">
+                            <form method="POST" action="{{ route('fund-requests.disburse', $fundRequest) }}" enctype="multipart/form-data" class="form-stack">
                                 @csrf
                                 <div class="form-grid">
                                     <div class="field">
@@ -138,6 +141,10 @@
                                     <div class="field">
                                         <label for="disbursement-reference-{{ $fundRequest->id }}">Referensi transfer <span class="optional">(wajib untuk transfer)</span></label>
                                         <input id="disbursement-reference-{{ $fundRequest->id }}" name="disbursement_reference" maxlength="255" placeholder="Nomor referensi / bukti transfer">
+                                    </div>
+                                    <div class="field field-full">
+                                        <label for="disbursement-evidence-{{ $fundRequest->id }}">Screenshot bukti transfer <span class="optional">(opsional, JPG/PNG/WebP maks. 5 MB)</span></label>
+                                        <input id="disbursement-evidence-{{ $fundRequest->id }}" name="disbursement_evidence" type="file" accept="image/jpeg,image/png,image/webp">
                                     </div>
                                 </div>
                                 <div class="form-actions"><button class="button button-primary" type="submit">Simpan pencairan</button></div>
@@ -210,7 +217,7 @@
             @empty
                 <div class="empty-state">
                     <strong>{{ $hasFilters ? 'Tidak ada permintaan yang cocok' : 'Belum ada permintaan dana' }}</strong>
-                    <p>{{ $hasFilters ? 'Coba ubah kata kunci atau reset filter.' : 'Permintaan dana operasional akan muncul di sini.' }}</p>
+                    <p>{{ $hasFilters ? 'Coba ubah kata kunci atau hapus penyaringan.' : 'Permintaan dana operasional akan muncul di sini.' }}</p>
                 </div>
             @endforelse
         </div>

@@ -11,6 +11,42 @@ use LogicException;
 #[Fillable(['actor_id', 'event', 'auditable_type', 'auditable_id', 'summary', 'changes'])]
 class AuditLog extends Model
 {
+    public function eventLabel(): string
+    {
+        return match ($this->event) {
+            'monthly_budget.created' => 'Anggaran kategori dibuat',
+            'monthly_budget.updated' => 'Anggaran kategori diperbarui',
+            'delivery.submitted' => 'Catatan muat-bongkar dikirim',
+            'delivery.reviewed' => 'Catatan muat-bongkar diperiksa',
+            'delivery_order.created' => 'Pesanan muatan pasir dibuat',
+            'delivery_order.payment_recorded' => 'Pembayaran pesanan dicatat',
+            'equipment.created' => 'Unit ditambahkan',
+            'equipment.updated' => 'Data unit diperbarui',
+            'equipment.meter_updated' => 'Meter jam kerja unit diperbarui',
+            'expense_category.created' => 'Kategori biaya dibuat',
+            'expense_category.updated' => 'Kategori biaya diperbarui',
+            'expense.updated' => 'Pengajuan pengeluaran diperbarui',
+            'expense.submitted' => 'Pengeluaran diajukan',
+            'expense.resubmitted' => 'Pengeluaran diajukan ulang',
+            'expense.reviewed' => 'Pengajuan pengeluaran diperiksa',
+            'expense.paid' => 'Pembayaran pengeluaran dicatat',
+            'fund_request.submitted' => 'Permintaan dana operasional diajukan',
+            'fund_request.reviewed' => 'Permintaan dana operasional diperiksa',
+            'fund_request.disbursed' => 'Dana operasional dicairkan',
+            'fund_request.settlement_submitted' => 'Pertanggungjawaban dana dikirim',
+            'fund_request.settled' => 'Pertanggungjawaban dana diverifikasi dan ditutup',
+            'maintenance.created' => 'Catatan servis unit dibuat',
+            'payout_account.updated' => 'Rekening pencairan diperbarui',
+            'user.created' => 'Akun pengguna dibuat',
+            'user.updated' => 'Pengaturan akun diperbarui',
+            'work_log.updated' => 'Pengajuan aktivitas alat diperbarui',
+            'work_log.submitted' => 'Aktivitas alat diajukan',
+            'work_log.resubmitted' => 'Aktivitas alat diajukan ulang',
+            'work_log.reviewed' => 'Pengajuan aktivitas alat diperiksa',
+            default => 'Aktivitas lainnya',
+        };
+    }
+
     protected function casts(): array
     {
         return [

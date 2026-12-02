@@ -17,7 +17,7 @@
         </div>
 
         @forelse ($logs as $log)
-            <article class="panel" aria-label="Catatan {{ $log->event }}">
+            <article class="panel" aria-label="Catatan {{ $log->eventLabel() }}">
                 <div class="panel-heading">
                     <div>
                         <h3>{{ $log->summary }}</h3>
@@ -26,7 +26,7 @@
                             · {{ $log->actor?->name ?? 'Pengguna dihapus' }}
                         </p>
                     </div>
-                    <span class="badge badge-pending">{{ $log->event }}</span>
+                    <span class="badge badge-pending">{{ $log->eventLabel() }}</span>
                 </div>
 
                 <p class="muted">

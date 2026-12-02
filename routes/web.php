@@ -87,6 +87,8 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         Route::get('/permintaan-dana', [FundRequestController::class, 'index'])->name('fund-requests.index');
         Route::get('/permintaan-dana/{fundRequest}/bukti', [FundRequestController::class, 'evidence'])
             ->name('fund-requests.evidence');
+        Route::get('/permintaan-dana/{fundRequest}/bukti-pencairan', [FundRequestController::class, 'disbursementEvidence'])
+            ->name('fund-requests.disbursement-evidence');
     });
     Route::middleware('can:request-operational-funds')->group(function (): void {
         Route::get('/permintaan-dana/baru', [FundRequestController::class, 'create'])->name('fund-requests.create');

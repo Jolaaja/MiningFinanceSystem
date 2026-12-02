@@ -173,7 +173,7 @@ class DeliveryController extends Controller
         });
 
         return redirect()->route('deliveries.index')
-            ->with('success', 'Catatan muat-bongkar dikirim ke Tete untuk diperiksa.');
+            ->with('success', 'Catatan muat-bongkar dikirim ke Keuangan untuk diperiksa.');
     }
 
     public function review(Request $request, Delivery $delivery): RedirectResponse

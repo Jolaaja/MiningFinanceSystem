@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'disbursement_method',
     'disbursed_at',
     'disbursement_reference',
+    'disbursement_evidence_path',
     'disbursed_by',
     'spent_amount',
     'evidence_path',

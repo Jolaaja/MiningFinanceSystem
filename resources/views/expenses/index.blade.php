@@ -9,7 +9,7 @@
         <a class="button button-primary" href="{{ route('expenses.create') }}">＋ Catat pengeluaran</a>
     </div>
     <section class="panel">
-        <form method="GET" action="{{ route('expenses.index') }}" class="filter-row" role="search" aria-label="Cari dan filter pengeluaran">
+        <form method="GET" action="{{ route('expenses.index') }}" class="filter-row" role="search" aria-label="Cari dan saring pengeluaran">
             <div class="field filter-search">
                 <label for="expense-search">Cari pengeluaran</label>
                 <input id="expense-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Keterangan, kategori, unit, atau pengaju">
@@ -50,22 +50,22 @@
                 <input id="date-to" name="date_to" type="date" value="{{ $filters['date_to'] ?? '' }}">
             </div>
             <div class="filter-actions">
-                <button class="button button-primary" type="submit">Terapkan filter</button>
+                <button class="button button-primary" type="submit">Terapkan penyaringan</button>
                 @if ($hasFilters)
-                    <a class="button button-quiet" href="{{ route('expenses.index') }}">Reset</a>
+                    <a class="button button-quiet" href="{{ route('expenses.index') }}">Hapus penyaringan</a>
                 @endif
             </div>
         </form>
         <div class="list-summary" aria-live="polite">
             <strong>{{ number_format($expenses->total(), 0, ',', '.') }}</strong> pengeluaran ditemukan
-            @if ($hasFilters)<span>Filter sedang diterapkan</span>@endif
+            @if ($hasFilters)<span>Penyaringan aktif</span>@endif
         </div>
         @if ($expenses->isEmpty())
             <div class="empty-state">
                 <span>↗</span>
                 <strong>{{ $hasFilters ? 'Tidak ada pengeluaran yang cocok' : 'Belum ada data pengeluaran' }}</strong>
-                <p>{{ $hasFilters ? 'Coba ubah kata kunci atau reset filter untuk melihat data lainnya.' : 'Mulai dengan mencatat pengeluaran pertama.' }}</p>
-                @if ($hasFilters)<a class="button button-secondary button-small" href="{{ route('expenses.index') }}">Reset filter</a>@endif
+                <p>{{ $hasFilters ? 'Coba ubah kata kunci atau hapus penyaringan untuk melihat data lainnya.' : 'Mulai dengan mencatat pengeluaran pertama.' }}</p>
+                @if ($hasFilters)<a class="button button-secondary button-small" href="{{ route('expenses.index') }}">Hapus penyaringan</a>@endif
             </div>
         @else
             <div class="table-wrap">

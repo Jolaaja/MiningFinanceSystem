@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro">
-        <p class="muted">Isi satu catatan untuk setiap perjalanan. Gunakan satuan pesanan yang dipilih, lalu Tete akan memeriksa catatan ini.</p>
+        <p class="muted">Isi satu catatan untuk setiap perjalanan. Gunakan satuan pesanan yang dipilih, lalu Keuangan akan memeriksa catatan ini.</p>
     </div>
 
     @if ($orders->isEmpty())

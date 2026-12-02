@@ -28,7 +28,7 @@
             </div>
             <button class="button button-secondary button-small" type="submit">Terapkan</button>
             @if (! empty($filters['q']) || ! empty($filters['status']))
-                <a class="button button-quiet button-small" href="{{ route('deliveries.index') }}">Reset</a>
+                <a class="button button-quiet button-small" href="{{ route('deliveries.index') }}">Hapus penyaringan</a>
             @endif
         </form>
     </section>
@@ -42,7 +42,7 @@
                         <h2>{{ $delivery->vehicle_plate }} <span class="muted">· {{ $delivery->driver_name }}</span></h2>
                         <p class="muted">{{ $delivery->order->customer_name }} · {{ $delivery->order->material_name }} · Dicatat {{ $delivery->submitter?->name ?? 'akun dihapus' }}</p>
                     </div>
-                    <span class="badge badge-{{ $delivery->status }}">{{ ['pending' => 'Menunggu Tete', 'approved' => 'Disetujui', 'rejected' => 'Perlu diperbaiki'][$delivery->status] }}</span>
+                    <span class="badge badge-{{ $delivery->status }}">{{ ['pending' => 'Menunggu pemeriksaan Keuangan', 'approved' => 'Disetujui', 'rejected' => 'Perlu diperbaiki'][$delivery->status] }}</span>
                 </div>
 
                 <div class="order-metrics">
@@ -60,7 +60,7 @@
                 @endif
                 @if ($delivery->review_note)
                     <div class="alert {{ $delivery->status === 'rejected' ? 'alert-error' : 'alert-info' }}" role="status">
-                        <strong>Catatan Tete</strong><p>{{ $delivery->review_note }}</p>
+                        <strong>Catatan Keuangan</strong><p>{{ $delivery->review_note }}</p>
                     </div>
                 @endif
 

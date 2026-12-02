@@ -55,7 +55,7 @@
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></div>
-            <div class="stat-label">{{ $canReview ? 'Menunggu tinjauan' : 'Menunggu pemeriksaan Tete' }}</div>
+            <div class="stat-label">{{ $canReview ? 'Menunggu tinjauan' : 'Menunggu pemeriksaan Keuangan' }}</div>
             <div class="stat-value">{{ number_format($pendingExpenseCount + $pendingWorkLogCount + $pendingDeliveryCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
             <div class="stat-note">{{ number_format($pendingDeliveryCount, 0, ',', '.') }} muat-bongkar · {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat</div>
         </article>

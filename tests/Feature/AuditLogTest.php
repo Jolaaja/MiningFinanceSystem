@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Equipment;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
+use App\Models\FundRequest;
 use App\Models\User;
 use App\Models\WorkLog;
 use App\Services\AuditTrail;
@@ -30,13 +31,23 @@ class AuditLogTest extends TestCase
             'summary' => 'Pengeluaran diajukan',
             'changes' => ['status' => ['old' => null, 'new' => Expense::STATUS_PENDING]],
         ]);
+        AuditLog::query()->create([
+            'actor_id' => $finance->id,
+            'event' => 'fund_request.disbursed',
+            'auditable_type' => FundRequest::class,
+            'auditable_id' => 73,
+            'summary' => 'Dana operasional dicairkan',
+            'changes' => ['status' => ['old' => 'approved', 'new' => 'disbursed']],
+        ]);
 
         $this->actingAs($finance)
             ->get(route('audit-logs.index'))
             ->assertOk()
             ->assertSee('Riwayat aktivitas')
             ->assertSee('Pengeluaran diajukan')
-            ->assertSee('expense.submitted');
+            ->assertSee('Dana operasional dicairkan')
+            ->assertDontSee('fund_request.disbursed')
+            ->assertDontSee('expense.submitted');
 
         $this->actingAs($operator)
             ->get(route('audit-logs.index'))

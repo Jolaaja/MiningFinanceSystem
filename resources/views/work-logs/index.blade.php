@@ -9,7 +9,7 @@
         <a class="button button-primary" href="{{ route('work-logs.create') }}">＋ Catat aktivitas</a>
     </div>
     <section class="panel">
-        <form method="GET" action="{{ route('work-logs.index') }}" class="filter-row" role="search" aria-label="Cari dan filter aktivitas alat">
+        <form method="GET" action="{{ route('work-logs.index') }}" class="filter-row" role="search" aria-label="Cari dan saring aktivitas alat">
             <div class="field filter-search">
                 <label for="work-log-search">Cari aktivitas</label>
                 <input id="work-log-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Kegiatan, unit, atau nama operator">
@@ -41,22 +41,22 @@
                 <input id="date-to" name="date_to" type="date" value="{{ $filters['date_to'] ?? '' }}">
             </div>
             <div class="filter-actions">
-                <button class="button button-primary" type="submit">Terapkan filter</button>
+                <button class="button button-primary" type="submit">Terapkan penyaringan</button>
                 @if ($hasFilters)
-                    <a class="button button-quiet" href="{{ route('work-logs.index') }}">Reset</a>
+                    <a class="button button-quiet" href="{{ route('work-logs.index') }}">Hapus penyaringan</a>
                 @endif
             </div>
         </form>
         <div class="list-summary" aria-live="polite">
             <strong>{{ number_format($workLogs->total(), 0, ',', '.') }}</strong> aktivitas ditemukan
-            @if ($hasFilters)<span>Filter sedang diterapkan</span>@endif
+            @if ($hasFilters)<span>Penyaringan aktif</span>@endif
         </div>
         @if ($workLogs->isEmpty())
             <div class="empty-state">
                 <span>◷</span>
                 <strong>{{ $hasFilters ? 'Tidak ada aktivitas yang cocok' : 'Belum ada aktivitas alat' }}</strong>
-                <p>{{ $hasFilters ? 'Coba ubah kata kunci atau reset filter untuk melihat data lainnya.' : 'Catatan operator akan ditampilkan di sini.' }}</p>
-                @if ($hasFilters)<a class="button button-secondary button-small" href="{{ route('work-logs.index') }}">Reset filter</a>@endif
+                <p>{{ $hasFilters ? 'Coba ubah kata kunci atau hapus penyaringan untuk melihat data lainnya.' : 'Catatan operator akan ditampilkan di sini.' }}</p>
+                @if ($hasFilters)<a class="button button-secondary button-small" href="{{ route('work-logs.index') }}">Hapus penyaringan</a>@endif
             </div>
         @else
             <div class="table-wrap">
