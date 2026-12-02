@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/nkm-mark.svg') }}">
     <title>Masuk - {{ config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -36,8 +37,8 @@
 
         <section class="login-card" aria-labelledby="login-heading">
             <a class="brand login-brand" href="{{ route('login') }}">
-                <span class="brand-mark">MF</span>
-                <span><strong>Mining Finance</strong><small>Operations &amp; finance</small></span>
+                <img class="brand-mark" src="{{ asset('images/nkm-mark.svg') }}" alt="" aria-hidden="true" width="46" height="46">
+                <span><strong>NKM Finance</strong><small>CV Nadia Karya Mandiri</small></span>
             </a>
             <p class="eyebrow">AKSES TERLINDUNGI</p>
             <h1 id="login-heading">Selamat datang kembali</h1>

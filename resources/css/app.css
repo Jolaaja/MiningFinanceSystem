@@ -94,16 +94,9 @@ select {
     width: 42px;
     height: 42px;
     flex: 0 0 42px;
-    display: grid;
-    place-items: center;
-    border: 1px solid #e6c77e;
-    border-radius: 12px;
-    color: #173a2b;
-    background: linear-gradient(145deg, #f1d98f, #d3a449);
-    box-shadow: inset 0 1px #fff8, 0 5px 14px #061b1240;
-    font-size: 13px;
-    font-weight: 800;
-    letter-spacing: -.5px;
+    display: block;
+    object-fit: contain;
+    filter: drop-shadow(0 5px 8px #061b1240);
 }
 
 .brand strong,
@@ -1806,8 +1799,7 @@ details[open] summary {
     width: 46px;
     height: 46px;
     flex-basis: 46px;
-    border-radius: 14px;
-    box-shadow: inset 0 1px #fff8, 0 7px 16px #8b682728;
+    filter: drop-shadow(0 6px 10px #173d2c30);
 }
 
 .login-brand strong {
@@ -2196,7 +2188,6 @@ textarea:focus-visible {
         width: 36px;
         height: 36px;
         flex-basis: 36px;
-        border-radius: 10px;
     }
 
     .brand strong {
@@ -2205,6 +2196,10 @@ textarea:focus-visible {
 
     .brand small {
         display: none;
+    }
+
+    .login-brand small {
+        display: block;
     }
 
     .main-nav {

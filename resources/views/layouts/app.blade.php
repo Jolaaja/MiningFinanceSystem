@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/nkm-mark.svg') }}">
     <title>@yield('title', 'Dashboard') - {{ config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -12,8 +13,8 @@
     <div class="app-shell">
         <aside class="sidebar">
             <a class="brand" href="{{ route('dashboard') }}">
-                <span class="brand-mark">MF</span>
-                <span><strong>Mining Finance</strong><small>Operations &amp; finance</small></span>
+                <img class="brand-mark" src="{{ asset('images/nkm-mark.svg') }}" alt="" aria-hidden="true" width="42" height="42">
+                <span><strong>NKM Finance</strong><small>CV Nadia Karya Mandiri</small></span>
             </a>
             <div class="sidebar-label">NAVIGASI</div>
             <nav class="main-nav" id="primary-navigation" aria-label="Navigasi utama">

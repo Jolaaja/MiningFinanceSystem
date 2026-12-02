@@ -1,6 +1,6 @@
-# Mining Finance System
+# NKM Finance - CV Nadia Karya Mandiri
 
-Web app internal untuk pencatatan aktivitas alat berat dan pengajuan pengeluaran operasional. Dibangun dengan Laravel, Blade, dan MySQL/MariaDB; antarmuka responsif untuk browser HP maupun desktop.
+Web app internal CV Nadia Karya Mandiri untuk pencatatan aktivitas alat berat, perjalanan, dan pengeluaran operasional. Dibangun dengan Laravel, Blade, dan MySQL/MariaDB; antarmuka responsif untuk browser HP maupun desktop.
 
 ## Fitur saat ini
 
