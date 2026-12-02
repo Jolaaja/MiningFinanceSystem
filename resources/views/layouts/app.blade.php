@@ -15,16 +15,19 @@
                 <span class="brand-mark">MF</span>
                 <span><strong>Mining Finance</strong><small>Operations &amp; finance</small></span>
             </a>
-            <div class="sidebar-label">MENU UTAMA</div>
+            <div class="sidebar-label">NAVIGASI</div>
             <nav class="main-nav" aria-label="Navigasi utama">
+                <div class="nav-section-label">UTAMA</div>
                 <a class="{{ request()->routeIs('dashboard') ? 'active' : '' }}" aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}" href="{{ route('dashboard') }}">
                     <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>
                     <span class="nav-label">Ringkasan</span>
                 </a>
-                <a class="{{ request()->routeIs('expenses.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}" href="{{ route('expenses.index') }}">
-                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/><path d="M7 7.5V5.8a1.8 1.8 0 0 1 1.8-1.8H18"/></svg></span>
-                    <span class="nav-label">Pengeluaran</span>
+                <a class="notification-link {{ request()->routeIs('notifications.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('notifications.*') ? 'page' : 'false' }}" aria-label="Notifikasi, {{ $unreadNotificationCount }} belum dibaca" href="{{ route('notifications.index') }}">
+                    <span class="nav-link-label"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span class="nav-label">Notifikasi</span></span>
+                    <span class="notification-count" data-unread-notification-count data-count-url="{{ route('notifications.unread-count', [], false) }}" aria-live="polite" @if ($unreadNotificationCount === 0) hidden @endif>{{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}</span>
                 </a>
+
+                <div class="nav-section-label">OPERASIONAL</div>
                 <a class="{{ request()->routeIs('work-logs.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('work-logs.*') ? 'page' : 'false' }}" href="{{ route('work-logs.index') }}">
                     <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.3 2"/></svg></span>
                     <span class="nav-label">Aktivitas alat</span>
@@ -37,30 +40,22 @@
                     <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h8M8 17h4"/></svg></span>
                     <span class="nav-label">Muat &amp; bongkar</span>
                 </a>
-                <a class="notification-link {{ request()->routeIs('notifications.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('notifications.*') ? 'page' : 'false' }}" aria-label="Notifikasi, {{ $unreadNotificationCount }} belum dibaca" href="{{ route('notifications.index') }}">
-                    <span class="nav-link-label"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span class="nav-label">Notifikasi</span></span>
-                    <span class="notification-count" data-unread-notification-count data-count-url="{{ route('notifications.unread-count', [], false) }}" aria-live="polite" @if ($unreadNotificationCount === 0) hidden @endif>{{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}</span>
-                </a>
                 @can('review-finance')
-                    <a class="{{ request()->routeIs('audit-logs.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('audit-logs.*') ? 'page' : 'false' }}" href="{{ route('audit-logs.index') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4.5h14v15H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>
-                        <span class="nav-label">Riwayat aktivitas</span>
-                    </a>
-                    <a class="{{ request()->routeIs('budgets.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('budgets.*') ? 'page' : 'false' }}" href="{{ route('budgets.index') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.5c0-1.1-1.2-2-3-2s-3 .8-3 2 1.2 1.7 3 2 3 1 3 2.2-1.2 2.3-3 2.3-3-1-3-2.2"/></svg></span>
-                        <span class="nav-label">Anggaran</span>
-                    </a>
                     <a class="{{ request()->routeIs('maintenance.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('maintenance.*') ? 'page' : 'false' }}" href="{{ route('maintenance.index') }}">
                         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 5a5 5 0 0 0-6 6L3 16l5 5 5-5a5 5 0 0 0 6-6l-3 3-4-4z"/></svg></span>
                         <span class="nav-label">Perawatan</span>
                     </a>
-                    <a class="{{ request()->routeIs('equipment.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('equipment.*') ? 'page' : 'false' }}" href="{{ route('equipment.index') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h8l1 3 3 2v8h-3l-1 3H8l-1-3H4V9l3-2z"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v2m0 16v2M3 12h2m14 0h2"/></svg></span>
-                        <span class="nav-label">Data unit</span>
-                    </a>
-                    <a class="{{ request()->routeIs('expense-categories.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expense-categories.*') ? 'page' : 'false' }}" href="{{ route('expense-categories.index') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></span>
-                        <span class="nav-label">Kategori biaya</span>
+                @endcan
+
+                <div class="nav-section-label">KEUANGAN</div>
+                <a class="{{ request()->routeIs('expenses.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}" href="{{ route('expenses.index') }}">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/><path d="M7 7.5V5.8a1.8 1.8 0 0 1 1.8-1.8H18"/></svg></span>
+                    <span class="nav-label">Pengeluaran</span>
+                </a>
+                @can('review-finance')
+                    <a class="{{ request()->routeIs('budgets.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('budgets.*') ? 'page' : 'false' }}" href="{{ route('budgets.index') }}">
+                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.5c0-1.1-1.2-2-3-2s-3 .8-3 2 1.2 1.7 3 2 3 1 3 2.2-1.2 2.3-3 2.3-3-1-3-2.2"/></svg></span>
+                        <span class="nav-label">Anggaran</span>
                     </a>
                 @endcan
                 @can('view-business-reports')
@@ -69,12 +64,32 @@
                         <span class="nav-label">Laporan usaha</span>
                     </a>
                 @endcan
-                @can('manage-users')
-                    <a class="{{ request()->routeIs('users.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('users.*') ? 'page' : 'false' }}" href="{{ route('users.index') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1z"/><path d="M17 5a3.5 3.5 0 0 1 0 6.8M18 14a5 5 0 0 1 3 4.5V20"/></svg></span>
-                        <span class="nav-label">Pengguna</span>
-                    </a>
-                @endcan
+
+                @canany(['review-finance', 'manage-users'])
+                    <div class="nav-section-label">ADMINISTRASI</div>
+                    @can('review-finance')
+                        <a class="{{ request()->routeIs('audit-logs.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('audit-logs.*') ? 'page' : 'false' }}" href="{{ route('audit-logs.index') }}">
+                            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4.5h14v15H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>
+                            <span class="nav-label">Riwayat aktivitas</span>
+                        </a>
+                    @endcan
+                    @can('review-finance')
+                            <a class="{{ request()->routeIs('equipment.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('equipment.*') ? 'page' : 'false' }}" href="{{ route('equipment.index') }}">
+                                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h8l1 3 3 2v8h-3l-1 3H8l-1-3H4V9l3-2z"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v2m0 16v2M3 12h2m14 0h2"/></svg></span>
+                                <span class="nav-label">Data unit</span>
+                            </a>
+                            <a class="{{ request()->routeIs('expense-categories.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expense-categories.*') ? 'page' : 'false' }}" href="{{ route('expense-categories.index') }}">
+                                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></span>
+                                <span class="nav-label">Kategori biaya</span>
+                            </a>
+                    @endcan
+                    @can('manage-users')
+                            <a class="{{ request()->routeIs('users.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('users.*') ? 'page' : 'false' }}" href="{{ route('users.index') }}">
+                                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1z"/><path d="M17 5a3.5 3.5 0 0 1 0 6.8M18 14a5 5 0 0 1 3 4.5V20"/></svg></span>
+                                <span class="nav-label">Pengguna</span>
+                            </a>
+                    @endcan
+                @endcanany
             </nav>
             <div class="sidebar-bottom">
                 <div class="user-card">

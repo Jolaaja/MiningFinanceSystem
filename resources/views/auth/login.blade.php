@@ -39,8 +39,8 @@
                 <span class="brand-mark">MF</span>
                 <span><strong>Mining Finance</strong><small>Operations &amp; finance</small></span>
             </a>
-            <p class="eyebrow">PORTAL INTERNAL</p>
-            <h1 id="login-heading">Selamat datang</h1>
+            <p class="eyebrow">AKSES TERLINDUNGI</p>
+            <h1 id="login-heading">Selamat datang kembali</h1>
             <p class="muted">Masuk untuk mencatat aktivitas dan memantau pengeluaran operasional.</p>
 
             @if ($errors->any())
@@ -56,7 +56,10 @@
                 <label class="checkbox-label"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label>
                 <button class="button button-primary button-full" type="submit">Masuk ke sistem <span>→</span></button>
             </form>
-            <p class="login-footnote">Akses akun diberikan oleh administrator perusahaan.</p>
+            <p class="login-footnote">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-2.9 8-7 10-4.1-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
+                <span>Akses akun dikelola oleh administrator perusahaan.</span>
+            </p>
         </section>
     </main>
 </body>
