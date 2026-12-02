@@ -1,3 +1,86 @@
+const themeToggleButtons = document.querySelectorAll('[data-theme-toggle]');
+
+const updateThemeControls = (theme) => {
+    const isDark = theme === 'dark';
+
+    document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+    themeToggleButtons.forEach((toggle) => {
+        if (!(toggle instanceof HTMLButtonElement)) {
+            return;
+        }
+
+        const label = isDark ? 'Aktifkan mode terang' : 'Aktifkan mode malam';
+
+        toggle.setAttribute('aria-label', label);
+        toggle.setAttribute('title', label);
+
+        const visibleLabel = toggle.querySelector('[data-theme-label]');
+
+        if (visibleLabel) {
+            visibleLabel.textContent = isDark ? 'Mode terang' : 'Mode malam';
+        }
+    });
+};
+
+updateThemeControls(document.documentElement.dataset.theme);
+
+themeToggleButtons.forEach((toggle) => {
+    if (!(toggle instanceof HTMLButtonElement)) {
+        return;
+    }
+
+    toggle.addEventListener('click', () => {
+        const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+
+        updateThemeControls(nextTheme);
+
+        try {
+            localStorage.setItem('nkm-finance-theme', nextTheme);
+        } catch (error) {
+            console.error('Preferensi tema tidak dapat disimpan ke penyimpanan browser.', error);
+        }
+    });
+});
+
+const appSplash = document.querySelector('[data-app-splash]');
+
+if (appSplash instanceof HTMLDivElement) {
+    const splashStorageKey = 'nkm-finance-splash-shown';
+    let shouldShowSplash = true;
+
+    try {
+        shouldShowSplash = sessionStorage.getItem(splashStorageKey) !== 'true';
+
+        if (shouldShowSplash) {
+            sessionStorage.setItem(splashStorageKey, 'true');
+        }
+    } catch (error) {
+        console.warn('Penyimpanan sesi browser tidak tersedia; splash dapat muncul kembali di halaman lain.', error);
+    }
+
+    if (shouldShowSplash) {
+        appSplash.hidden = false;
+        const pageContent = Array.from(document.body.children).filter((element) => element !== appSplash);
+
+        pageContent.forEach((element) => {
+            if (element instanceof HTMLElement) {
+                element.inert = true;
+            }
+        });
+
+        appSplash.addEventListener('animationend', (event) => {
+            if (event.animationName === 'app-splash-exit') {
+                appSplash.hidden = true;
+                pageContent.forEach((element) => {
+                    if (element instanceof HTMLElement) {
+                        element.inert = false;
+                    }
+                });
+            }
+        });
+    }
+}
+
 document.querySelectorAll('[data-password-toggle]').forEach((toggle) => {
     if (!(toggle instanceof HTMLButtonElement)) {
         return;

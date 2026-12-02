@@ -6,9 +6,11 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" type="image/svg+xml" href="{{ asset('images/nkm-mark.svg') }}?v={{ filemtime(public_path('images/nkm-mark.svg')) }}">
     <title>@yield('title', 'Dashboard') - {{ config('app.name') }}</title>
+    <x-theme-init />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body>
+    <x-app-splash />
     <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
     <div class="app-shell">
         <aside class="sidebar">
@@ -113,7 +115,10 @@
                     <span class="eyebrow">SISTEM OPERASIONAL TAMBANG</span>
                     <h1>@yield('heading', 'Ringkasan')</h1>
                 </div>
-                <div class="topbar-date">{{ now()->translatedFormat('l, d F Y') }}</div>
+                <div class="topbar-actions">
+                    <x-theme-toggle />
+                    <div class="topbar-date">{{ now()->translatedFormat('l, d F Y') }}</div>
+                </div>
             </header>
 
             @if (session('success'))

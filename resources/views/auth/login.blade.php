@@ -5,9 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" type="image/svg+xml" href="{{ asset('images/nkm-mark.svg') }}?v={{ filemtime(public_path('images/nkm-mark.svg')) }}">
     <title>Masuk - {{ config('app.name') }}</title>
+    <x-theme-init />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="login-page">
+    <x-app-splash />
     <main class="login-layout">
         <aside class="login-story" aria-labelledby="login-story-heading">
             <div class="login-story__copy">
@@ -36,10 +38,13 @@
         </aside>
 
         <section class="login-card" aria-labelledby="login-heading">
-            <a class="brand login-brand" href="{{ route('login') }}">
-                <img class="brand-mark" src="{{ asset('images/nkm-mark.svg') }}?v={{ filemtime(public_path('images/nkm-mark.svg')) }}" alt="" aria-hidden="true" width="46" height="46">
-                <span><strong>NKM Finance</strong><small>CV Nadia Karya Mandiri</small></span>
-            </a>
+            <div class="login-brand-row">
+                <a class="brand login-brand" href="{{ route('login') }}">
+                    <img class="brand-mark" src="{{ asset('images/nkm-mark.svg') }}?v={{ filemtime(public_path('images/nkm-mark.svg')) }}" alt="" aria-hidden="true" width="46" height="46">
+                    <span><strong>NKM Finance</strong><small>CV Nadia Karya Mandiri</small></span>
+                </a>
+                <x-theme-toggle />
+            </div>
             <p class="eyebrow">AKSES TERLINDUNGI</p>
             <h1 id="login-heading">Selamat datang kembali</h1>
             <p class="muted">Masuk untuk mencatat aktivitas dan memantau pengeluaran operasional.</p>
