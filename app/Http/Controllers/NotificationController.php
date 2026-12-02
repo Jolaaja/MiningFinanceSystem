@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Delivery;
 use App\Models\Expense;
+use App\Models\FundRequest;
+use App\Models\WorkLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,18 +51,38 @@ class NotificationController extends Controller
     {
         $status = $data['status'] ?? null;
         $subjectId = $data['subject_id'] ?? null;
-        abort_unless(
-            is_string($status) && in_array($status, [
+        $validStatuses = match ($data['subject'] ?? null) {
+            'expense' => [
                 Expense::STATUS_PENDING,
                 Expense::STATUS_APPROVED,
                 Expense::STATUS_REJECTED,
-            ], true),
-            404,
-        );
+            ],
+            'fund_request' => [
+                FundRequest::STATUS_PENDING,
+                FundRequest::STATUS_APPROVED,
+                FundRequest::STATUS_REJECTED,
+                FundRequest::STATUS_DISBURSED,
+                FundRequest::STATUS_SETTLEMENT_SUBMITTED,
+                FundRequest::STATUS_SETTLED,
+            ],
+            'work_log' => [
+                WorkLog::STATUS_PENDING,
+                WorkLog::STATUS_APPROVED,
+                WorkLog::STATUS_REJECTED,
+            ],
+            'delivery' => [
+                Delivery::STATUS_PENDING,
+                Delivery::STATUS_APPROVED,
+                Delivery::STATUS_REJECTED,
+            ],
+            default => [],
+        };
+        abort_unless(is_string($status) && in_array($status, $validStatuses, true), 404);
         abort_unless(is_int($subjectId) && $subjectId > 0, 404);
 
         return match ($data['subject'] ?? null) {
             'expense' => route('expenses.index', ['status' => $status]).'#expense-'.$subjectId,
+            'fund_request' => route('fund-requests.index', ['status' => $status]).'#fund-request-'.$subjectId,
             'work_log' => route('work-logs.index', ['status' => $status]).'#work-log-'.$subjectId,
             'delivery' => route('deliveries.index', ['status' => $status]).'#delivery-'.$subjectId,
             default => abort(404),

@@ -111,11 +111,27 @@ class MasterDataManagementTest extends TestCase
         $this->assertSame(1, ExpenseCategory::query()->where('name', 'Bahan Bakar')->count());
     }
 
-    public function test_only_finance_and_admin_can_manage_master_data(): void
+    public function test_only_finance_can_manage_master_data(): void
     {
+        $admin = User::factory()->create(['role' => 'admin']);
         $operator = User::factory()->create(['role' => 'operator']);
         $equipment = Equipment::factory()->create();
         $category = ExpenseCategory::factory()->create();
+
+        $this->actingAs($admin)
+            ->get(route('equipment.index'))
+            ->assertForbidden();
+
+        $this->patch(route('equipment.update', $equipment), [
+            'code' => $equipment->code,
+            'name' => $equipment->name,
+            'type' => $equipment->type,
+            'plate_number' => $equipment->plate_number ?? '',
+            'is_active' => '0',
+            'uses_hour_meter' => '0',
+        ])->assertForbidden();
+
+        $this->assertTrue((bool) $equipment->fresh()->is_active);
 
         $this->actingAs($operator)
             ->get(route('expense-categories.index'))

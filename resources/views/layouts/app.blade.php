@@ -55,6 +55,18 @@
                     <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/><path d="M7 7.5V5.8a1.8 1.8 0 0 1 1.8-1.8H18"/></svg></span>
                     <span class="nav-label">Pengeluaran</span>
                 </a>
+                @can('view-fund-requests')
+                    <a class="{{ request()->routeIs('fund-requests.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('fund-requests.*') ? 'page' : 'false' }}" href="{{ route('fund-requests.index') }}">
+                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4z"/><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7"/><path d="M8 12h8m-8 3h5"/></svg></span>
+                        <span class="nav-label">Dana operasional</span>
+                    </a>
+                @endcan
+                @can('request-operational-funds')
+                    <a class="{{ request()->routeIs('payout-account.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('payout-account.*') ? 'page' : 'false' }}" href="{{ route('payout-account.edit') }}">
+                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4"/></svg></span>
+                        <span class="nav-label">Rekening pencairan</span>
+                    </a>
+                @endcan
                 @can('review-finance')
                     <a class="{{ request()->routeIs('budgets.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('budgets.*') ? 'page' : 'false' }}" href="{{ route('budgets.index') }}">
                         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.5c0-1.1-1.2-2-3-2s-3 .8-3 2 1.2 1.7 3 2 3 1 3 2.2-1.2 2.3-3 2.3-3-1-3-2.2"/></svg></span>

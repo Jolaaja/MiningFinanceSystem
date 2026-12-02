@@ -1,0 +1,264 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AuditLog;
+use App\Models\Expense;
+use App\Models\ExpenseCategory;
+use App\Models\FundRequest;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class OperationalFundWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_operator_submits_a_fund_request_to_finance_and_admin_cannot_review_it(): void
+    {
+        $this->freezeTime();
+        $operator = User::factory()->create(['name' => 'Azka', 'role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $inactiveFinance = User::factory()->create(['role' => 'finance', 'is_active' => false]);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $category = ExpenseCategory::factory()->create(['name' => 'BBM']);
+
+        $this->actingAs($operator)
+            ->post(route('fund-requests.store'), [
+                'expense_category_id' => $category->id,
+                'needed_by' => today()->toDateString(),
+                'requested_amount' => 450000,
+                'purpose' => 'Solar untuk unit DT-01',
+            ])
+            ->assertRedirect(route('fund-requests.index'));
+
+        $fundRequest = FundRequest::query()->sole();
+        $this->assertDatabaseHas('fund_requests', [
+            'id' => $fundRequest->id,
+            'user_id' => $operator->id,
+            'status' => FundRequest::STATUS_PENDING,
+            'requested_amount' => 450000,
+        ]);
+        $this->assertSame('fund_request', $finance->notifications()->sole()->data['subject']);
+        $this->assertSame($fundRequest->id, $finance->notifications()->sole()->data['subject_id']);
+        $this->assertSame(0, $inactiveFinance->notifications()->count());
+        $this->assertSame(0, $admin->notifications()->count());
+
+        $this->actingAs($admin)
+            ->get(route('fund-requests.index'))
+            ->assertOk()
+            ->assertSee('Azka')
+            ->assertSee('Solar untuk unit DT-01');
+
+        $this->post(route('fund-requests.review', $fundRequest), [
+            'status' => FundRequest::STATUS_APPROVED,
+            'approved_amount' => 450000,
+        ])->assertForbidden();
+
+        $this->assertSame(FundRequest::STATUS_PENDING, $fundRequest->fresh()->status);
+
+        $this->actingAs($operator)
+            ->post(route('notifications.open', $finance->notifications()->sole()->id))
+            ->assertNotFound();
+
+        $this->actingAs($finance)
+            ->post(route('notifications.open', $finance->notifications()->sole()->id))
+            ->assertRedirect(route('fund-requests.index', ['status' => FundRequest::STATUS_PENDING]).'#fund-request-'.$fundRequest->id);
+    }
+
+    public function test_finance_can_complete_fund_request_and_reconcile_the_disbursed_amount(): void
+    {
+        Storage::fake('local');
+        $this->freezeTime();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $category = ExpenseCategory::factory()->create();
+
+        $this->actingAs($operator)
+            ->put(route('payout-account.update'), [
+                'bank_name' => 'Bank Contoh',
+                'bank_account_name' => 'Azka Operator',
+                'bank_account_number' => '1234567890',
+            ])
+            ->assertRedirect(route('payout-account.edit'));
+
+        $rawAccountNumber = DB::table('users')->where('id', $operator->id)->value('bank_account_number');
+        $this->assertNotSame('1234567890', $rawAccountNumber);
+        $this->assertArrayNotHasKey('bank_account_number', $operator->fresh()->toArray());
+
+        $this->post(route('fund-requests.store'), [
+            'expense_category_id' => $category->id,
+            'needed_by' => today()->toDateString(),
+            'requested_amount' => 500000,
+            'purpose' => 'Perbaikan selang hidrolik',
+        ])->assertRedirect(route('fund-requests.index'));
+        $fundRequest = FundRequest::query()->sole();
+
+        $this->actingAs($finance)
+            ->post(route('fund-requests.review', $fundRequest), [
+                'status' => FundRequest::STATUS_APPROVED,
+                'approved_amount' => 400000,
+            ])
+            ->assertRedirect(route('fund-requests.index'));
+
+        $this->post(route('fund-requests.disburse', $fundRequest), [
+            'disbursed_amount' => 400000,
+            'disbursement_method' => FundRequest::DISBURSEMENT_TRANSFER,
+            'disbursed_date' => today()->toDateString(),
+            'disbursement_reference' => 'TRF-OP-2026-001',
+        ])->assertRedirect(route('fund-requests.index'));
+
+        $this->assertDatabaseHas('fund_requests', [
+            'id' => $fundRequest->id,
+            'status' => FundRequest::STATUS_DISBURSED,
+            'disbursed_amount' => 400000,
+            'disbursement_reference' => 'TRF-OP-2026-001',
+        ]);
+
+        $this->actingAs($operator)
+            ->post(route('fund-requests.settlement.store', $fundRequest), [
+                'spent_amount' => 350000,
+                'evidence' => UploadedFile::fake()->image('nota.png'),
+            ])
+            ->assertRedirect(route('fund-requests.index'));
+
+        $fundRequest->refresh();
+        $this->assertSame(FundRequest::STATUS_SETTLEMENT_SUBMITTED, $fundRequest->status);
+        $this->assertTrue(Storage::disk('local')->exists($fundRequest->evidence_path));
+        $this->assertNull($fundRequest->evidence_missing_reason);
+
+        $otherOperator = User::factory()->create(['role' => 'operator']);
+        $this->actingAs($otherOperator)
+            ->get(route('fund-requests.evidence', $fundRequest))
+            ->assertNotFound();
+
+        $this->actingAs($finance)
+            ->get(route('fund-requests.evidence', $fundRequest))
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $this->actingAs($finance)
+            ->post(route('fund-requests.settlement.verify', $fundRequest), [
+                'returned_amount' => 40000,
+                'return_reference' => 'RET-OP-2026-001',
+            ])
+            ->assertSessionHasErrors('returned_amount');
+
+        $this->assertSame(FundRequest::STATUS_SETTLEMENT_SUBMITTED, $fundRequest->fresh()->status);
+
+        $this->post(route('fund-requests.settlement.verify', $fundRequest), [
+            'returned_amount' => 50000,
+            'return_reference' => 'RET-OP-2026-001',
+            'settlement_note' => 'Bukti diperiksa, sisa diterima.',
+        ])->assertRedirect(route('fund-requests.index'));
+
+        $this->assertDatabaseHas('fund_requests', [
+            'id' => $fundRequest->id,
+            'status' => FundRequest::STATUS_SETTLED,
+            'spent_amount' => 350000,
+            'returned_amount' => 50000,
+        ]);
+        $this->assertSame(5, AuditLog::query()->where('auditable_type', $fundRequest->getMorphClass())->count());
+        $settledNotification = $operator->notifications()->get()->first(
+            fn ($notification): bool => $notification->data['subject'] === 'fund_request'
+                && $notification->data['status'] === FundRequest::STATUS_SETTLED,
+        );
+        $this->assertNotNull($settledNotification);
+    }
+
+    public function test_settlement_requires_a_photo_or_reason_and_rejects_spending_above_the_disbursement(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $fundRequest = FundRequest::factory()->create([
+            'user_id' => $operator->id,
+            'status' => FundRequest::STATUS_DISBURSED,
+            'disbursed_amount' => 100000,
+        ]);
+
+        $this->actingAs($operator)
+            ->from(route('fund-requests.index'))
+            ->post(route('fund-requests.settlement.store', $fundRequest), [
+                'spent_amount' => 50000,
+            ])
+            ->assertSessionHasErrors('evidence_missing_reason');
+
+        $this->post(route('fund-requests.settlement.store', $fundRequest), [
+            'spent_amount' => 120000,
+            'evidence_missing_reason' => 'Pembelian tunai, nota tidak diberikan.',
+        ])->assertSessionHasErrors('spent_amount');
+
+        $this->assertSame(FundRequest::STATUS_DISBURSED, $fundRequest->fresh()->status);
+        $this->assertDatabaseCount('notifications', 0);
+    }
+
+    public function test_operator_history_is_scoped_and_only_finance_can_see_payout_account_details(): void
+    {
+        $operator = User::factory()->create(['name' => 'Nail', 'role' => 'operator']);
+        $otherOperator = User::factory()->create(['role' => 'operator']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $category = ExpenseCategory::factory()->create();
+        Expense::factory()->create([
+            'user_id' => $operator->id,
+            'expense_category_id' => $category->id,
+            'description' => 'Servis unit Nail',
+            'evidence_missing_reason' => 'Nota tertinggal di lokasi servis.',
+        ]);
+        FundRequest::factory()->create([
+            'user_id' => $operator->id,
+            'expense_category_id' => $category->id,
+            'purpose' => 'BBM untuk unit Nail',
+            'evidence_missing_reason' => 'Struk tidak tersedia.',
+        ]);
+        Expense::factory()->create([
+            'user_id' => $otherOperator->id,
+            'description' => 'Catatan rahasia operator lain',
+        ]);
+
+        $this->actingAs($operator)
+            ->put(route('payout-account.update'), [
+                'bank_name' => 'Bank Rahasia',
+                'bank_account_name' => 'Nail Operator',
+                'bank_account_number' => '9876543210',
+            ])
+            ->assertRedirect(route('payout-account.edit'));
+
+        $this->actingAs($admin)
+            ->get(route('operator-history.show', $operator))
+            ->assertOk()
+            ->assertSee('Servis unit Nail')
+            ->assertSee('BBM untuk unit Nail')
+            ->assertSee('Nota tertinggal di lokasi servis.')
+            ->assertDontSee('9876543210')
+            ->assertDontSee('Catatan rahasia operator lain');
+
+        $this->actingAs($finance)
+            ->get(route('operator-history.show', $operator))
+            ->assertOk()
+            ->assertSee('9876543210');
+
+        $this->actingAs($otherOperator)
+            ->get(route('operator-history.show', $operator))
+            ->assertForbidden();
+
+        $this->get(route('fund-requests.index', ['q' => 'BBM untuk unit Nail']))
+            ->assertOk()
+            ->assertSeeText('0 permintaan ditemukan');
+    }
+
+    public function test_owner_cannot_access_operator_fund_management_or_history(): void
+    {
+        $owner = User::factory()->create(['role' => 'owner']);
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($owner)
+            ->get(route('fund-requests.index'))
+            ->assertForbidden();
+
+        $this->get(route('operator-history.show', $operator))
+            ->assertForbidden();
+    }
+}

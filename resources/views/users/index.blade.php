@@ -70,6 +70,9 @@
                     <div class="user-record-identity">
                         <h3>{{ $managedUser->name }}</h3>
                         <p>{{ $managedUser->email }}</p>
+                        @if ($managedUser->role === 'operator')
+                            <a class="text-link" href="{{ route('operator-history.show', $managedUser) }}">Lihat riwayat transaksi</a>
+                        @endif
                     </div>
                     <span class="badge {{ $managedUser->is_active ? 'badge-approved' : 'badge-rejected' }}">
                         {{ $managedUser->is_active ? 'Aktif' : 'Nonaktif' }}

@@ -162,7 +162,7 @@ class DeliveryController extends Controller
             );
 
             $financeUsers = User::query()
-                ->whereIn('role', ['admin', 'finance'])
+                ->where('role', 'finance')
                 ->where('is_active', true)
                 ->get();
 

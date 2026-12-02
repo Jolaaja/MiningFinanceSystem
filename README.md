@@ -5,21 +5,27 @@ Web app internal CV Nadia Karya Mandiri untuk pencatatan aktivitas alat berat, p
 ## Fitur saat ini
 
 - Login internal tanpa pendaftaran publik.
-- Peran `admin`, `finance`, dan `operator`.
-- Administrator dapat membuat akun, mengatur peran, menonaktifkan akun, dan mereset kata sandi staf.
+- Peran `admin`, `finance`, `owner`, dan `operator`, dengan akses berbeda untuk administrasi, keuangan, pemantauan, dan input lapangan.
+- Admin mengelola akun pengguna, dapat melihat laporan usaha, membuat pesanan, dan mengirim catatan muat-bongkar; admin tidak menyetujui pengajuan, mencatat pembayaran, mengelola anggaran, data unit/kategori, perawatan, atau riwayat audit.
+- Keuangan menjadi satu-satunya role yang meninjau pengeluaran, aktivitas alat, dan muat-bongkar; mencatat pembayaran; serta mengelola anggaran, data unit/kategori, perawatan, dan riwayat audit. Keuangan juga dapat melihat laporan dan membuat pesanan.
+- Owner mempertahankan akses untuk melihat laporan, membuat pesanan, dan mengirim catatan muat-bongkar, tanpa hak tinjauan keuangan atau pengelolaan akun.
+- Operator berfokus pada input aktivitas alat, pengeluaran, dan catatan muat-bongkar. Formulir pengeluaran dan aktivitas alat juga tersedia bagi role lain; data aktivitas dan pengeluaran operator dibatasi pada pengajuannya sendiri.
 - Input aktivitas unit dan pengeluaran dengan foto bukti. Jika bukti pengeluaran tidak tersedia, pengaju wajib menulis alasannya.
 - Pengajuan baru berstatus menunggu; keuangan dapat menyetujui atau menolak dengan catatan.
 - Pencarian dan filter pengeluaran/aktivitas berdasarkan kata kunci, status, unit, kategori, dan rentang tanggal; kondisi filter tetap dipertahankan saat berpindah halaman.
-- Notifikasi dalam aplikasi memberi tahu keuangan tentang pengajuan baru dan operator tentang keputusan serta catatan tinjauan; jumlah belum dibaca diperbarui otomatis.
-- Pemilik dapat memperbaiki pengajuan yang masih menunggu; perubahan tercatat dan keuangan diberi notifikasi untuk meninjau ulang.
+- Notifikasi dalam aplikasi memberi tahu pengguna Keuangan aktif tentang pengajuan baru dan operator tentang keputusan serta catatan tinjauan; jumlah belum dibaca diperbarui otomatis.
+- Pengaju dapat memperbaiki pengajuan yang masih menunggu; perubahan tercatat dan Keuangan diberi notifikasi untuk meninjau ulang.
 - Pengajuan yang ditolak dapat diperbaiki dan diajukan ulang sebagai catatan baru; riwayat penolakan lama tetap tersimpan.
 - Aktivitas lintas tengah malam menggunakan tanggal mulai sebagai tanggal laporan dan menampilkan durasi serta tanggal selesai.
-- Riwayat aktivitas dan pengeluaran dibatasi untuk pengaju; keuangan dapat melihat seluruh data.
+- Data pengeluaran, aktivitas alat, dan muat-bongkar dibatasi untuk operator yang mengajukannya; Admin, Keuangan, dan Owner dapat melihat seluruh data operasional.
 - Data unit dan kategori dapat dinonaktifkan tanpa menghapus transaksi historis.
 - Anggaran bulanan per kategori dibandingkan dengan pengeluaran yang disetujui; dashboard memberi peringatan saat realisasi mendekati atau melewati batas.
 - Pembayaran pengeluaran yang disetujui dicatat terpisah dari keputusan persetujuan, termasuk tanggal dan referensi pembayaran.
+- Operator dapat meminta dana sebelum berbelanja; hanya Keuangan yang menyetujui, mencatat pencairan transfer/tunai, dan memverifikasi pertanggungjawaban. Bukti foto atau alasan tanpa foto wajib disertakan; sisa dana harus direkonsiliasi, sedangkan kelebihan biaya diajukan melalui penggantian biaya terpisah.
+- Operator dapat mengelola rekening pencairannya sendiri. Nomor rekening disimpan terenkripsi dan hanya ditampilkan kepada Operator terkait serta Keuangan.
+- Admin dan Keuangan dapat membuka riwayat transaksi per Operator, termasuk pengeluaran, permintaan dana, bukti, dan keterangan jika foto tidak tersedia.
 - Unit dengan hour meter dapat dipantau berdasarkan jam operasi; catatan servis memperbarui jadwal perawatan berikutnya.
-- Riwayat audit mencatat perubahan penting dan hanya dapat dilihat oleh administrator atau keuangan.
+- Riwayat audit mencatat perubahan penting dan hanya dapat dilihat oleh Keuangan.
 - Ringkasan biaya bulanan per kategori/unit/hari dan unduhan CSV untuk tim keuangan.
 - Antarmuka responsif dengan navigasi dan kontrol yang konsisten, serta umpan balik saat formulir sedang diproses.
 
@@ -51,7 +57,7 @@ Persyaratan: PHP 8.3+, Composer, Node.js/npm, dan MySQL atau MariaDB.
 
    Perintah akan meminta password secara tersembunyi dan meminta konfirmasi. Jangan menaruh password di argumen command.
 
-5. Masuk sebagai administrator, buka menu **Pengguna** untuk membuat akun finance dan operator, lalu buka **Data unit** untuk memasukkan unit yang benar-benar dipakai perusahaan. Seeder hanya menambahkan kategori pengeluaran awal; tidak membuat unit contoh.
+5. Masuk sebagai administrator dan buka menu **Pengguna** untuk membuat akun finance, owner, dan operator. Masuk sebagai Keuangan untuk mengatur **Data unit**, kategori biaya, anggaran, serta perawatan. Seeder hanya menambahkan kategori pengeluaran awal; tidak membuat unit contoh.
 
 6. Jalankan server lokal:
 

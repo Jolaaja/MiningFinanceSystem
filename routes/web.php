@@ -10,8 +10,11 @@ use App\Http\Controllers\DeliveryOrderPaymentController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\FundRequestController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OperatorHistoryController;
+use App\Http\Controllers\PayoutAccountController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkLogController;
@@ -79,6 +82,32 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         ->middleware('can:review-finance')
         ->name('expenses.payment.store');
     Route::get('/pengeluaran/{expense}/bukti', [ExpenseController::class, 'evidence'])->name('expenses.evidence');
+
+    Route::middleware('can:view-fund-requests')->group(function (): void {
+        Route::get('/permintaan-dana', [FundRequestController::class, 'index'])->name('fund-requests.index');
+        Route::get('/permintaan-dana/{fundRequest}/bukti', [FundRequestController::class, 'evidence'])
+            ->name('fund-requests.evidence');
+    });
+    Route::middleware('can:request-operational-funds')->group(function (): void {
+        Route::get('/permintaan-dana/baru', [FundRequestController::class, 'create'])->name('fund-requests.create');
+        Route::post('/permintaan-dana', [FundRequestController::class, 'store'])->name('fund-requests.store');
+        Route::post('/permintaan-dana/{fundRequest}/pertanggungjawaban', [FundRequestController::class, 'submitSettlement'])
+            ->name('fund-requests.settlement.store');
+        Route::get('/rekening-pencairan', [PayoutAccountController::class, 'edit'])->name('payout-account.edit');
+        Route::put('/rekening-pencairan', [PayoutAccountController::class, 'update'])->name('payout-account.update');
+    });
+    Route::middleware('can:review-finance')->group(function (): void {
+        Route::post('/permintaan-dana/{fundRequest}/tinjau', [FundRequestController::class, 'review'])
+            ->name('fund-requests.review');
+        Route::post('/permintaan-dana/{fundRequest}/pencairan', [FundRequestController::class, 'disburse'])
+            ->name('fund-requests.disburse');
+        Route::post('/permintaan-dana/{fundRequest}/verifikasi-pertanggungjawaban', [FundRequestController::class, 'verifySettlement'])
+            ->name('fund-requests.settlement.verify');
+    });
+    Route::get('/pengguna/{user}/riwayat', [OperatorHistoryController::class, 'show'])
+        ->middleware('can:view-operator-history')
+        ->name('operator-history.show');
+
     Route::get('/laporan', ReportController::class)
         ->middleware('can:view-business-reports')
         ->name('reports.index');

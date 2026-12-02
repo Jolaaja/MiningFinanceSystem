@@ -15,7 +15,7 @@ class NotificationWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_new_expenses_notify_active_finance_and_admin_users(): void
+    public function test_new_expenses_notify_active_finance_users_only(): void
     {
         $this->freezeTime();
         $operator = User::factory()->create(['name' => 'Operator Lapangan', 'role' => 'operator']);
@@ -37,14 +37,14 @@ class NotificationWorkflowTest extends TestCase
         $expense = Expense::query()->sole();
         $financeNotification = $finance->notifications()->sole();
 
-        $this->assertSame(1, $admin->notifications()->count());
+        $this->assertSame(0, $admin->notifications()->count());
         $this->assertSame(0, $inactiveFinance->notifications()->count());
         $this->assertSame(0, $operator->notifications()->count());
         $this->assertSame('expense', $financeNotification->data['subject']);
         $this->assertSame($expense->id, $financeNotification->data['subject_id']);
         $this->assertSame(Expense::STATUS_PENDING, $financeNotification->data['status']);
         $this->assertStringContainsString('275.000', $financeNotification->data['message']);
-        $this->assertDatabaseCount('notifications', 2);
+        $this->assertDatabaseCount('notifications', 1);
     }
 
     public function test_new_work_logs_notify_finance_with_the_equipment_code(): void
@@ -52,6 +52,7 @@ class NotificationWorkflowTest extends TestCase
         $this->freezeTime();
         $operator = User::factory()->create(['name' => 'Operator Lapangan', 'role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
+        $admin = User::factory()->create(['role' => 'admin']);
         $equipment = Equipment::factory()->create(['code' => 'DT-14']);
 
         $this->actingAs($operator)
@@ -71,6 +72,7 @@ class NotificationWorkflowTest extends TestCase
         $this->assertSame($workLog->id, $notification->data['subject_id']);
         $this->assertSame(WorkLog::STATUS_PENDING, $notification->data['status']);
         $this->assertStringContainsString('DT-14', $notification->data['message']);
+        $this->assertSame(0, $admin->notifications()->count());
         $this->assertDatabaseCount('notifications', 1);
     }
 

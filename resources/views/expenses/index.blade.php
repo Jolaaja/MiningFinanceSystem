@@ -77,7 +77,17 @@
                             <td>{{ $expense->expense_date->format('d M Y') }}</td>
                             <td><strong>{{ $expense->category->name }}</strong><small>{{ $expense->description }}</small>@if ($expense->resubmitted_from_id)<small>Pengajuan ulang · riwayat sebelumnya tersimpan</small>@endif @if ($expense->evidence_missing_reason)<small class="evidence-note">Tanpa bukti: {{ $expense->evidence_missing_reason }}</small>@endif</td>
                             <td>{{ $expense->equipment?->code ?? 'Umum' }}</td>
-                            <td>{{ $expense->submitter->name }}</td>
+                            <td>
+                                @can('view-operator-history')
+                                    @if ($expense->submitter->role === 'operator')
+                                        <a class="text-link" href="{{ route('operator-history.show', $expense->submitter) }}">{{ $expense->submitter->name }}</a>
+                                    @else
+                                        {{ $expense->submitter->name }}
+                                    @endif
+                                @else
+                                    {{ $expense->submitter->name }}
+                                @endcan
+                            </td>
                             <td class="amount">Rp {{ number_format($expense->amount, 0, ',', '.') }}</td>
                             <td><span class="badge badge-{{ $expense->status }}">{{ $statuses[$expense->status] }}</span>@if ($expense->review_note)<small class="review-note">{{ $expense->review_note }}</small>@endif</td>
                             <td>

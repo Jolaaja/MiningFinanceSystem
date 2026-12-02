@@ -127,6 +127,19 @@ class FinanceWorkflowTest extends TestCase
         $this->assertSame(Expense::STATUS_PENDING, $expense->fresh()->status);
     }
 
+    public function test_admin_cannot_review_expenses_but_can_manage_user_accounts(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $expense = Expense::factory()->create(['status' => Expense::STATUS_PENDING]);
+
+        $this->actingAs($admin)
+            ->post(route('expenses.review', $expense), ['status' => Expense::STATUS_APPROVED])
+            ->assertForbidden();
+
+        $this->assertSame(Expense::STATUS_PENDING, $expense->fresh()->status);
+        $this->get(route('users.index'))->assertOk();
+    }
+
     public function test_invalid_status_filters_are_rejected_on_expense_and_work_log_lists(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);

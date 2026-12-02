@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Delivery;
 use App\Models\Expense;
+use App\Models\FundRequest;
 use App\Models\WorkLog;
 use Illuminate\Notifications\Notification;
 
@@ -139,6 +140,70 @@ class SubmissionNotification extends Notification
             $workLog->status,
             'Aktivitas alat '.$statusLabel,
             $message,
+        );
+    }
+
+    public static function fundRequestSubmitted(FundRequest $fundRequest, string $submitterName): self
+    {
+        return new self(
+            'fund_request',
+            $fundRequest->id,
+            FundRequest::STATUS_PENDING,
+            'Permintaan dana operasional baru',
+            $submitterName.' meminta dana Rp '.number_format($fundRequest->requested_amount, 0, ',', '.').'.',
+        );
+    }
+
+    public static function fundRequestReviewed(FundRequest $fundRequest): self
+    {
+        $statusLabel = $fundRequest->status === FundRequest::STATUS_APPROVED ? 'disetujui' : 'ditolak';
+        $message = $fundRequest->status === FundRequest::STATUS_APPROVED
+            ? 'Permintaan dana Anda '.$statusLabel.' dengan jumlah Rp '.number_format($fundRequest->approved_amount, 0, ',', '.').'.'
+            : 'Permintaan dana Anda '.$statusLabel.'.';
+
+        if (filled($fundRequest->review_note)) {
+            $message .= ' Catatan Keuangan: '.$fundRequest->review_note;
+        }
+
+        return new self(
+            'fund_request',
+            $fundRequest->id,
+            $fundRequest->status,
+            'Permintaan dana '.$statusLabel,
+            $message,
+        );
+    }
+
+    public static function fundRequestDisbursed(FundRequest $fundRequest): self
+    {
+        return new self(
+            'fund_request',
+            $fundRequest->id,
+            FundRequest::STATUS_DISBURSED,
+            'Dana operasional dicairkan',
+            'Dana Rp '.number_format($fundRequest->disbursed_amount, 0, ',', '.').' telah dicairkan. Kirim pertanggungjawaban setelah digunakan.',
+        );
+    }
+
+    public static function fundRequestSettlementSubmitted(FundRequest $fundRequest): self
+    {
+        return new self(
+            'fund_request',
+            $fundRequest->id,
+            FundRequest::STATUS_SETTLEMENT_SUBMITTED,
+            'Pertanggungjawaban dana perlu diverifikasi',
+            $fundRequest->requester->name.' mengirim pertanggungjawaban dana operasional.',
+        );
+    }
+
+    public static function fundRequestSettled(FundRequest $fundRequest): self
+    {
+        return new self(
+            'fund_request',
+            $fundRequest->id,
+            FundRequest::STATUS_SETTLED,
+            'Pertanggungjawaban dana selesai',
+            'Pertanggungjawaban dana operasional Anda telah diverifikasi dan ditutup.',
         );
     }
 }

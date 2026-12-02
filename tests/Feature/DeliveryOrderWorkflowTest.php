@@ -113,7 +113,7 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $delivery = Delivery::query()->sole();
         $financeNotification = $finance->notifications()->sole();
-        $this->assertSame(1, $admin->notifications()->count());
+        $this->assertSame(0, $admin->notifications()->count());
         $this->assertSame(0, $inactiveFinance->notifications()->count());
         $this->assertSame('delivery', $financeNotification->data['subject']);
         $this->assertSame($delivery->id, $financeNotification->data['subject_id']);
