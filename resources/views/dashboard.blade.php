@@ -5,8 +5,11 @@
 
 @section('content')
     <section class="welcome-row">
-        <div>
-            <h2>Halo, {{ auth()->user()->name }} <span class="wave">✦</span></h2>
+        <div class="welcome-copy">
+            <div class="welcome-heading">
+                <span class="welcome-mascot"><x-operator-mascot /></span>
+                <h2>Halo, {{ auth()->user()->name }} <span class="wave">✦</span></h2>
+            </div>
             <p class="muted">
                 @if ($canViewBusinessReports && ! $canReview)
                     Pantau catatan lapangan dan perkembangan usaha tanpa perlu memeriksa langsung.
@@ -19,51 +22,51 @@
         </div>
         <div class="action-row">
             @can('submit-deliveries')
-                <a class="button button-secondary" href="{{ route('deliveries.create') }}">＋ Catat muat-bongkar</a>
+                <a class="button button-secondary" href="{{ route('deliveries.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg>Catat muat-bongkar</a>
             @endcan
             @if ($canManageOrders)
-                <a class="button button-secondary" href="{{ route('delivery-orders.create') }}">＋ Catat pesanan</a>
+                <a class="button button-secondary" href="{{ route('delivery-orders.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M12 9v6m-3-3h6"/></svg>Catat pesanan</a>
             @endif
-            <a class="button button-secondary" href="{{ route('work-logs.create') }}">＋ Catat aktivitas</a>
-            <a class="button button-primary" href="{{ route('expenses.create') }}">＋ Catat pengeluaran</a>
+            <a class="button button-secondary" href="{{ route('work-logs.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>Catat aktivitas</a>
+            <a class="button button-primary" href="{{ route('expenses.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6"/></svg>Catat pengeluaran</a>
         </div>
     </section>
 
     <section class="stat-grid" aria-label="Statistik ringkasan">
         @if ($canViewBusinessReports)
             <article class="stat-card">
-                <div class="stat-icon icon-green">Rp</div>
+                <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m5-14.5c0-1.4-2-2.5-5-2.5s-5 1.1-5 2.5 2 2.5 5 2.5 5 1.1 5 2.5-2 2.5-5 2.5-5 1.1-5 2.5 2 2.5 5 2.5 5-1.1 5-2.5"/></svg></div>
                 <div class="stat-label">Nilai muatan disetujui · bulan ini</div>
                 <div class="stat-value">Rp {{ number_format($approvedRevenueTotal, 0, ',', '.') }}</div>
                 <div class="stat-note">Nilai usaha berdasarkan catatan perjalanan yang disetujui</div>
             </article>
             <article class="stat-card">
-                <div class="stat-icon icon-blue">↙</div>
+                <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12v12"/><path d="m19 7-9 9-4-4-4 4"/><path d="M3 20h18"/></svg></div>
                 <div class="stat-label">Uang masuk · bulan ini</div>
                 <div class="stat-value">Rp {{ number_format($cashReceivedTotal, 0, ',', '.') }}</div>
                 <div class="stat-note">Pembayaran pelanggan yang sudah dicatat</div>
             </article>
         @endif
         <article class="stat-card">
-            <div class="stat-icon icon-green">Rp</div>
+            <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6m-6 4h3"/></svg></div>
             <div class="stat-label">Pengeluaran disetujui · bulan ini</div>
             <div class="stat-value">Rp {{ number_format($approvedExpenseTotal, 0, ',', '.') }}</div>
             <div class="stat-note">Hanya transaksi yang telah disetujui</div>
         </article>
         <article class="stat-card">
-            <div class="stat-icon icon-amber">◷</div>
+            <div class="stat-icon icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></div>
             <div class="stat-label">{{ $canReview ? 'Menunggu tinjauan' : 'Menunggu pemeriksaan Tete' }}</div>
             <div class="stat-value">{{ number_format($pendingExpenseCount + $pendingWorkLogCount + $pendingDeliveryCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
             <div class="stat-note">{{ number_format($pendingDeliveryCount, 0, ',', '.') }} muat-bongkar · {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat</div>
         </article>
         <article class="stat-card">
-            <div class="stat-icon icon-blue">⚙</div>
+            <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l1 3 3 2v8h-3l-1 3H8l-1-3H4V9l3-2z"/><circle cx="12" cy="12" r="2.5"/></svg></div>
             <div class="stat-label">Unit aktif</div>
             <div class="stat-value">{{ number_format($activeEquipmentCount, 0, ',', '.') }} <span class="stat-unit">unit</span></div>
             <div class="stat-note">Alat yang tersedia untuk dicatat</div>
         </article>
         <article class="stat-card">
-            <div class="stat-icon icon-purple">▤</div>
+            <div class="stat-icon icon-purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg></div>
             <div class="stat-label">Perjalanan hari ini</div>
             <div class="stat-value">{{ number_format($todayDeliveryCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
             <div class="stat-note">{{ number_format($todayWorkLogCount, 0, ',', '.') }} aktivitas alat dilaporkan hari ini</div>

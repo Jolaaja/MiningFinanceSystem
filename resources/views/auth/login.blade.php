@@ -7,29 +7,57 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="login-page">
-    <main class="login-card">
-        <a class="brand login-brand" href="{{ route('login') }}">
-            <span class="brand-mark">MF</span>
-            <span><strong>Mining Finance</strong><small>Operations &amp; finance</small></span>
-        </a>
-        <p class="eyebrow">PORTAL INTERNAL</p>
-        <h1>Selamat datang</h1>
-        <p class="muted">Masuk untuk mencatat aktivitas dan memantau pengeluaran operasional.</p>
+    <main class="login-layout">
+        <aside class="login-story" aria-labelledby="login-story-heading">
+            <div class="login-story__copy">
+                <p class="login-story__eyebrow"><span></span> OPERASIONAL TAMBANG TERPANTAU</p>
+                <h2 id="login-story-heading">Catatan lapangan, keputusan lebih jelas.</h2>
+                <p>Perjalanan, biaya, dan pemasukan tersusun rapi untuk seluruh tim.</p>
+            </div>
+            <div class="login-story__visual">
+                <div class="login-story__avatar"><x-operator-mascot /></div>
+                <div class="login-story__caption"><strong>Siap bantu di lapangan</strong><span>Catat. Tinjau. Pantau.</span></div>
+            </div>
+            <div class="login-story__highlights" aria-label="Fitur utama">
+                <div>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg>
+                    <span><strong>Muat &amp; bongkar</strong><small>Catatan per kendaraan</small></span>
+                </div>
+                <div>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14v17l-3.5-2-3.5 2-3.5-2L5 20.5z"/><path d="M8 8h8M8 12h8"/></svg>
+                    <span><strong>Biaya operasional</strong><small>Pengeluaran tercatat</small></span>
+                </div>
+                <div>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5h16M6.5 16V10m5.5 6V5m5.5 11v-4"/></svg>
+                    <span><strong>Laporan usaha</strong><small>Ringkasan mingguan</small></span>
+                </div>
+            </div>
+        </aside>
 
-        @if ($errors->any())
-            <div class="alert alert-error" role="alert">{{ $errors->first() }}</div>
-        @endif
+        <section class="login-card" aria-labelledby="login-heading">
+            <a class="brand login-brand" href="{{ route('login') }}">
+                <span class="brand-mark">MF</span>
+                <span><strong>Mining Finance</strong><small>Operations &amp; finance</small></span>
+            </a>
+            <p class="eyebrow">PORTAL INTERNAL</p>
+            <h1 id="login-heading">Selamat datang</h1>
+            <p class="muted">Masuk untuk mencatat aktivitas dan memantau pengeluaran operasional.</p>
 
-        <form method="POST" action="{{ route('login.store') }}" class="form-stack">
-            @csrf
-            <label for="email">Email</label>
-            <input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="username" required autofocus>
-            <label for="password">Kata sandi</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" required>
-            <label class="checkbox-label"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label>
-            <button class="button button-primary button-full" type="submit">Masuk ke sistem <span>→</span></button>
-        </form>
-        <p class="login-footnote">Akses akun diberikan oleh administrator perusahaan.</p>
+            @if ($errors->any())
+                <div class="alert alert-error" role="alert">{{ $errors->first() }}</div>
+            @endif
+
+            <form method="POST" action="{{ route('login.store') }}" class="form-stack">
+                @csrf
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="username" required autofocus>
+                <label for="password">Kata sandi</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required>
+                <label class="checkbox-label"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label>
+                <button class="button button-primary button-full" type="submit">Masuk ke sistem <span>→</span></button>
+            </form>
+            <p class="login-footnote">Akses akun diberikan oleh administrator perusahaan.</p>
+        </section>
     </main>
 </body>
 </html>

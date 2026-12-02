@@ -83,7 +83,10 @@
                 </div>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button class="logout-button" type="submit">Keluar dari akun</button>
+                    <button class="logout-button" type="submit" aria-label="Keluar dari akun">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3m9-7h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6"/></svg>
+                        <span>Keluar dari akun</span>
+                    </button>
                 </form>
             </div>
         </aside>
