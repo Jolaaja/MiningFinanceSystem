@@ -94,7 +94,6 @@ class SubmissionResubmissionTest extends TestCase
                 'amount' => 275000,
                 'expense_date' => today()->toDateString(),
                 'description' => 'Pengajuan dengan bukti sebelumnya',
-                'evidence_missing_reason' => 'Nota tidak tersedia.',
             ])
             ->assertRedirect(route('expenses.index'));
 
