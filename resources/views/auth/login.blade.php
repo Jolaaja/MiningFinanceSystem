@@ -53,7 +53,10 @@
                 <label for="email">Email</label>
                 <input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="username" required autofocus>
                 <label for="password">Kata sandi</label>
-                <input id="password" name="password" type="password" autocomplete="current-password" required>
+                <div class="password-field">
+                    <input id="password" name="password" type="password" class="password-input" autocomplete="current-password" required>
+                    <x-password-toggle target="password" />
+                </div>
                 <label class="checkbox-label"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label>
                 <button class="button button-primary button-full" type="submit">Masuk ke sistem <span>→</span></button>
             </form>

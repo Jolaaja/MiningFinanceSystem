@@ -36,11 +36,17 @@
                 </div>
                 <div class="field">
                     <label for="password">Kata sandi sementara <span class="required">*</span></label>
-                    <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" required>
+                    <div class="password-field">
+                        <input id="password" name="password" type="password" class="password-input" autocomplete="new-password" minlength="12" required>
+                        <x-password-toggle target="password" />
+                    </div>
                 </div>
                 <div class="field">
                     <label for="password_confirmation">Ulangi kata sandi <span class="required">*</span></label>
-                    <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" minlength="12" required>
+                    <div class="password-field">
+                        <input id="password_confirmation" name="password_confirmation" type="password" class="password-input" autocomplete="new-password" minlength="12" required>
+                        <x-password-toggle target="password_confirmation" />
+                    </div>
                 </div>
             </div>
             <div class="form-actions">
@@ -91,11 +97,17 @@
                     </div>
                     <div class="field">
                         <label for="password-{{ $managedUser->id }}">Atur kata sandi baru <span class="optional">(opsional)</span></label>
-                        <input id="password-{{ $managedUser->id }}" name="password" type="password" autocomplete="new-password" minlength="12" placeholder="Kosongkan jika tidak diubah">
+                        <div class="password-field">
+                            <input id="password-{{ $managedUser->id }}" name="password" type="password" class="password-input" autocomplete="new-password" minlength="12" placeholder="Kosongkan jika tidak diubah">
+                            <x-password-toggle target="password-{{ $managedUser->id }}" />
+                        </div>
                     </div>
                     <div class="field">
                         <label for="password-confirmation-{{ $managedUser->id }}">Ulangi kata sandi baru</label>
-                        <input id="password-confirmation-{{ $managedUser->id }}" name="password_confirmation" type="password" autocomplete="new-password" minlength="12">
+                        <div class="password-field">
+                            <input id="password-confirmation-{{ $managedUser->id }}" name="password_confirmation" type="password" class="password-input" autocomplete="new-password" minlength="12">
+                            <x-password-toggle target="password-confirmation-{{ $managedUser->id }}" />
+                        </div>
                     </div>
                     <div class="user-update-action">
                         <button class="button button-secondary" type="submit">Simpan perubahan</button>

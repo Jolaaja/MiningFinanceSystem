@@ -18,8 +18,8 @@ html {
     background: #f5f8fc;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
-    --brand: #2563eb;
-    --brand-dark: #1d4ed8;
+    --brand: #315c87;
+    --brand-dark: #1d3f63;
     --ink: #17243b;
     --muted: #64748b;
     --line: #dce5f0;
@@ -488,15 +488,21 @@ select {
     transform: translateY(0);
 }
 
+.button:focus-visible,
+.password-toggle:focus-visible {
+    outline: 3px solid #8dbaff;
+    outline-offset: 3px;
+}
+
 .button-primary {
     color: #fff;
-    background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-    box-shadow: 0 6px 16px #1d4ed82b, inset 0 1px #ffffff30, inset 0 -1px #123b9b26;
+    background: linear-gradient(135deg, #456d96, var(--brand-dark));
+    box-shadow: 0 6px 16px #1d3f632b, inset 0 1px #ffffff30, inset 0 -1px #123b9b26;
 }
 
 .button-primary:hover {
-    background: linear-gradient(135deg, #2563eb, #1e40af);
-    box-shadow: 0 9px 20px #1d4ed835, inset 0 1px #ffffff30, inset 0 -1px #123b9b26;
+    background: linear-gradient(135deg, var(--brand), #17324f);
+    box-shadow: 0 9px 20px #1d3f6335, inset 0 1px #ffffff30, inset 0 -1px #123b9b26;
 }
 
 .button-secondary {
@@ -1902,6 +1908,51 @@ details[open] summary {
     box-shadow: 0 0 0 4px #172a6b12, inset 0 1px 2px #17223d06;
 }
 
+.password-field {
+    position: relative;
+}
+
+.password-field input.password-input {
+    padding-right: 48px;
+}
+
+.password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 7px;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    color: #647d98;
+    background: transparent;
+    cursor: pointer;
+    transform: translateY(-50%);
+    transition: color .16s ease, background-color .16s ease;
+}
+
+.password-toggle:hover {
+    color: #315c87;
+    background: #edf4fb;
+}
+
+.password-toggle svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.password-toggle[aria-pressed=true] .password-toggle__slash {
+    display: none;
+}
+
 .login-card .checkbox-label {
     margin: 5px 0 2px;
     color: #626c75;
@@ -1913,15 +1964,15 @@ details[open] summary {
     min-height: 54px;
     margin-top: 9px;
     border-radius: 13px;
-    background: linear-gradient(115deg, #3b82f6 0%, #1d4ed8 100%);
-    box-shadow: 0 12px 24px #1d4ed82b, inset 0 1px #ffffff26;
+    background: linear-gradient(115deg, #456d96 0%, var(--brand-dark) 100%);
+    box-shadow: 0 12px 24px #1d3f632b, inset 0 1px #ffffff26;
     font-weight: 750;
     letter-spacing: .1px;
 }
 
 .login-card .button-full:hover {
-    background: linear-gradient(115deg, #2563eb 0%, #1e40af 100%);
-    box-shadow: 0 15px 28px #1d4ed838, inset 0 1px #ffffff26;
+    background: linear-gradient(115deg, var(--brand) 0%, #17324f 100%);
+    box-shadow: 0 15px 28px #1d3f6338, inset 0 1px #ffffff26;
 }
 
 .login-card .button-full span {
