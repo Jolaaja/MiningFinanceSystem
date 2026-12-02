@@ -1,0 +1,73 @@
+@extends('layouts.app')
+
+@section('title', 'Catat pesanan pasir')
+@section('heading', 'Catat pesanan pasir')
+
+@section('content')
+    <div class="page-intro">
+        <p class="muted">Masukkan jumlah dan tarif sesuai kesepakatan pelanggan. Satuan dan cara menghitung pemasukan berlaku untuk pesanan ini.</p>
+    </div>
+
+    <section class="panel form-panel">
+        <form method="POST" action="{{ route('delivery-orders.store') }}" class="form-stack">
+            @csrf
+            <div class="form-grid">
+                <div class="field">
+                    <label for="customer_name">Nama pelanggan <span class="required">*</span></label>
+                    <input id="customer_name" name="customer_name" value="{{ old('customer_name') }}" maxlength="255" autocomplete="organization" required>
+                    @error('customer_name')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field">
+                    <label for="material_name">Jenis material <span class="required">*</span></label>
+                    <input id="material_name" name="material_name" value="{{ old('material_name', 'Pasir') }}" maxlength="255" placeholder="Contoh: pasir urug" required>
+                    @error('material_name')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field">
+                    <label for="destination">Tujuan pengiriman <span class="optional">(opsional)</span></label>
+                    <input id="destination" name="destination" value="{{ old('destination') }}" maxlength="255" placeholder="Nama proyek atau lokasi">
+                    @error('destination')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field">
+                    <label for="order_date">Tanggal pesanan <span class="required">*</span></label>
+                    <input id="order_date" name="order_date" type="date" value="{{ old('order_date', today()->toDateString()) }}" required>
+                    @error('order_date')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field">
+                    <label for="ordered_quantity">Jumlah pesanan <span class="required">*</span></label>
+                    <input id="ordered_quantity" name="ordered_quantity" type="number" min="0.01" max="999999.99" step="0.01" value="{{ old('ordered_quantity') }}" placeholder="Contoh: 120" required>
+                    @error('ordered_quantity')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field">
+                    <label for="quantity_unit">Satuan <span class="required">*</span></label>
+                    <select id="quantity_unit" name="quantity_unit" required>
+                        <option value="">Pilih satuan</option>
+                        @foreach ($quantityUnits as $value => $label)
+                            <option value="{{ $value }}" @selected(old('quantity_unit') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <small class="form-hint">Pilih satuan yang dipakai dalam kesepakatan pesanan ini.</small>
+                    @error('quantity_unit')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field">
+                    <label for="unit_price">Tarif per satuan (Rp) <span class="required">*</span></label>
+                    <input id="unit_price" name="unit_price" type="number" min="1" max="999999999" step="1" value="{{ old('unit_price') }}" placeholder="Contoh: 150000" required>
+                    @error('unit_price')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field">
+                    <label for="revenue_trigger">Pemasukan dihitung saat <span class="required">*</span></label>
+                    <select id="revenue_trigger" name="revenue_trigger" required>
+                        @foreach ($revenueTriggers as $value => $label)
+                            <option value="{{ $value }}" @selected(old('revenue_trigger', 'accepted_unload') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <small class="form-hint">Ikuti kesepakatan dengan pelanggan. Pilihan ini tidak mengubah jumlah uang yang benar-benar sudah diterima.</small>
+                    @error('revenue_trigger')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+            </div>
+            <div class="form-actions">
+                <a class="button button-quiet" href="{{ route('delivery-orders.index') }}">Batal</a>
+                <button class="button button-primary" type="submit">Simpan pesanan <span>→</span></button>
+            </div>
+        </form>
+    </section>
+@endsection

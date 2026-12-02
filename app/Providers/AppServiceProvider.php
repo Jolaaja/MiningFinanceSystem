@@ -29,6 +29,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::define('review-finance', fn (User $user): bool => $user->canReviewFinance());
+        Gate::define('view-business-reports', fn (User $user): bool => $user->canViewBusinessReports());
+        Gate::define('manage-delivery-orders', fn (User $user): bool => in_array($user->role, ['admin', 'finance', 'owner'], true));
+        Gate::define('submit-deliveries', fn (User $user): bool => in_array($user->role, ['admin', 'owner', 'operator'], true));
         Gate::define('manage-users', fn (User $user): bool => $user->role === 'admin');
 
         View::composer('layouts.app', function (ViewContract $view): void {

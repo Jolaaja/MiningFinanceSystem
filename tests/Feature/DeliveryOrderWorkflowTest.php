@@ -1,0 +1,423 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AuditLog;
+use App\Models\Delivery;
+use App\Models\DeliveryOrder;
+use App\Models\DeliveryOrderPayment;
+use App\Models\Expense;
+use App\Models\User;
+use App\Models\WorkLog;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class DeliveryOrderWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_owner_can_create_orders_and_submit_deliveries_but_cannot_review_them(): void
+    {
+        $this->freezeTime();
+        $owner = User::factory()->create(['role' => 'owner']);
+        $order = DeliveryOrder::factory()->create();
+
+        $this->actingAs($owner)
+            ->get(route('delivery-orders.create'))
+            ->assertOk();
+
+        $this->post(route('delivery-orders.store'), [
+            'customer_name' => 'Pelanggan Baru',
+            'material_name' => 'Pasir beton',
+            'destination' => 'Proyek Utara',
+            'order_date' => today()->toDateString(),
+            'ordered_quantity' => 80,
+            'quantity_unit' => DeliveryOrder::UNIT_TON,
+            'unit_price' => 175000,
+            'revenue_trigger' => DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('delivery_orders', [
+            'customer_name' => 'Pelanggan Baru',
+            'created_by' => $owner->id,
+        ]);
+
+        $this->post(route('deliveries.store'), [
+            'delivery_order_id' => $order->id,
+            'delivery_date' => today()->toDateString(),
+            'vehicle_plate' => 'b 1234 xyz',
+            'driver_name' => 'Sopir Lapangan',
+            'loaded_quantity' => 12,
+            'unloaded_quantity' => 10,
+            'ticket_reference' => 'SJ-778',
+            'note' => 'Muatan sesuai surat jalan.',
+        ])->assertRedirect(route('deliveries.index'));
+
+        $delivery = Delivery::query()->sole();
+        $this->assertSame($owner->id, $delivery->submitted_by);
+        $this->assertSame('B 1234 XYZ', $delivery->vehicle_plate);
+        $this->assertSame('Muatan sesuai surat jalan.', $delivery->note);
+
+        $audit = AuditLog::query()->where('auditable_type', Delivery::class)->sole();
+        $this->assertSame('Muatan sesuai surat jalan.', $audit->changes['note']['new']);
+        $this->assertSame('SJ-778', $audit->changes['ticket_reference']['new']);
+
+        $this->post(route('deliveries.review', $delivery), [
+            'status' => Delivery::STATUS_APPROVED,
+        ])->assertForbidden();
+
+        $this->assertSame(Delivery::STATUS_PENDING, $delivery->fresh()->status);
+    }
+
+    public function test_finance_can_review_but_cannot_submit_field_deliveries(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $order = DeliveryOrder::factory()->create();
+
+        $this->actingAs($finance)
+            ->get(route('deliveries.create'))
+            ->assertForbidden();
+
+        $this->post(route('deliveries.store'), [
+            'delivery_order_id' => $order->id,
+            'delivery_date' => today()->toDateString(),
+            'vehicle_plate' => 'B 1234 XYZ',
+            'driver_name' => 'Operator',
+            'loaded_quantity' => 10,
+            'unloaded_quantity' => 10,
+        ])->assertForbidden();
+
+        $this->assertDatabaseCount('deliveries', 0);
+    }
+
+    public function test_delivery_submission_notifies_finance_and_review_notifies_the_operator(): void
+    {
+        $this->freezeTime();
+        $operator = User::factory()->create(['name' => 'Operator Lapangan', 'role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $inactiveFinance = User::factory()->create(['role' => 'finance', 'is_active' => false]);
+        $order = DeliveryOrder::factory()->create();
+
+        $this->actingAs($operator)
+            ->post(route('deliveries.store'), [
+                'delivery_order_id' => $order->id,
+                'delivery_date' => today()->toDateString(),
+                'vehicle_plate' => 'B 1234 XYZ',
+                'driver_name' => 'Operator Lapangan',
+                'loaded_quantity' => 12,
+                'unloaded_quantity' => 10,
+                'note' => 'Bongkar selesai.',
+            ])
+            ->assertRedirect(route('deliveries.index'));
+
+        $delivery = Delivery::query()->sole();
+        $financeNotification = $finance->notifications()->sole();
+        $this->assertSame(1, $admin->notifications()->count());
+        $this->assertSame(0, $inactiveFinance->notifications()->count());
+        $this->assertSame('delivery', $financeNotification->data['subject']);
+        $this->assertSame($delivery->id, $financeNotification->data['subject_id']);
+
+        $this->actingAs($finance)
+            ->post(route('deliveries.review', $delivery), [
+                'status' => Delivery::STATUS_REJECTED,
+                'review_note' => 'Mohon cocokkan ulang jumlah bongkar dengan tiket.',
+            ])
+            ->assertRedirect(route('deliveries.index'));
+
+        $operatorNotification = $operator->notifications()->sole();
+        $this->assertSame(Delivery::STATUS_REJECTED, $operatorNotification->data['status']);
+        $this->assertStringContainsString(
+            'Mohon cocokkan ulang jumlah bongkar dengan tiket.',
+            $operatorNotification->data['message'],
+        );
+        $this->assertSame(Delivery::STATUS_REJECTED, $delivery->fresh()->status);
+    }
+
+    public function test_approved_unload_trigger_calculates_revenue_from_the_received_quantity(): void
+    {
+        $this->assertDeliveryRevenue(
+            DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
+            null,
+            '10.00',
+            1500000,
+        );
+    }
+
+    public function test_loaded_dispatch_trigger_calculates_revenue_from_the_loaded_quantity(): void
+    {
+        $this->assertDeliveryRevenue(
+            DeliveryOrder::BILLING_LOADED_DISPATCH,
+            null,
+            '12.00',
+            1800000,
+        );
+    }
+
+    public function test_manual_trigger_uses_the_quantity_confirmed_by_finance(): void
+    {
+        $this->assertDeliveryRevenue(
+            DeliveryOrder::BILLING_MANUAL,
+            8.5,
+            '8.50',
+            1275000,
+        );
+    }
+
+    public function test_manual_billing_cannot_exceed_the_unloaded_quantity(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $order = DeliveryOrder::factory()->create([
+            'revenue_trigger' => DeliveryOrder::BILLING_MANUAL,
+        ]);
+        $delivery = Delivery::factory()->for($order, 'order')->create([
+            'revenue_trigger' => DeliveryOrder::BILLING_MANUAL,
+            'unloaded_quantity' => 10,
+        ]);
+
+        $this->actingAs($finance)
+            ->post(route('deliveries.review', $delivery), [
+                'status' => Delivery::STATUS_APPROVED,
+                'billable_quantity' => 10.01,
+            ])
+            ->assertSessionHasErrors('billable_quantity');
+
+        $this->assertSame(Delivery::STATUS_PENDING, $delivery->fresh()->status);
+    }
+
+    public function test_delivery_review_cannot_exceed_the_remaining_order_quantity(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $order = DeliveryOrder::factory()->create(['ordered_quantity' => 10]);
+        Delivery::factory()->for($order, 'order')->create([
+            'status' => Delivery::STATUS_APPROVED,
+            'billable_quantity' => 8,
+            'revenue_amount' => 1200000,
+        ]);
+        $delivery = Delivery::factory()->for($order, 'order')->create([
+            'unloaded_quantity' => 3,
+            'revenue_trigger' => DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
+        ]);
+
+        $this->actingAs($finance)
+            ->post(route('deliveries.review', $delivery), [
+                'status' => Delivery::STATUS_APPROVED,
+            ])
+            ->assertSessionHasErrors('billable_quantity');
+
+        $this->assertSame(Delivery::STATUS_PENDING, $delivery->fresh()->status);
+        $this->assertSame(0, $delivery->fresh()->revenue_amount);
+
+        $this->actingAs(User::factory()->create(['role' => 'operator']))
+            ->get(route('deliveries.create'))
+            ->assertOk()
+            ->assertSeeText('sisa 2,00 ton');
+    }
+
+    public function test_order_payment_cannot_exceed_approved_revenue_and_records_valid_receipt(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $order = DeliveryOrder::factory()->create();
+        Delivery::factory()->for($order, 'order')->create([
+            'status' => Delivery::STATUS_APPROVED,
+            'billable_quantity' => 10,
+            'revenue_amount' => 1500000,
+        ]);
+        $payment = [
+            'payment_date' => today()->toDateString(),
+            'amount' => 1500001,
+            'payment_reference' => 'TRF-001',
+        ];
+
+        $this->actingAs($finance)
+            ->from(route('delivery-orders.show', $order))
+            ->post(route('delivery-order-payments.store', $order), $payment)
+            ->assertSessionHasErrors('amount');
+
+        $this->assertDatabaseCount('delivery_order_payments', 0);
+
+        $this->post(route('delivery-order-payments.store', $order), [
+            ...$payment,
+            'amount' => 1500000,
+        ])->assertRedirect(route('delivery-orders.show', $order));
+
+        $this->assertDatabaseHas('delivery_order_payments', [
+            'delivery_order_id' => $order->id,
+            'amount' => 1500000,
+            'recorded_by' => $finance->id,
+        ]);
+    }
+
+    public function test_owner_dashboard_and_reports_include_companywide_operational_data(): void
+    {
+        $this->freezeTime();
+        $owner = User::factory()->create(['role' => 'owner']);
+        $operator = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create(['customer_name' => 'Pelanggan Dashboard']);
+        Delivery::factory()->for($order, 'order')->create([
+            'submitted_by' => $operator->id,
+            'vehicle_plate' => 'B 5678 ABC',
+            'delivery_date' => today()->toDateString(),
+            'status' => Delivery::STATUS_APPROVED,
+            'billable_quantity' => 6,
+            'revenue_amount' => 900000,
+        ]);
+        Expense::factory()->create([
+            'user_id' => $operator->id,
+            'amount' => 125000,
+            'expense_date' => today()->toDateString(),
+            'status' => Expense::STATUS_APPROVED,
+        ]);
+        WorkLog::factory()->create([
+            'user_id' => $operator->id,
+            'work_date' => today()->toDateString(),
+        ]);
+        DeliveryOrderPayment::factory()->for($order, 'order')->create([
+            'payment_date' => today()->toDateString(),
+            'amount' => 500000,
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSeeText('Pelanggan Dashboard')
+            ->assertSeeText('B 5678 ABC')
+            ->assertSeeText('900.000')
+            ->assertSeeText('500.000')
+            ->assertSeeText('125.000');
+
+        $this->get(route('reports.index', ['month' => today()->format('Y-m')]))
+            ->assertOk()
+            ->assertSeeText('Nilai pemasukan per kendaraan')
+            ->assertSeeText('B 5678 ABC');
+
+        $this->get(route('reports.export', ['month' => today()->format('Y-m')]))
+            ->assertDownload('laporan-pengeluaran-'.today()->format('Y-m').'.csv');
+    }
+
+    public function test_order_and_delivery_pages_render_progress_payments_and_manual_review_fields(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $approvedOrder = DeliveryOrder::factory()->create([
+            'customer_name' => 'Pelanggan Aktif',
+            'ordered_quantity' => 100,
+        ]);
+        Delivery::factory()->for($approvedOrder, 'order')->create([
+            'status' => Delivery::STATUS_APPROVED,
+            'billable_quantity' => 10,
+            'revenue_amount' => 1500000,
+        ]);
+        DeliveryOrderPayment::factory()->for($approvedOrder, 'order')->create([
+            'amount' => 500000,
+        ]);
+        $manualOrder = DeliveryOrder::factory()->create([
+            'customer_name' => 'Pelanggan Manual',
+            'revenue_trigger' => DeliveryOrder::BILLING_MANUAL,
+        ]);
+        Delivery::factory()->for($manualOrder, 'order')->create([
+            'revenue_trigger' => DeliveryOrder::BILLING_MANUAL,
+            'status' => Delivery::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('delivery-orders.index'))
+            ->assertOk()
+            ->assertSeeText('Pelanggan Aktif')
+            ->assertSeeText('Pelanggan Manual')
+            ->assertSeeText('1.500.000');
+
+        $this->get(route('delivery-orders.show', $approvedOrder))
+            ->assertOk()
+            ->assertSeeText('Penerimaan pembayaran')
+            ->assertSeeText('500.000');
+
+        $this->get(route('deliveries.index'))
+            ->assertOk()
+            ->assertSeeText('Pelanggan Manual')
+            ->assertSee('name="billable_quantity"', false);
+    }
+
+    public function test_weekly_report_excludes_revenue_expenses_and_payments_outside_the_selected_week(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 10)->setTime(12, 0));
+        $owner = User::factory()->create(['role' => 'owner']);
+        $order = DeliveryOrder::factory()->create();
+        Delivery::factory()->for($order, 'order')->create([
+            'delivery_date' => '2026-12-10',
+            'status' => Delivery::STATUS_APPROVED,
+            'billable_quantity' => 2,
+            'revenue_amount' => 300000,
+        ]);
+        Delivery::factory()->for($order, 'order')->create([
+            'delivery_date' => '2026-12-01',
+            'status' => Delivery::STATUS_APPROVED,
+            'billable_quantity' => 5,
+            'revenue_amount' => 700000,
+        ]);
+        Expense::factory()->create([
+            'amount' => 150000,
+            'expense_date' => '2026-12-10',
+            'status' => Expense::STATUS_APPROVED,
+        ]);
+        Expense::factory()->create([
+            'amount' => 100000,
+            'expense_date' => '2026-12-01',
+            'status' => Expense::STATUS_APPROVED,
+        ]);
+        DeliveryOrderPayment::factory()->for($order, 'order')->create([
+            'payment_date' => '2026-12-10',
+            'amount' => 200000,
+        ]);
+        DeliveryOrderPayment::factory()->for($order, 'order')->create([
+            'payment_date' => '2026-12-01',
+            'amount' => 500000,
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('reports.index', [
+                'period' => 'week',
+                'week_start' => '2026-12-07',
+            ]))
+            ->assertOk()
+            ->assertSeeText('300.000')
+            ->assertSeeText('200.000')
+            ->assertSeeText('150.000')
+            ->assertDontSeeText('700.000')
+            ->assertDontSeeText('500.000');
+    }
+
+    private function assertDeliveryRevenue(
+        string $revenueTrigger,
+        ?float $manualQuantity,
+        string $expectedQuantity,
+        int $expectedRevenue,
+    ): void {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $operator = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create([
+            'revenue_trigger' => $revenueTrigger,
+            'unit_price' => 150000,
+        ]);
+        $delivery = Delivery::factory()->for($order, 'order')->create([
+            'submitted_by' => $operator->id,
+            'loaded_quantity' => 12,
+            'unloaded_quantity' => 10,
+            'revenue_trigger' => $revenueTrigger,
+            'unit_price' => 150000,
+        ]);
+
+        $this->actingAs($finance)
+            ->post(route('deliveries.review', $delivery), [
+                'status' => Delivery::STATUS_APPROVED,
+                'billable_quantity' => $manualQuantity,
+            ])
+            ->assertRedirect(route('deliveries.index'));
+
+        $this->assertSame(Delivery::STATUS_APPROVED, $delivery->fresh()->status);
+        $this->assertSame($expectedQuantity, $delivery->fresh()->billable_quantity);
+        $this->assertSame($expectedRevenue, $delivery->fresh()->revenue_amount);
+    }
+}

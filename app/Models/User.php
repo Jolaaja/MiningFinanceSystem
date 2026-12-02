@@ -35,4 +35,14 @@ class User extends Authenticatable
     {
         return in_array($this->role, ['admin', 'finance'], true);
     }
+
+    public function canViewBusinessReports(): bool
+    {
+        return in_array($this->role, ['admin', 'finance', 'owner'], true);
+    }
+
+    public function canViewAllOperations(): bool
+    {
+        return $this->canViewBusinessReports();
+    }
 }

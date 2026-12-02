@@ -27,6 +27,7 @@ class ExpenseController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+        $canViewAll = $user->canViewAllOperations();
         $statusOptions = array_keys($this->statuses());
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
@@ -41,7 +42,7 @@ class ExpenseController extends Controller
         $expenses = Expense::query()
             ->with(['category', 'equipment', 'submitter', 'payer'])
             ->withCount('resubmissions')
-            ->when(! $user->canReviewFinance(), fn (Builder $query) => $query->where('user_id', $user->id))
+            ->when(! $canViewAll, fn (Builder $query) => $query->where('user_id', $user->id))
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
             ->when(
                 ($filters['category_id'] ?? null) !== null,
@@ -59,8 +60,8 @@ class ExpenseController extends Controller
                 ($filters['date_to'] ?? null) !== null,
                 fn (Builder $query) => $query->where('expense_date', '<=', $filters['date_to']),
             )
-            ->when($search !== '', function (Builder $query) use ($search, $user): void {
-                $query->where(function (Builder $searchQuery) use ($search, $user): void {
+            ->when($search !== '', function (Builder $query) use ($search, $canViewAll): void {
+                $query->where(function (Builder $searchQuery) use ($search, $canViewAll): void {
                     $pattern = '%'.$search.'%';
                     $searchQuery
                         ->where('description', 'like', $pattern)
@@ -71,7 +72,7 @@ class ExpenseController extends Controller
                                 ->orWhere('name', 'like', $pattern),
                         ));
 
-                    if ($user->canReviewFinance()) {
+                    if ($canViewAll) {
                         $searchQuery->orWhereHas('submitter', fn (Builder $submitterQuery) => $submitterQuery->where('name', 'like', $pattern));
                     }
                 });
@@ -442,7 +443,7 @@ class ExpenseController extends Controller
         abort_if($expense->evidence_path === null, 404);
         /** @var User $user */
         $user = $request->user();
-        abort_unless($user->canReviewFinance() || $user->id === $expense->user_id, 404);
+        abort_unless($user->canViewAllOperations() || $user->id === $expense->user_id, 404);
         abort_unless(str_starts_with($expense->evidence_path, 'expenses/'), 404);
 
         $disk = Storage::disk('local');

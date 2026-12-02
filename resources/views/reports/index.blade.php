@@ -1,19 +1,29 @@
 @extends('layouts.app')
 
-@section('title', 'Laporan bulanan')
-@section('heading', 'Laporan keuangan')
+@section('title', 'Laporan usaha')
+@section('heading', 'Laporan usaha')
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Rekap pengeluaran, status pengajuan, kategori, dan unit per bulan.</p>
-        <a class="button button-primary" href="{{ route('reports.export', ['month' => $month]) }}">↓ Unduh CSV</a>
+        <p class="muted">Bandingkan nilai muatan yang disetujui, uang yang benar-benar diterima, dan biaya operasional.</p>
+        <a class="button button-primary" href="{{ route('reports.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ Unduh CSV pengeluaran</a>
     </div>
     <section class="panel report-filter">
-        <form method="GET" action="{{ route('reports.index') }}" class="filter-row">
-            <label for="month">Periode laporan</label>
-            <input id="month" name="month" type="month" value="{{ $month }}" required>
-            <button class="button button-secondary button-small" type="submit">Tampilkan</button>
-        </form>
+        <div class="period-filter-grid">
+            <form method="GET" action="{{ route('reports.index') }}" class="filter-row">
+                <input type="hidden" name="period" value="month">
+                <label for="month">Laporan bulanan</label>
+                <input id="month" name="month" type="month" value="{{ $month }}" required>
+                <button class="button button-secondary button-small" type="submit">Tampilkan</button>
+            </form>
+            <form method="GET" action="{{ route('reports.index') }}" class="filter-row">
+                <input type="hidden" name="period" value="week">
+                <label for="week_start">Laporan mingguan</label>
+                <input id="week_start" name="week_start" type="date" value="{{ $weekStart }}" required>
+                <button class="button button-secondary button-small" type="submit">Tampilkan</button>
+            </form>
+        </div>
+        <p class="form-hint">Periode yang dipilih: {{ \Carbon\Carbon::parse($startDate)->translatedFormat('d M Y') }} – {{ \Carbon\Carbon::parse($endDate)->translatedFormat('d M Y') }}.</p>
     </section>
 
     <section class="stat-grid report-stats">
@@ -40,6 +50,49 @@
             <div class="stat-label">Menunggu tinjauan</div>
             <div class="stat-value">{{ number_format($pendingCount, 0, ',', '.') }} <span class="stat-unit">pengajuan</span></div>
             <div class="stat-note">Belum masuk ke total disetujui</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-icon icon-green">↗</div>
+            <div class="stat-label">Nilai muatan disetujui</div>
+            <div class="stat-value">Rp {{ number_format($approvedRevenueTotal, 0, ',', '.') }}</div>
+            <div class="stat-note">{{ number_format($approvedDeliveryCount, 0, ',', '.') }} perjalanan disetujui pada periode ini</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-icon icon-blue">↓</div>
+            <div class="stat-label">Uang masuk</div>
+            <div class="stat-value">Rp {{ number_format($cashReceivedTotal, 0, ',', '.') }}</div>
+            <div class="stat-note">Pembayaran pelanggan yang diterima pada periode ini</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-icon {{ $netOperatingResult >= 0 ? 'icon-green' : 'icon-amber' }}">±</div>
+            <div class="stat-label">Selisih usaha</div>
+            <div class="stat-value">Rp {{ number_format($netOperatingResult, 0, ',', '.') }}</div>
+            <div class="stat-note">Nilai muatan disetujui dikurangi biaya disetujui</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-icon icon-amber">◷</div>
+            <div class="stat-label">Muat-bongkar menunggu</div>
+            <div class="stat-value">{{ number_format($pendingDeliveryCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
+            <div class="stat-note">Belum masuk ke nilai muatan disetujui</div>
+        </article>
+    </section>
+
+    <section class="report-grid">
+        <article class="panel">
+            <div class="panel-heading"><div><h3>Nilai pemasukan per kendaraan</h3><p class="muted">Hanya perjalanan yang disetujui</p></div></div>
+            @forelse ($byVehicle as $item)
+                <div class="report-line"><span>{{ $item->vehicle_plate }}<small>{{ number_format($item->trip_count, 0, ',', '.') }} perjalanan</small></span><strong>Rp {{ number_format($item->total, 0, ',', '.') }}</strong></div>
+            @empty
+                <p class="muted">Belum ada pemasukan disetujui pada periode ini.</p>
+            @endforelse
+        </article>
+        <article class="panel">
+            <div class="panel-heading"><div><h3>Nilai muatan per hari</h3><p class="muted">Tanggal perjalanan yang disetujui</p></div></div>
+            @forelse ($byRevenueDay as $item)
+                <div class="report-line"><span>{{ \Carbon\Carbon::parse($item->delivery_date)->translatedFormat('d F Y') }}</span><strong>Rp {{ number_format($item->total, 0, ',', '.') }}</strong></div>
+            @empty
+                <p class="muted">Belum ada pemasukan disetujui pada periode ini.</p>
+            @endforelse
         </article>
     </section>
 

@@ -4,6 +4,9 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DeliveryController;
+use App\Http\Controllers\DeliveryOrderController;
+use App\Http\Controllers\DeliveryOrderPaymentController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
@@ -39,6 +42,29 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         ->middleware('can:review-finance')
         ->name('audit-logs.index');
 
+    Route::get('/pesanan', [DeliveryOrderController::class, 'index'])->name('delivery-orders.index');
+    Route::get('/pesanan/baru', [DeliveryOrderController::class, 'create'])
+        ->middleware('can:manage-delivery-orders')
+        ->name('delivery-orders.create');
+    Route::post('/pesanan', [DeliveryOrderController::class, 'store'])
+        ->middleware('can:manage-delivery-orders')
+        ->name('delivery-orders.store');
+    Route::get('/pesanan/{deliveryOrder}', [DeliveryOrderController::class, 'show'])->name('delivery-orders.show');
+    Route::post('/pesanan/{deliveryOrder}/pembayaran', [DeliveryOrderPaymentController::class, 'store'])
+        ->middleware('can:review-finance')
+        ->name('delivery-order-payments.store');
+
+    Route::get('/pengiriman', [DeliveryController::class, 'index'])->name('deliveries.index');
+    Route::get('/pengiriman/baru', [DeliveryController::class, 'create'])
+        ->middleware('can:submit-deliveries')
+        ->name('deliveries.create');
+    Route::post('/pengiriman', [DeliveryController::class, 'store'])
+        ->middleware('can:submit-deliveries')
+        ->name('deliveries.store');
+    Route::post('/pengiriman/{delivery}/tinjau', [DeliveryController::class, 'review'])
+        ->middleware('can:review-finance')
+        ->name('deliveries.review');
+
     Route::get('/pengeluaran', [ExpenseController::class, 'index'])->name('expenses.index');
     Route::get('/pengeluaran/baru', [ExpenseController::class, 'create'])->name('expenses.create');
     Route::post('/pengeluaran', [ExpenseController::class, 'store'])->name('expenses.store');
@@ -54,10 +80,10 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         ->name('expenses.payment.store');
     Route::get('/pengeluaran/{expense}/bukti', [ExpenseController::class, 'evidence'])->name('expenses.evidence');
     Route::get('/laporan', ReportController::class)
-        ->middleware('can:review-finance')
+        ->middleware('can:view-business-reports')
         ->name('reports.index');
     Route::get('/laporan/unduh', [ReportController::class, 'export'])
-        ->middleware('can:review-finance')
+        ->middleware('can:view-business-reports')
         ->name('reports.export');
 
     Route::get('/anggaran', [BudgetController::class, 'index'])

@@ -27,6 +27,7 @@ class WorkLogController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+        $canViewAll = $user->canViewAllOperations();
         $statusOptions = [
             WorkLog::STATUS_PENDING,
             WorkLog::STATUS_APPROVED,
@@ -44,7 +45,7 @@ class WorkLogController extends Controller
         $workLogs = WorkLog::query()
             ->with(['equipment', 'operator'])
             ->withCount('resubmissions')
-            ->when(! $user->canReviewFinance(), fn (Builder $query) => $query->where('user_id', $user->id))
+            ->when(! $canViewAll, fn (Builder $query) => $query->where('user_id', $user->id))
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
             ->when(
                 ($filters['equipment_id'] ?? null) !== null,
@@ -58,8 +59,8 @@ class WorkLogController extends Controller
                 ($filters['date_to'] ?? null) !== null,
                 fn (Builder $query) => $query->where('work_date', '<=', $filters['date_to']),
             )
-            ->when($search !== '', function (Builder $query) use ($search, $user): void {
-                $query->where(function (Builder $searchQuery) use ($search, $user): void {
+            ->when($search !== '', function (Builder $query) use ($search, $canViewAll): void {
+                $query->where(function (Builder $searchQuery) use ($search, $canViewAll): void {
                     $pattern = '%'.$search.'%';
                     $searchQuery
                         ->where('description', 'like', $pattern)
@@ -69,7 +70,7 @@ class WorkLogController extends Controller
                                 ->orWhere('name', 'like', $pattern),
                         ));
 
-                    if ($user->canReviewFinance()) {
+                    if ($canViewAll) {
                         $searchQuery->orWhereHas('operator', fn (Builder $operatorQuery) => $operatorQuery->where('name', 'like', $pattern));
                     }
                 });
@@ -435,7 +436,7 @@ class WorkLogController extends Controller
         abort_if($workLog->evidence_path === null, 404);
         /** @var User $user */
         $user = $request->user();
-        abort_unless($user->canReviewFinance() || $user->id === $workLog->user_id, 404);
+        abort_unless($user->canViewAllOperations() || $user->id === $workLog->user_id, 404);
         abort_unless(str_starts_with($workLog->evidence_path, 'work-logs/'), 404);
 
         $disk = Storage::disk('local');

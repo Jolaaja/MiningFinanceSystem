@@ -100,8 +100,8 @@ class FinanceWorkflowTest extends TestCase
         $this->actingAs($finance)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSeeText('2 pengajuan')
-            ->assertSeeText('1 pengeluaran · 1 aktivitas alat');
+            ->assertSeeText('2 catatan')
+            ->assertSeeText('0 muat-bongkar · 1 pengeluaran · 1 aktivitas alat');
     }
 
     public function test_operator_cannot_review_expense_or_view_another_operators_expense(): void
@@ -412,6 +412,9 @@ class FinanceWorkflowTest extends TestCase
 
         $this->actingAs($operator)
             ->get(route('reports.index'))
+            ->assertForbidden();
+
+        $this->get(route('reports.export'))
             ->assertForbidden();
     }
 

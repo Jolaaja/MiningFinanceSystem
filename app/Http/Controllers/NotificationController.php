@@ -61,6 +61,7 @@ class NotificationController extends Controller
         return match ($data['subject'] ?? null) {
             'expense' => route('expenses.index', ['status' => $status]).'#expense-'.$subjectId,
             'work_log' => route('work-logs.index', ['status' => $status]).'#work-log-'.$subjectId,
+            'delivery' => route('deliveries.index', ['status' => $status]).'#delivery-'.$subjectId,
             default => abort(404),
         };
     }

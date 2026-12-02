@@ -1,0 +1,131 @@
+@extends('layouts.app')
+
+@section('title', 'Rincian pesanan')
+@section('heading', 'Rincian pesanan')
+
+@section('content')
+    <div class="page-intro page-intro-between">
+        <div>
+            <p class="eyebrow">{{ $order->orderNumber() }}</p>
+            <h2>{{ $order->customer_name }}</h2>
+            <p class="muted">{{ $order->material_name }} · {{ $order->order_date->translatedFormat('d M Y') }}@if ($order->destination) · {{ $order->destination }}@endif</p>
+        </div>
+        <div class="action-row">
+            <a class="button button-secondary" href="{{ route('delivery-orders.index') }}">← Semua pesanan</a>
+            @if ($remainingQuantity > 0)
+                @can('submit-deliveries')
+                    <a class="button button-primary" href="{{ route('deliveries.create', ['delivery_order_id' => $order->id]) }}">＋ Catat perjalanan</a>
+                @endcan
+            @endif
+        </div>
+    </div>
+
+    <section class="stat-grid" aria-label="Ringkasan pesanan">
+        <article class="stat-card">
+            <div class="stat-label">Jumlah pesanan</div>
+            <div class="stat-value">{{ number_format((float) $order->ordered_quantity, 2, ',', '.') }} <span class="stat-unit">{{ $order->unitLabel() }}</span></div>
+            <div class="stat-note">Batas sesuai kesepakatan</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-label">Jumlah ditagihkan</div>
+            <div class="stat-value">{{ number_format($approvedQuantity, 2, ',', '.') }} <span class="stat-unit">{{ $order->unitLabel() }}</span></div>
+            <div class="stat-note">Dari perjalanan yang disetujui</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-label">Sisa pesanan</div>
+            <div class="stat-value">{{ number_format($remainingQuantity, 2, ',', '.') }} <span class="stat-unit">{{ $order->unitLabel() }}</span></div>
+            <div class="stat-note">Belum masuk jumlah yang disetujui</div>
+        </article>
+        @if ($canViewFinancials)
+            <article class="stat-card">
+                <div class="stat-label">Pemasukan / diterima</div>
+                <div class="stat-value">Rp {{ number_format($approvedRevenue, 0, ',', '.') }}</div>
+                <div class="stat-note">Diterima Rp {{ number_format($receivedAmount, 0, ',', '.') }} · sisa Rp {{ number_format($outstandingAmount, 0, ',', '.') }}</div>
+            </article>
+        @endif
+    </section>
+
+    <section class="panel">
+        <div class="panel-heading">
+            <div>
+                <h3>Perjalanan kendaraan</h3>
+                <p class="muted">Jumlah muat dan bongkar per perjalanan.</p>
+            </div>
+        </div>
+        @if ($deliveries->isEmpty())
+            <div class="empty-state"><strong>Belum ada perjalanan</strong><p>Catatan kendaraan untuk pesanan ini akan muncul di sini.</p></div>
+        @else
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Tanggal &amp; kendaraan</th><th>Sopir</th><th>Muat</th><th>Bongkar</th><th>Status</th>@if ($canViewFinancials)<th>Pemasukan</th>@endif</tr></thead>
+                    <tbody>
+                    @foreach ($deliveries as $delivery)
+                        <tr>
+                            <td><strong>{{ $delivery->delivery_date->format('d M Y') }} · {{ $delivery->vehicle_plate }}</strong><small>{{ $delivery->ticket_reference ? 'Tiket '.$delivery->ticket_reference : 'Tanpa nomor tiket' }}</small></td>
+                            <td>{{ $delivery->driver_name }}<small>Dicatat {{ $delivery->submitter?->name ?? 'akun dihapus' }}</small></td>
+                            <td>{{ number_format((float) $delivery->loaded_quantity, 2, ',', '.') }} {{ $order->unitLabel() }}</td>
+                            <td>{{ number_format((float) $delivery->unloaded_quantity, 2, ',', '.') }} {{ $order->unitLabel() }}</td>
+                            <td><span class="badge badge-{{ $delivery->status }}">{{ ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'][$delivery->status] }}</span>@if ($delivery->review_note)<small class="review-note">{{ $delivery->review_note }}</small>@endif</td>
+                            @if ($canViewFinancials)
+                                <td class="amount">{{ $delivery->status === 'approved' ? 'Rp '.number_format($delivery->revenue_amount, 0, ',', '.') : '-' }}</td>
+                            @endif
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <div class="pagination-wrap">{{ $deliveries->links() }}</div>
+        @endif
+    </section>
+
+    @if ($canViewFinancials)
+        <section class="panel">
+            <div class="panel-heading">
+                <div><h3>Penerimaan pembayaran</h3><p class="muted">Nilai pesanan dan uang yang benar-benar diterima dicatat terpisah.</p></div>
+            </div>
+            @if ($canRecordPayments && $outstandingAmount > 0)
+                <form method="POST" action="{{ route('delivery-order-payments.store', $order) }}" class="form-stack payment-entry-form">
+                    @csrf
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="payment_date">Tanggal diterima <span class="required">*</span></label>
+                            <input id="payment_date" name="payment_date" type="date" max="{{ today()->toDateString() }}" value="{{ old('payment_date', today()->toDateString()) }}" required>
+                            @error('payment_date')<small class="field-error">{{ $message }}</small>@enderror
+                        </div>
+                        <div class="field">
+                            <label for="amount">Jumlah diterima (Rp) <span class="required">*</span></label>
+                            <input id="amount" name="amount" type="number" min="1" max="{{ $outstandingAmount }}" step="1" value="{{ old('amount') }}" required>
+                            @error('amount')<small class="field-error">{{ $message }}</small>@enderror
+                        </div>
+                        <div class="field field-full">
+                            <label for="payment_reference">Referensi pembayaran <span class="optional">(opsional)</span></label>
+                            <input id="payment_reference" name="payment_reference" value="{{ old('payment_reference') }}" maxlength="255" placeholder="Nomor transfer atau bukti">
+                            @error('payment_reference')<small class="field-error">{{ $message }}</small>@enderror
+                        </div>
+                    </div>
+                    <div class="form-actions"><button class="button button-primary" type="submit">Catat uang masuk</button></div>
+                </form>
+            @endif
+            @if ($payments->isEmpty())
+                <p class="muted">Belum ada pembayaran masuk yang dicatat.</p>
+            @else
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Tanggal</th><th>Jumlah</th><th>Referensi</th><th>Dicatat oleh</th></tr></thead>
+                        <tbody>
+                        @foreach ($payments as $payment)
+                            <tr>
+                                <td>{{ $payment->payment_date->format('d M Y') }}</td>
+                                <td class="amount">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                                <td>{{ $payment->payment_reference ?: '-' }}</td>
+                                <td>{{ $payment->recorder?->name ?? 'Akun dihapus' }}</td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pagination-wrap">{{ $payments->links() }}</div>
+            @endif
+        </section>
+    @endif
+@endsection

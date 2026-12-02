@@ -23,6 +23,7 @@ class UserController extends Controller
             'roles' => [
                 'admin' => 'Administrator',
                 'finance' => 'Keuangan',
+                'owner' => 'Pemilik',
                 'operator' => 'Operator',
             ],
         ]);
@@ -37,7 +38,7 @@ class UserController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
-            'role' => ['required', Rule::in(['admin', 'finance', 'operator'])],
+            'role' => ['required', Rule::in(['admin', 'finance', 'owner', 'operator'])],
             'password' => ['required', 'string', 'min:12', 'confirmed'],
         ]);
 
@@ -68,7 +69,7 @@ class UserController extends Controller
     public function update(Request $request, User $user): RedirectResponse
     {
         $validated = $request->validate([
-            'role' => ['required', Rule::in(['admin', 'finance', 'operator'])],
+            'role' => ['required', Rule::in(['admin', 'finance', 'owner', 'operator'])],
             'is_active' => ['required', 'boolean'],
             'password' => ['nullable', 'string', 'min:12', 'confirmed'],
         ]);

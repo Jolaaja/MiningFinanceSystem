@@ -7,15 +7,43 @@
     <section class="welcome-row">
         <div>
             <h2>Halo, {{ auth()->user()->name }} <span class="wave">✦</span></h2>
-            <p class="muted">{{ $canReview ? 'Pantau aktivitas unit dan pengeluaran perusahaan hari ini.' : 'Catat aktivitas alat dan pengeluaran operasional dengan mudah.' }}</p>
+            <p class="muted">
+                @if ($canViewBusinessReports && ! $canReview)
+                    Pantau catatan lapangan dan perkembangan usaha tanpa perlu memeriksa langsung.
+                @elseif ($canReview)
+                    Pantau pesanan, muat-bongkar, aktivitas unit, dan pengeluaran perusahaan.
+                @else
+                    Kirim catatan perjalanan, aktivitas alat, dan pengeluaran operasional.
+                @endif
+            </p>
         </div>
         <div class="action-row">
+            @can('submit-deliveries')
+                <a class="button button-secondary" href="{{ route('deliveries.create') }}">＋ Catat muat-bongkar</a>
+            @endcan
+            @if ($canManageOrders)
+                <a class="button button-secondary" href="{{ route('delivery-orders.create') }}">＋ Catat pesanan</a>
+            @endif
             <a class="button button-secondary" href="{{ route('work-logs.create') }}">＋ Catat aktivitas</a>
             <a class="button button-primary" href="{{ route('expenses.create') }}">＋ Catat pengeluaran</a>
         </div>
     </section>
 
     <section class="stat-grid" aria-label="Statistik ringkasan">
+        @if ($canViewBusinessReports)
+            <article class="stat-card">
+                <div class="stat-icon icon-green">Rp</div>
+                <div class="stat-label">Nilai muatan disetujui · bulan ini</div>
+                <div class="stat-value">Rp {{ number_format($approvedRevenueTotal, 0, ',', '.') }}</div>
+                <div class="stat-note">Nilai usaha berdasarkan catatan perjalanan yang disetujui</div>
+            </article>
+            <article class="stat-card">
+                <div class="stat-icon icon-blue">↙</div>
+                <div class="stat-label">Uang masuk · bulan ini</div>
+                <div class="stat-value">Rp {{ number_format($cashReceivedTotal, 0, ',', '.') }}</div>
+                <div class="stat-note">Pembayaran pelanggan yang sudah dicatat</div>
+            </article>
+        @endif
         <article class="stat-card">
             <div class="stat-icon icon-green">Rp</div>
             <div class="stat-label">Pengeluaran disetujui · bulan ini</div>
@@ -24,9 +52,9 @@
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-amber">◷</div>
-            <div class="stat-label">Menunggu tinjauan</div>
-            <div class="stat-value">{{ number_format($pendingExpenseCount + $pendingWorkLogCount, 0, ',', '.') }} <span class="stat-unit">pengajuan</span></div>
-            <div class="stat-note">{{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat</div>
+            <div class="stat-label">{{ $canReview ? 'Menunggu tinjauan' : 'Menunggu pemeriksaan Tete' }}</div>
+            <div class="stat-value">{{ number_format($pendingExpenseCount + $pendingWorkLogCount + $pendingDeliveryCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
+            <div class="stat-note">{{ number_format($pendingDeliveryCount, 0, ',', '.') }} muat-bongkar · {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-blue">⚙</div>
@@ -36,9 +64,9 @@
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-purple">▤</div>
-            <div class="stat-label">Aktivitas hari ini</div>
-            <div class="stat-value">{{ number_format($todayWorkLogCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
-            <div class="stat-note">Laporan aktivitas alat</div>
+            <div class="stat-label">Perjalanan hari ini</div>
+            <div class="stat-value">{{ number_format($todayDeliveryCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
+            <div class="stat-note">{{ number_format($todayWorkLogCount, 0, ',', '.') }} aktivitas alat dilaporkan hari ini</div>
         </article>
     </section>
 
@@ -85,6 +113,41 @@
     @endif
 
     <section class="content-grid">
+        <article class="panel">
+            <div class="panel-heading">
+                <div><h3>Muat-bongkar terbaru</h3><p class="muted">Catatan perjalanan dan jumlah yang dikirim dari lapangan</p></div>
+                <a class="text-link" href="{{ route('deliveries.index') }}">Lihat semua →</a>
+            </div>
+            @if ($recentDeliveries->isEmpty())
+                <div class="empty-state"><span>▤</span><strong>Belum ada catatan perjalanan</strong><p>Perjalanan yang dicatat dari lapangan akan muncul di sini.</p></div>
+            @else
+                <div class="record-list">
+                    @foreach ($recentDeliveries as $delivery)
+                        <div class="panel">
+                            <div class="record-heading">
+                                <div>
+                                    <h2>{{ $delivery->order->customer_name }} · {{ $delivery->vehicle_plate }}</h2>
+                                    <p class="muted">{{ $delivery->order->material_name }} · {{ $delivery->delivery_date->format('d M Y') }} · {{ $delivery->submitter->name }}</p>
+                                </div>
+                                <span class="badge badge-{{ $delivery->status }}">{{ ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Perlu diperbaiki'][$delivery->status] }}</span>
+                            </div>
+                            <div class="order-metrics">
+                                <div><span>Muat</span><strong>{{ number_format((float) $delivery->loaded_quantity, 2, ',', '.') }} {{ $delivery->order->unitLabel() }}</strong></div>
+                                <div><span>Bongkar</span><strong>{{ number_format((float) $delivery->unloaded_quantity, 2, ',', '.') }} {{ $delivery->order->unitLabel() }}</strong></div>
+                                <div><span>Nilai pemasukan</span><strong>Rp {{ number_format((int) $delivery->revenue_amount, 0, ',', '.') }}</strong></div>
+                                <div><span>Sopir/operator</span><strong>{{ $delivery->driver_name }}</strong></div>
+                            </div>
+                            @if ($delivery->note)
+                                <p class="muted">Catatan: {{ $delivery->note }}</p>
+                            @endif
+                            @if ($delivery->review_note)
+                                <p class="review-note">Catatan pemeriksaan: {{ $delivery->review_note }}</p>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </article>
         <article class="panel">
             <div class="panel-heading">
                 <div><h3>Pengeluaran terbaru</h3><p class="muted">Catatan yang paling baru dikirim</p></div>

@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\DeliveryFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+#[Fillable([
+    'delivery_order_id',
+    'submitted_by',
+    'delivery_date',
+    'vehicle_plate',
+    'driver_name',
+    'loaded_quantity',
+    'unloaded_quantity',
+    'quantity_unit',
+    'revenue_trigger',
+    'unit_price',
+    'billable_quantity',
+    'revenue_amount',
+    'ticket_reference',
+    'note',
+    'status',
+    'reviewed_by',
+    'reviewed_at',
+    'review_note',
+])]
+class Delivery extends Model
+{
+    public const STATUS_PENDING = 'pending';
+
+    public const STATUS_APPROVED = 'approved';
+
+    public const STATUS_REJECTED = 'rejected';
+
+    /** @use HasFactory<DeliveryFactory> */
+    use HasFactory;
+
+    protected function casts(): array
+    {
+        return [
+            'delivery_date' => 'date',
+            'loaded_quantity' => 'decimal:2',
+            'unloaded_quantity' => 'decimal:2',
+            'billable_quantity' => 'decimal:2',
+            'unit_price' => 'integer',
+            'revenue_amount' => 'integer',
+            'reviewed_at' => 'datetime',
+        ];
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(DeliveryOrder::class, 'delivery_order_id');
+    }
+
+    public function submitter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+}

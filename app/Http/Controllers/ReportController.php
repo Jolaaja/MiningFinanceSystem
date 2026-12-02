@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Delivery;
+use App\Models\DeliveryOrderPayment;
 use App\Models\Expense;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -14,19 +17,48 @@ class ReportController extends Controller
 {
     public function __invoke(Request $request): View
     {
-        [$month, $startDate, $endDate] = $this->monthRange($request);
+        [$period, $month, $weekStart, $startDate, $endDate] = $this->periodRange($request);
         $approvedExpenses = $this->expensesForPeriod($startDate, $endDate)
             ->where('status', Expense::STATUS_APPROVED);
         $paidExpenses = (clone $approvedExpenses)->whereNotNull('paid_date');
+        $approvedDeliveries = Delivery::query()
+            ->whereBetween('delivery_date', [$startDate, $endDate])
+            ->where('status', Delivery::STATUS_APPROVED);
+        $receivedPayments = DeliveryOrderPayment::query()
+            ->whereBetween('payment_date', [$startDate, $endDate]);
+        $approvedRevenueTotal = (clone $approvedDeliveries)->sum('revenue_amount');
+        $approvedExpenseTotal = (clone $approvedExpenses)->sum('amount');
 
         return view('reports.index', [
             'month' => $month,
-            'approvedTotal' => (clone $approvedExpenses)->sum('amount'),
+            'period' => $period,
+            'weekStart' => $weekStart,
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+            'approvedTotal' => $approvedExpenseTotal,
             'paidTotal' => (clone $paidExpenses)->sum('amount'),
             'unpaidApprovedTotal' => (clone $approvedExpenses)->whereNull('paid_date')->sum('amount'),
             'pendingCount' => $this->expensesForPeriod($startDate, $endDate)
                 ->where('status', Expense::STATUS_PENDING)
                 ->count(),
+            'approvedRevenueTotal' => $approvedRevenueTotal,
+            'approvedDeliveryCount' => (clone $approvedDeliveries)->count(),
+            'pendingDeliveryCount' => Delivery::query()
+                ->whereBetween('delivery_date', [$startDate, $endDate])
+                ->where('status', Delivery::STATUS_PENDING)
+                ->count(),
+            'cashReceivedTotal' => $receivedPayments->sum('amount'),
+            'netOperatingResult' => $approvedRevenueTotal - $approvedExpenseTotal,
+            'byVehicle' => (clone $approvedDeliveries)
+                ->selectRaw('vehicle_plate, COUNT(*) as trip_count, SUM(revenue_amount) as total')
+                ->groupBy('vehicle_plate')
+                ->orderByDesc('total')
+                ->get(),
+            'byRevenueDay' => (clone $approvedDeliveries)
+                ->selectRaw('delivery_date, SUM(revenue_amount) as total')
+                ->groupBy('delivery_date')
+                ->orderBy('delivery_date')
+                ->get(),
             'expenses' => $this->expensesForPeriod($startDate, $endDate)
                 ->with(['category', 'equipment', 'submitter', 'payer'])
                 ->latest('expense_date')
@@ -55,7 +87,7 @@ class ReportController extends Controller
 
     public function export(Request $request): StreamedResponse
     {
-        [$month, $startDate, $endDate] = $this->monthRange($request);
+        [$period, $month, $weekStart, $startDate, $endDate] = $this->periodRange($request);
 
         return response()->streamDownload(function () use ($startDate, $endDate): void {
             $stream = fopen('php://output', 'wb');
@@ -109,21 +141,45 @@ class ReportController extends Controller
             } finally {
                 fclose($stream);
             }
-        }, "laporan-pengeluaran-{$month}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, $period === 'month'
+            ? "laporan-pengeluaran-{$month}.csv"
+            : "laporan-pengeluaran-mingguan-{$weekStart}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**
-     * @return array{string, string, string}
+     * @return array{string, string, string, string, string}
      */
-    private function monthRange(Request $request): array
+    private function periodRange(Request $request): array
     {
         $validated = $request->validate([
+            'period' => ['nullable', Rule::in(['week', 'month'])],
             'month' => ['nullable', 'date_format:Y-m'],
+            'week_start' => ['nullable', 'date_format:Y-m-d'],
         ]);
+        $period = $validated['period'] ?? 'month';
         $month = $validated['month'] ?? now()->format('Y-m');
-        $start = CarbonImmutable::parse($month.'-01');
+        $weekStart = CarbonImmutable::parse($validated['week_start'] ?? now()->startOfWeek()->toDateString())
+            ->startOfWeek(CarbonImmutable::MONDAY);
 
-        return [$month, $start->startOfMonth()->toDateString(), $start->endOfMonth()->toDateString()];
+        if ($period === 'week') {
+            return [
+                $period,
+                $month,
+                $weekStart->toDateString(),
+                $weekStart->toDateString(),
+                $weekStart->endOfWeek(CarbonImmutable::SUNDAY)->toDateString(),
+            ];
+        }
+
+        $monthStart = CarbonImmutable::parse($month.'-01');
+
+        return [
+            $period,
+            $month,
+            $weekStart->toDateString(),
+            $monthStart->startOfMonth()->toDateString(),
+            $monthStart->endOfMonth()->toDateString(),
+        ];
     }
 
     private function expensesForPeriod(string $startDate, string $endDate): Builder
