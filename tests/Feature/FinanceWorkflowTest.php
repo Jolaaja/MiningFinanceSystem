@@ -2,9 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Delivery;
+use App\Models\DeliveryOrder;
+use App\Models\DeliveryOrderPayment;
 use App\Models\Equipment;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
+use App\Models\FundRequest;
 use App\Models\User;
 use App\Models\WorkLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -483,5 +487,130 @@ class FinanceWorkflowTest extends TestCase
             ->assertDownload();
 
         $this->assertStringContainsString('TRANSACTION-LATE-000', $response->streamedContent());
+    }
+
+    public function test_operational_fund_report_is_separate_and_reconciles_verified_settlements(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $operator = User::factory()->create(['role' => 'operator']);
+        $category = ExpenseCategory::factory()->create();
+
+        Expense::factory()->create([
+            'user_id' => $operator->id,
+            'amount' => 430000,
+            'expense_date' => today()->toDateString(),
+            'status' => Expense::STATUS_APPROVED,
+        ]);
+        FundRequest::factory()->create([
+            'user_id' => $operator->id,
+            'expense_category_id' => $category->id,
+            'requested_amount' => 500000,
+            'approved_amount' => 400000,
+            'status' => FundRequest::STATUS_SETTLED,
+            'disbursed_amount' => 400000,
+            'disbursed_at' => today()->startOfDay(),
+            'spent_amount' => 350000,
+            'settlement_submitted_at' => now()->subHour(),
+            'returned_amount' => 50000,
+            'settlement_verified_at' => now(),
+        ]);
+        FundRequest::factory()->create([
+            'user_id' => $operator->id,
+            'expense_category_id' => $category->id,
+            'requested_amount' => 200000,
+            'approved_amount' => 200000,
+            'status' => FundRequest::STATUS_DISBURSED,
+            'disbursed_amount' => 200000,
+            'disbursed_at' => now(),
+        ]);
+        FundRequest::factory()->create([
+            'user_id' => $operator->id,
+            'expense_category_id' => $category->id,
+            'requested_amount' => 180000,
+            'approved_amount' => 180000,
+            'status' => FundRequest::STATUS_SETTLEMENT_SUBMITTED,
+            'disbursed_amount' => 180000,
+            'disbursed_at' => now(),
+            'spent_amount' => 100000,
+            'settlement_submitted_at' => now(),
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('reports.index', ['month' => today()->format('Y-m')]))
+            ->assertOk()
+            ->assertSeeText('Dana Operasional')
+            ->assertViewHas('approvedTotal', 430000)
+            ->assertViewHas('netOperatingResult', -430000)
+            ->assertViewHas('fundDisbursedTotal', 780000)
+            ->assertViewHas('fundDisbursementCount', 3)
+            ->assertViewHas('fundSettlementSubmittedSpentTotal', 450000)
+            ->assertViewHas('fundSettlementVerifiedSpentTotal', 350000)
+            ->assertViewHas('fundSettlementVerifiedReturnedTotal', 50000)
+            ->assertViewHas('fundAwaitingSettlementTotal', 200000)
+            ->assertViewHas('fundAwaitingSettlementCount', 1)
+            ->assertViewHas('fundAwaitingVerificationSpentTotal', 100000)
+            ->assertViewHas('fundAwaitingVerificationExpectedReturnTotal', 80000)
+            ->assertViewHas('fundAwaitingVerificationCount', 1);
+    }
+
+    public function test_finance_can_export_income_and_operational_fund_csvs_safely(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $operator = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create([
+            'customer_name' => '=HYPERLINK("https://example.invalid","customer")',
+            'created_by' => $finance->id,
+        ]);
+        Delivery::factory()->create([
+            'delivery_order_id' => $order->id,
+            'submitted_by' => $operator->id,
+            'delivery_date' => today()->toDateString(),
+            'ticket_reference' => '=HYPERLINK("https://example.invalid","ticket")',
+            'status' => Delivery::STATUS_APPROVED,
+            'billable_quantity' => 10,
+            'revenue_amount' => 1500000,
+        ]);
+        DeliveryOrderPayment::factory()->create([
+            'delivery_order_id' => $order->id,
+            'payment_date' => today()->toDateString(),
+            'payment_reference' => '=HYPERLINK("https://example.invalid","payment")',
+            'recorded_by' => $finance->id,
+        ]);
+        FundRequest::factory()->create([
+            'user_id' => $operator->id,
+            'purpose' => '=HYPERLINK("https://example.invalid","purpose")',
+            'status' => FundRequest::STATUS_DISBURSED,
+            'approved_amount' => 100000,
+            'disbursed_amount' => 100000,
+            'disbursement_method' => FundRequest::DISBURSEMENT_TRANSFER,
+            'disbursement_reference' => 'TRF-REPORT-001',
+            'disbursed_at' => now(),
+            'created_at' => now()->subMonth(),
+        ]);
+
+        $period = ['month' => today()->format('Y-m')];
+        $incomeResponse = $this->actingAs($finance)
+            ->get(route('reports.income.export', $period))
+            ->assertDownload('laporan-pemasukan-pembayaran-'.today()->format('Y-m').'.csv');
+        $incomeCsv = $incomeResponse->streamedContent();
+
+        $this->assertStringContainsString('Nilai muatan disetujui', $incomeCsv);
+        $this->assertStringContainsString('Pembayaran pelanggan diterima', $incomeCsv);
+        $this->assertStringContainsString("'=HYPERLINK", $incomeCsv);
+
+        $fundResponse = $this->get(route('reports.fund-requests.export', $period))
+            ->assertDownload('laporan-dana-operasional-'.today()->format('Y-m').'.csv');
+        $fundCsv = $fundResponse->streamedContent();
+        $this->assertStringContainsString("'=HYPERLINK", $fundCsv);
+        $this->assertStringContainsString('TRF-REPORT-001', $fundCsv);
+
+        $this->actingAs($operator)
+            ->get(route('reports.income.export'))
+            ->assertForbidden();
+
+        $this->get(route('reports.fund-requests.export'))
+            ->assertForbidden();
     }
 }

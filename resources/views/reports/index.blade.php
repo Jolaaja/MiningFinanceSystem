@@ -6,7 +6,11 @@
 @section('content')
     <div class="page-intro page-intro-between">
         <p class="muted">Bandingkan nilai muatan yang disetujui, uang yang benar-benar diterima, dan biaya operasional.</p>
-        <a class="button button-primary" href="{{ route('reports.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ Unduh CSV pengeluaran</a>
+        <div class="report-downloads">
+            <a class="button button-primary" href="{{ route('reports.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ CSV pengeluaran</a>
+            <a class="button button-secondary" href="{{ route('reports.income.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ CSV pemasukan &amp; pembayaran</a>
+            <a class="button button-secondary" href="{{ route('reports.fund-requests.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ CSV aktivitas Dana Operasional</a>
+        </div>
     </div>
     <section class="panel report-filter">
         <div class="period-filter-grid">
@@ -75,6 +79,42 @@
             <div class="stat-value">{{ number_format($pendingDeliveryCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
             <div class="stat-note">Belum masuk ke nilai muatan disetujui</div>
         </article>
+    </section>
+
+    <section class="panel">
+        <div class="panel-heading">
+            <div>
+                <h3>Dana Operasional</h3>
+                <p class="muted">Ringkasan terpisah agar pemakaian dana tidak terhitung ganda sebagai pengeluaran.</p>
+            </div>
+        </div>
+        <div class="report-grid">
+            <div class="report-line">
+                <span>Dana dicairkan pada periode ini<small>{{ number_format($fundDisbursementCount, 0, ',', '.') }} permintaan</small></span>
+                <strong>Rp {{ number_format($fundDisbursedTotal, 0, ',', '.') }}</strong>
+            </div>
+            <div class="report-line">
+                <span>Pemakaian dikirim pada periode ini<small>{{ number_format($fundSettlementSubmissionCount, 0, ',', '.') }} pertanggungjawaban</small></span>
+                <strong>Rp {{ number_format($fundSettlementSubmittedSpentTotal, 0, ',', '.') }}</strong>
+            </div>
+            <div class="report-line">
+                <span>Pemakaian diverifikasi pada periode ini<small>{{ number_format($fundSettlementVerificationCount, 0, ',', '.') }} pertanggungjawaban selesai</small></span>
+                <strong>Rp {{ number_format($fundSettlementVerifiedSpentTotal, 0, ',', '.') }}</strong>
+            </div>
+            <div class="report-line">
+                <span>Dana dikembalikan dan diverifikasi pada periode ini<small>Dicatat saat Keuangan menutup pertanggungjawaban</small></span>
+                <strong>Rp {{ number_format($fundSettlementVerifiedReturnedTotal, 0, ',', '.') }}</strong>
+            </div>
+            <div class="report-line">
+                <span>Belum mengirim pertanggungjawaban<small>{{ number_format($fundAwaitingSettlementCount, 0, ',', '.') }} permintaan masih terbuka saat ini</small></span>
+                <strong>Rp {{ number_format($fundAwaitingSettlementTotal, 0, ',', '.') }}</strong>
+            </div>
+            <div class="report-line">
+                <span>Menunggu verifikasi<small>{{ number_format($fundAwaitingVerificationCount, 0, ',', '.') }} pertanggungjawaban · perkiraan sisa Rp {{ number_format($fundAwaitingVerificationExpectedReturnTotal, 0, ',', '.') }}</small></span>
+                <strong>Rp {{ number_format($fundAwaitingVerificationSpentTotal, 0, ',', '.') }}</strong>
+            </div>
+        </div>
+        <p class="form-hint">Ringkasan periode mengikuti tanggal pencairan, pengiriman pertanggungjawaban, atau verifikasi. Status terbuka menunjukkan posisi saat ini. Nilai pemakaian dan pengembalian tidak ditambahkan ke total pengeluaran atau selisih usaha di atas.</p>
     </section>
 
     <section class="report-grid">

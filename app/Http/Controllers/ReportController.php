@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Delivery;
 use App\Models\DeliveryOrderPayment;
 use App\Models\Expense;
+use App\Models\FundRequest;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -18,6 +19,8 @@ class ReportController extends Controller
     public function __invoke(Request $request): View
     {
         [$period, $month, $weekStart, $startDate, $endDate] = $this->periodRange($request);
+        $periodStart = CarbonImmutable::parse($startDate)->startOfDay();
+        $periodEnd = CarbonImmutable::parse($endDate)->endOfDay();
         $approvedExpenses = $this->expensesForPeriod($startDate, $endDate)
             ->where('status', Expense::STATUS_APPROVED);
         $paidExpenses = (clone $approvedExpenses)->whereNotNull('paid_date');
@@ -28,6 +31,30 @@ class ReportController extends Controller
             ->whereBetween('payment_date', [$startDate, $endDate]);
         $approvedRevenueTotal = (clone $approvedDeliveries)->sum('revenue_amount');
         $approvedExpenseTotal = (clone $approvedExpenses)->sum('amount');
+        $fundDisbursementSummary = FundRequest::query()
+            ->whereBetween('disbursed_at', [$periodStart, $periodEnd])
+            ->selectRaw('COUNT(*) as request_count, COALESCE(SUM(disbursed_amount), 0) as total')
+            ->first();
+        $fundSettlementSubmissionSummary = FundRequest::query()
+            ->whereBetween('settlement_submitted_at', [$periodStart, $periodEnd])
+            ->selectRaw('COUNT(*) as request_count, COALESCE(SUM(spent_amount), 0) as total')
+            ->first();
+        $fundSettlementVerificationSummary = FundRequest::query()
+            ->whereBetween('settlement_verified_at', [$periodStart, $periodEnd])
+            ->selectRaw(
+                'COUNT(*) as request_count, COALESCE(SUM(spent_amount), 0) as spent_total, COALESCE(SUM(returned_amount), 0) as returned_total',
+            )
+            ->first();
+        $fundRequestsAwaitingSettlement = FundRequest::query()
+            ->where('status', FundRequest::STATUS_DISBURSED)
+            ->selectRaw('COUNT(*) as request_count, COALESCE(SUM(disbursed_amount), 0) as total')
+            ->first();
+        $fundRequestsAwaitingVerification = FundRequest::query()
+            ->where('status', FundRequest::STATUS_SETTLEMENT_SUBMITTED)
+            ->selectRaw(
+                'COUNT(*) as request_count, COALESCE(SUM(spent_amount), 0) as spent_total, COALESCE(SUM(disbursed_amount - spent_amount), 0) as expected_return_total',
+            )
+            ->first();
 
         return view('reports.index', [
             'month' => $month,
@@ -49,6 +76,18 @@ class ReportController extends Controller
                 ->count(),
             'cashReceivedTotal' => $receivedPayments->sum('amount'),
             'netOperatingResult' => $approvedRevenueTotal - $approvedExpenseTotal,
+            'fundDisbursedTotal' => (int) $fundDisbursementSummary->total,
+            'fundDisbursementCount' => (int) $fundDisbursementSummary->request_count,
+            'fundSettlementSubmittedSpentTotal' => (int) $fundSettlementSubmissionSummary->total,
+            'fundSettlementSubmissionCount' => (int) $fundSettlementSubmissionSummary->request_count,
+            'fundSettlementVerifiedSpentTotal' => (int) $fundSettlementVerificationSummary->spent_total,
+            'fundSettlementVerifiedReturnedTotal' => (int) $fundSettlementVerificationSummary->returned_total,
+            'fundSettlementVerificationCount' => (int) $fundSettlementVerificationSummary->request_count,
+            'fundAwaitingSettlementTotal' => (int) $fundRequestsAwaitingSettlement->total,
+            'fundAwaitingSettlementCount' => (int) $fundRequestsAwaitingSettlement->request_count,
+            'fundAwaitingVerificationSpentTotal' => (int) $fundRequestsAwaitingVerification->spent_total,
+            'fundAwaitingVerificationExpectedReturnTotal' => (int) $fundRequestsAwaitingVerification->expected_return_total,
+            'fundAwaitingVerificationCount' => (int) $fundRequestsAwaitingVerification->request_count,
             'byVehicle' => (clone $approvedDeliveries)
                 ->selectRaw('vehicle_plate, COUNT(*) as trip_count, SUM(revenue_amount) as total')
                 ->groupBy('vehicle_plate')
@@ -146,6 +185,180 @@ class ReportController extends Controller
             : "laporan-pengeluaran-mingguan-{$weekStart}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    public function exportIncome(Request $request): StreamedResponse
+    {
+        [$period, $month, $weekStart, $startDate, $endDate] = $this->periodRange($request);
+
+        return response()->streamDownload(function () use ($startDate, $endDate): void {
+            $stream = fopen('php://output', 'wb');
+
+            if ($stream === false) {
+                throw new RuntimeException('Tidak dapat membuka aliran unduhan laporan pemasukan.');
+            }
+
+            try {
+                fwrite($stream, "\xEF\xBB\xBF");
+                fputcsv($stream, [
+                    'Jenis transaksi',
+                    'Tanggal',
+                    'Nomor pesanan',
+                    'Pelanggan',
+                    'Material',
+                    'Kendaraan',
+                    'Jumlah ditagihkan',
+                    'Jumlah (Rp)',
+                    'Referensi',
+                    'Status',
+                ], ',', '"', '\\');
+
+                $deliveries = Delivery::query()
+                    ->whereBetween('delivery_date', [$startDate, $endDate])
+                    ->where('status', Delivery::STATUS_APPROVED);
+                $maximumDeliveryId = (clone $deliveries)->max('id');
+
+                $deliveries
+                    ->where('id', '<=', $maximumDeliveryId ?? 0)
+                    ->with('order')
+                    ->orderBy('delivery_date')
+                    ->orderBy('id')
+                    ->chunk(250, function ($deliveries) use ($stream): void {
+                        foreach ($deliveries as $delivery) {
+                            fputcsv($stream, [
+                                'Nilai muatan disetujui',
+                                $delivery->delivery_date->format('Y-m-d'),
+                                $delivery->order->orderNumber(),
+                                $this->safeCell($delivery->order->customer_name),
+                                $this->safeCell($delivery->order->material_name),
+                                $this->safeCell($delivery->vehicle_plate),
+                                $delivery->billable_quantity,
+                                $delivery->revenue_amount,
+                                $this->safeCell($delivery->ticket_reference ?? ''),
+                                'Disetujui',
+                            ], ',', '"', '\\');
+                        }
+                    });
+
+                $payments = DeliveryOrderPayment::query()
+                    ->whereBetween('payment_date', [$startDate, $endDate]);
+                $maximumPaymentId = (clone $payments)->max('id');
+
+                $payments
+                    ->where('id', '<=', $maximumPaymentId ?? 0)
+                    ->with('order')
+                    ->orderBy('payment_date')
+                    ->orderBy('id')
+                    ->chunk(250, function ($payments) use ($stream): void {
+                        foreach ($payments as $payment) {
+                            fputcsv($stream, [
+                                'Pembayaran pelanggan diterima',
+                                $payment->payment_date->format('Y-m-d'),
+                                $payment->order->orderNumber(),
+                                $this->safeCell($payment->order->customer_name),
+                                $this->safeCell($payment->order->material_name),
+                                '',
+                                '',
+                                $payment->amount,
+                                $this->safeCell($payment->payment_reference ?? ''),
+                                'Diterima',
+                            ], ',', '"', '\\');
+                        }
+                    });
+            } finally {
+                fclose($stream);
+            }
+        }, $period === 'month'
+            ? "laporan-pemasukan-pembayaran-{$month}.csv"
+            : "laporan-pemasukan-pembayaran-mingguan-{$weekStart}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function exportFundRequests(Request $request): StreamedResponse
+    {
+        [$period, $month, $weekStart, $startDate, $endDate] = $this->periodRange($request);
+        $periodStart = CarbonImmutable::parse($startDate)->startOfDay();
+        $periodEnd = CarbonImmutable::parse($endDate)->endOfDay();
+
+        return response()->streamDownload(function () use ($periodStart, $periodEnd): void {
+            $stream = fopen('php://output', 'wb');
+
+            if ($stream === false) {
+                throw new RuntimeException('Tidak dapat membuka aliran unduhan Dana Operasional.');
+            }
+
+            try {
+                fwrite($stream, "\xEF\xBB\xBF");
+                fputcsv($stream, [
+                    'Tanggal pengajuan',
+                    'Tanggal dibutuhkan',
+                    'Pemohon',
+                    'Kategori',
+                    'Unit',
+                    'Tujuan',
+                    'Jumlah diminta (Rp)',
+                    'Jumlah disetujui (Rp)',
+                    'Tanggal pencairan',
+                    'Metode pencairan',
+                    'Referensi pencairan',
+                    'Jumlah dicairkan (Rp)',
+                    'Tanggal pertanggungjawaban',
+                    'Pemakaian dilaporkan (Rp)',
+                    'Tanggal verifikasi',
+                    'Jumlah dikembalikan (Rp)',
+                    'Referensi pengembalian',
+                    'Status saat ini',
+                    'Catatan tinjauan',
+                    'Catatan pertanggungjawaban',
+                ], ',', '"', '\\');
+
+                $fundRequests = FundRequest::query()
+                    ->where(function (Builder $query) use ($periodStart, $periodEnd): void {
+                        $query
+                            ->whereBetween('created_at', [$periodStart, $periodEnd])
+                            ->orWhereBetween('reviewed_at', [$periodStart, $periodEnd])
+                            ->orWhereBetween('disbursed_at', [$periodStart, $periodEnd])
+                            ->orWhereBetween('settlement_submitted_at', [$periodStart, $periodEnd])
+                            ->orWhereBetween('settlement_verified_at', [$periodStart, $periodEnd]);
+                    });
+                $maximumId = (clone $fundRequests)->max('id');
+
+                $fundRequests
+                    ->where('id', '<=', $maximumId ?? 0)
+                    ->with(['requester', 'category', 'equipment'])
+                    ->orderBy('created_at')
+                    ->orderBy('id')
+                    ->chunk(250, function ($fundRequests) use ($stream): void {
+                        foreach ($fundRequests as $fundRequest) {
+                            fputcsv($stream, [
+                                $fundRequest->created_at?->format('Y-m-d H:i:s') ?? '',
+                                $fundRequest->needed_by->format('Y-m-d'),
+                                $this->safeCell($fundRequest->requester->name),
+                                $this->safeCell($fundRequest->category->name),
+                                $this->safeCell($fundRequest->equipment?->code ?? 'Umum'),
+                                $this->safeCell($fundRequest->purpose),
+                                $fundRequest->requested_amount,
+                                $fundRequest->approved_amount,
+                                $fundRequest->disbursed_at?->format('Y-m-d'),
+                                $this->disbursementMethodLabel($fundRequest->disbursement_method),
+                                $this->safeCell($fundRequest->disbursement_reference ?? ''),
+                                $fundRequest->disbursed_amount,
+                                $fundRequest->settlement_submitted_at?->format('Y-m-d'),
+                                $fundRequest->spent_amount,
+                                $fundRequest->settlement_verified_at?->format('Y-m-d'),
+                                $fundRequest->returned_amount,
+                                $this->safeCell($fundRequest->return_reference ?? ''),
+                                $this->fundRequestStatusLabel($fundRequest->status),
+                                $this->safeCell($fundRequest->review_note ?? ''),
+                                $this->safeCell($fundRequest->settlement_note ?? ''),
+                            ], ',', '"', '\\');
+                        }
+                    });
+            } finally {
+                fclose($stream);
+            }
+        }, $period === 'month'
+            ? "laporan-dana-operasional-{$month}.csv"
+            : "laporan-dana-operasional-mingguan-{$weekStart}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     /**
      * @return array{string, string, string, string, string}
      */
@@ -185,6 +398,29 @@ class ReportController extends Controller
     private function expensesForPeriod(string $startDate, string $endDate): Builder
     {
         return Expense::query()->whereBetween('expense_date', [$startDate, $endDate]);
+    }
+
+    private function fundRequestStatusLabel(string $status): string
+    {
+        return match ($status) {
+            FundRequest::STATUS_PENDING => 'Menunggu persetujuan',
+            FundRequest::STATUS_APPROVED => 'Disetujui · belum dicairkan',
+            FundRequest::STATUS_REJECTED => 'Ditolak',
+            FundRequest::STATUS_DISBURSED => 'Dana dicairkan',
+            FundRequest::STATUS_SETTLEMENT_SUBMITTED => 'Menunggu verifikasi',
+            FundRequest::STATUS_SETTLED => 'Selesai',
+            default => $status,
+        };
+    }
+
+    private function disbursementMethodLabel(?string $method): string
+    {
+        return match ($method) {
+            null => '',
+            FundRequest::DISBURSEMENT_TRANSFER => 'Transfer',
+            FundRequest::DISBURSEMENT_CASH => 'Tunai',
+            default => $method,
+        };
     }
 
     private function safeCell(string $value): string

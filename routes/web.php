@@ -116,6 +116,12 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::get('/laporan/unduh', [ReportController::class, 'export'])
         ->middleware('can:view-business-reports')
         ->name('reports.export');
+    Route::get('/laporan/unduh-pemasukan', [ReportController::class, 'exportIncome'])
+        ->middleware('can:view-business-reports')
+        ->name('reports.income.export');
+    Route::get('/laporan/unduh-dana-operasional', [ReportController::class, 'exportFundRequests'])
+        ->middleware('can:view-business-reports')
+        ->name('reports.fund-requests.export');
 
     Route::get('/anggaran', [BudgetController::class, 'index'])
         ->middleware('can:review-finance')

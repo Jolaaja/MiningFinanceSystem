@@ -1011,6 +1011,14 @@ td.amount {
     gap: 16px;
 }
 
+.report-downloads {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
 .form-panel {
     max-width: 820px;
     padding: 27px;
