@@ -261,8 +261,9 @@ class OperationalFundWorkflowTest extends TestCase
             ->assertSee('Lihat screenshot bukti transfer');
     }
 
-    public function test_settlement_requires_a_photo_or_reason_and_rejects_spending_above_the_disbursement(): void
+    public function test_settlement_requires_a_photo_and_rejects_spending_above_the_disbursement(): void
     {
+        Storage::fake('local');
         $operator = User::factory()->create(['role' => 'operator']);
         $fundRequest = FundRequest::factory()->create([
             'user_id' => $operator->id,
@@ -270,16 +271,21 @@ class OperationalFundWorkflowTest extends TestCase
             'disbursed_amount' => 100000,
         ]);
 
-        $this->actingAs($operator)
+        $response = $this->actingAs($operator)
             ->from(route('fund-requests.index'))
             ->post(route('fund-requests.settlement.store', $fundRequest), [
                 'spent_amount' => 50000,
-            ])
-            ->assertSessionHasErrors('evidence_missing_reason');
+                'evidence_missing_reason' => 'Bukti transaksi tidak ada.',
+            ]);
+        $response->assertSessionHasErrors('evidence');
+        $this->assertSame(
+            'Foto bukti wajib diunggah untuk mengirim pertanggungjawaban.',
+            session('errors')->first('evidence'),
+        );
 
         $this->post(route('fund-requests.settlement.store', $fundRequest), [
             'spent_amount' => 120000,
-            'evidence_missing_reason' => 'Pembelian tunai, nota tidak diberikan.',
+            'evidence' => UploadedFile::fake()->image('nota.png'),
         ])->assertSessionHasErrors('spent_amount');
 
         $this->assertSame(FundRequest::STATUS_DISBURSED, $fundRequest->fresh()->status);

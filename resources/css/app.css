@@ -1119,6 +1119,18 @@ input[type=file] {
     font-size: 13px;
 }
 
+.evidence-upload-field {
+    padding: 16px;
+    border: 1px solid #d5bd8b;
+    border-radius: 12px;
+    background: #fffaf0;
+}
+
+.evidence-upload-field > label {
+    color: #654d20;
+    font-weight: 800;
+}
+
 .form-actions {
     display: flex;
     justify-content: flex-end;
@@ -3427,6 +3439,15 @@ html[data-theme="dark"] textarea {
 html[data-theme="dark"] input[type=file] {
     color: #bec8bf;
     background: #2a3b3e;
+}
+
+html[data-theme="dark"] .evidence-upload-field {
+    border-color: #756644;
+    background: #2a3732;
+}
+
+html[data-theme="dark"] .evidence-upload-field > label {
+    color: #e5ce96;
 }
 
 html[data-theme="dark"] input::placeholder,

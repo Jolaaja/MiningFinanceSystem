@@ -55,6 +55,7 @@ class FinanceWorkflowTest extends TestCase
 
     public function test_operator_can_submit_expense_and_finance_can_approve_it(): void
     {
+        Storage::fake('local');
         $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
@@ -68,7 +69,7 @@ class FinanceWorkflowTest extends TestCase
                 'amount' => 275000,
                 'expense_date' => today()->toDateString(),
                 'description' => 'Solar unit untuk operasional',
-                'evidence_missing_reason' => 'Transaksi tunai tanpa nota di lokasi.',
+                'evidence' => UploadedFile::fake()->image('nota.png'),
                 'status' => Expense::STATUS_APPROVED,
                 'user_id' => $finance->id,
                 'reviewed_by' => $finance->id,
@@ -89,8 +90,9 @@ class FinanceWorkflowTest extends TestCase
             'status' => Expense::STATUS_APPROVED,
             'reviewed_by' => $finance->id,
             'amount' => 275000,
-            'evidence_missing_reason' => 'Transaksi tunai tanpa nota di lokasi.',
         ]);
+        $this->assertTrue(Storage::disk('local')->exists($expense->evidence_path));
+        $this->assertNull($expense->evidence_missing_reason);
 
         $this->get(route('dashboard'))->assertOk()->assertSee('275.000');
     }
@@ -256,7 +258,7 @@ class FinanceWorkflowTest extends TestCase
             ->assertDontSee('<script>alert("xss")</script>', false);
     }
 
-    public function test_expense_without_photo_requires_a_reason(): void
+    public function test_operator_must_upload_a_new_expense_photo(): void
     {
         $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
@@ -265,23 +267,29 @@ class FinanceWorkflowTest extends TestCase
         $this->actingAs($operator)
             ->get(route('expenses.create'))
             ->assertOk()
-            ->assertSee('Alasan tanpa foto bukti')
-            ->assertSee('unggah jika tersedia');
+            ->assertSee('* wajib untuk Operator')
+            ->assertSee('required', false)
+            ->assertSee('capture="environment"', false);
 
-        $this->actingAs($operator)
+        $response = $this->actingAs($operator)
             ->from(route('expenses.create'))
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 50000,
                 'expense_date' => today()->toDateString(),
                 'description' => 'Pembelian air minum',
-            ])
-            ->assertSessionHasErrors('evidence_missing_reason');
+                'evidence_missing_reason' => 'Nota tertinggal di lokasi.',
+            ]);
+        $response->assertSessionHasErrors('evidence');
+        $this->assertSame(
+            'Foto bukti wajib diunggah untuk setiap pengajuan.',
+            session('errors')->first('evidence'),
+        );
 
         $this->assertDatabaseCount('expenses', 0);
     }
 
-    public function test_expense_with_photo_does_not_require_a_missing_evidence_reason(): void
+    public function test_expense_photo_is_saved_and_missing_evidence_reason_is_not_needed(): void
     {
         Storage::fake('local');
         $this->freezeTime();
@@ -334,9 +342,30 @@ class FinanceWorkflowTest extends TestCase
 
     public function test_operator_can_submit_work_log_with_valid_times(): void
     {
+        Storage::fake('local');
         $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
         $equipment = Equipment::factory()->create();
+
+        $response = $this->actingAs($operator)
+            ->from(route('work-logs.create'))
+            ->post(route('work-logs.store'), [
+                'equipment_id' => $equipment->id,
+                'work_date' => today()->toDateString(),
+                'start_time' => '07:00',
+                'end_time' => '17:00',
+                'description' => 'Pengangkutan material area utara',
+            ]);
+        $response->assertSessionHasErrors('evidence');
+        $this->assertSame(
+            'Foto aktivitas wajib diunggah untuk setiap pengajuan.',
+            session('errors')->first('evidence'),
+        );
+
+        $this->get(route('work-logs.create'))
+            ->assertOk()
+            ->assertSee('* wajib untuk Operator')
+            ->assertSee('capture="environment"', false);
 
         $this->actingAs($operator)
             ->post(route('work-logs.store'), [
@@ -345,6 +374,7 @@ class FinanceWorkflowTest extends TestCase
                 'start_time' => '07:00',
                 'end_time' => '17:00',
                 'description' => 'Pengangkutan material area utara',
+                'evidence' => UploadedFile::fake()->image('aktivitas.png'),
             ])
             ->assertRedirect(route('work-logs.index'));
 
@@ -354,10 +384,12 @@ class FinanceWorkflowTest extends TestCase
             'status' => WorkLog::STATUS_PENDING,
             'description' => 'Pengangkutan material area utara',
         ]);
+        $this->assertTrue(Storage::disk('local')->exists(WorkLog::query()->sole()->evidence_path));
     }
 
     public function test_operator_can_submit_overnight_work_log_and_see_its_duration(): void
     {
+        Storage::fake('local');
         $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
         $equipment = Equipment::factory()->create();
@@ -369,6 +401,7 @@ class FinanceWorkflowTest extends TestCase
                 'start_time' => '20:00',
                 'end_time' => '06:00',
                 'description' => 'Shift malam area utara',
+                'evidence' => UploadedFile::fake()->image('shift-malam.png'),
             ])->assertRedirect(route('work-logs.index'));
 
         $workLog = WorkLog::query()->sole();
@@ -396,6 +429,7 @@ class FinanceWorkflowTest extends TestCase
                 'start_time' => '07:00',
                 'end_time' => '07:00',
                 'description' => 'Aktivitas alat',
+                'evidence' => UploadedFile::fake()->image('aktivitas.png'),
             ])
             ->assertSessionHasErrors('end_time');
 

@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Models\WorkLog;
 use App\Notifications\SubmissionNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class NotificationWorkflowTest extends TestCase
@@ -17,6 +19,7 @@ class NotificationWorkflowTest extends TestCase
 
     public function test_new_expenses_notify_active_finance_users_only(): void
     {
+        Storage::fake('local');
         $this->freezeTime();
         $operator = User::factory()->create(['name' => 'Operator Lapangan', 'role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
@@ -30,7 +33,7 @@ class NotificationWorkflowTest extends TestCase
                 'amount' => 275000,
                 'expense_date' => today()->toDateString(),
                 'description' => 'Pembelian solar untuk unit',
-                'evidence_missing_reason' => 'Nota tidak tersedia di lokasi.',
+                'evidence' => UploadedFile::fake()->image('nota.png'),
             ])
             ->assertRedirect(route('expenses.index'));
 
@@ -49,6 +52,7 @@ class NotificationWorkflowTest extends TestCase
 
     public function test_new_work_logs_notify_finance_with_the_equipment_code(): void
     {
+        Storage::fake('local');
         $this->freezeTime();
         $operator = User::factory()->create(['name' => 'Operator Lapangan', 'role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
@@ -62,6 +66,7 @@ class NotificationWorkflowTest extends TestCase
                 'start_time' => '07:00',
                 'end_time' => '17:00',
                 'description' => 'Mengangkut material',
+                'evidence' => UploadedFile::fake()->image('aktivitas.png'),
             ])
             ->assertRedirect(route('work-logs.index'));
 

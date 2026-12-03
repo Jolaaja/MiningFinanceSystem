@@ -29,6 +29,10 @@
                     <span class="nav-link-label"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span class="nav-label">Notifikasi</span></span>
                     <span class="notification-count" data-unread-notification-count data-count-url="{{ route('notifications.unread-count', [], false) }}" aria-live="polite" @if ($unreadNotificationCount === 0) hidden @endif>{{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}</span>
                 </a>
+                <a class="{{ request()->routeIs('user-guide.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('user-guide.*') ? 'page' : 'false' }}" href="{{ route('user-guide.index') }}">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.7 9a2.4 2.4 0 1 1 4.3 1.5c-1.1 1.2-2 1.4-2 3"/><path d="M12 17h.01"/></svg></span>
+                    <span class="nav-label">Panduan penggunaan</span>
+                </a>
 
                 <div class="nav-section-label">OPERASIONAL</div>
                 <a class="{{ request()->routeIs('work-logs.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('work-logs.*') ? 'page' : 'false' }}" href="{{ route('work-logs.index') }}">

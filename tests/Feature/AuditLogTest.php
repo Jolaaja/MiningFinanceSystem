@@ -11,7 +11,9 @@ use App\Models\User;
 use App\Models\WorkLog;
 use App\Services\AuditTrail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use LogicException;
 use Tests\TestCase;
 
@@ -59,6 +61,7 @@ class AuditLogTest extends TestCase
 
     public function test_expense_submission_and_review_are_audited_and_rendered_safely(): void
     {
+        Storage::fake('local');
         $operator = User::factory()->create(['name' => 'Operator Lapangan', 'role' => 'operator']);
         $finance = User::factory()->create(['name' => 'Tim Keuangan', 'role' => 'finance']);
         $category = ExpenseCategory::factory()->create();
@@ -69,7 +72,7 @@ class AuditLogTest extends TestCase
                 'amount' => 275000,
                 'expense_date' => today()->toDateString(),
                 'description' => 'Pembelian solar',
-                'evidence_missing_reason' => 'Nota tidak tersedia di lokasi.',
+                'evidence' => UploadedFile::fake()->image('nota.png'),
             ])
             ->assertRedirect(route('expenses.index'));
 
@@ -105,6 +108,7 @@ class AuditLogTest extends TestCase
 
     public function test_work_log_submission_and_review_are_audited(): void
     {
+        Storage::fake('local');
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
         $equipment = Equipment::factory()->create();
@@ -116,6 +120,7 @@ class AuditLogTest extends TestCase
                 'start_time' => '07:00',
                 'end_time' => '17:00',
                 'description' => 'Mengangkut material',
+                'evidence' => UploadedFile::fake()->image('aktivitas.png'),
             ])
             ->assertRedirect(route('work-logs.index'));
 

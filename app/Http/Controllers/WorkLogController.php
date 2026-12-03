@@ -94,9 +94,9 @@ class WorkLogController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        return $this->workLogForm(null);
+        return $this->workLogForm($request, null);
     }
 
     public function edit(Request $request, WorkLog $workLog): View
@@ -105,7 +105,7 @@ class WorkLogController extends Controller
         $user = $request->user();
         $this->ensureCanEditPending($workLog, $user);
 
-        return $this->workLogForm(null, $workLog);
+        return $this->workLogForm($request, null, $workLog);
     }
 
     public function resubmit(Request $request, WorkLog $workLog): View
@@ -114,10 +114,10 @@ class WorkLogController extends Controller
         $user = $request->user();
         $this->ensureCanResubmit($workLog, $user);
 
-        return $this->workLogForm($workLog);
+        return $this->workLogForm($request, $workLog);
     }
 
-    private function workLogForm(?WorkLog $resubmission, ?WorkLog $editing = null): View
+    private function workLogForm(Request $request, ?WorkLog $resubmission, ?WorkLog $editing = null): View
     {
         $formRecord = $editing ?? $resubmission;
 
@@ -130,6 +130,7 @@ class WorkLogController extends Controller
             'resubmission' => $resubmission,
             'editing' => $editing,
             'formRecord' => $formRecord,
+            'requiresPhotoEvidence' => $request->user()->role === 'operator',
             'hasReusableEvidence' => $formRecord?->evidence_path !== null
                 && Storage::disk('local')->exists($formRecord->evidence_path),
         ]);
@@ -160,7 +161,6 @@ class WorkLogController extends Controller
 
     private function saveWorkLog(Request $request, ?WorkLog $resubmission, ?WorkLog $editing = null): RedirectResponse
     {
-        $source = $editing ?? $resubmission;
         $equipmentId = $request->input('equipment_id');
         $selectedEquipment = is_numeric($equipmentId)
             ? Equipment::query()->find((int) $equipmentId)
@@ -187,7 +187,14 @@ class WorkLogController extends Controller
             'description' => ['required', 'string', 'max:2000'],
             'meter_start' => $meterRules,
             'meter_end' => [...$meterRules, 'gte:meter_start'],
-            'evidence' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'evidence' => [
+                Rule::requiredIf($request->user()->role === 'operator'),
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:5120',
+            ],
+        ], [
+            'evidence.required' => 'Foto aktivitas wajib diunggah untuk setiap pengajuan.',
         ]);
 
         if (

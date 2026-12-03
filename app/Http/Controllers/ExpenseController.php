@@ -93,9 +93,9 @@ class ExpenseController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        return $this->expenseForm(null);
+        return $this->expenseForm($request, null);
     }
 
     public function edit(Request $request, Expense $expense): View
@@ -104,7 +104,7 @@ class ExpenseController extends Controller
         $user = $request->user();
         $this->ensureCanEditPending($expense, $user);
 
-        return $this->expenseForm(null, $expense);
+        return $this->expenseForm($request, null, $expense);
     }
 
     public function resubmit(Request $request, Expense $expense): View
@@ -113,10 +113,10 @@ class ExpenseController extends Controller
         $user = $request->user();
         $this->ensureCanResubmit($expense, $user);
 
-        return $this->expenseForm($expense);
+        return $this->expenseForm($request, $expense);
     }
 
-    private function expenseForm(?Expense $resubmission, ?Expense $editing = null): View
+    private function expenseForm(Request $request, ?Expense $resubmission, ?Expense $editing = null): View
     {
         $formRecord = $editing ?? $resubmission;
 
@@ -134,6 +134,7 @@ class ExpenseController extends Controller
             'resubmission' => $resubmission,
             'editing' => $editing,
             'formRecord' => $formRecord,
+            'requiresPhotoEvidence' => $request->user()->role === 'operator',
             'hasReusableEvidence' => $formRecord?->evidence_path !== null
                 && Storage::disk('local')->exists($formRecord->evidence_path),
         ]);
@@ -167,6 +168,7 @@ class ExpenseController extends Controller
         $source = $editing ?? $resubmission;
         $hasReusableEvidence = $source?->evidence_path !== null
             && Storage::disk('local')->exists($source->evidence_path);
+        $requiresPhotoEvidence = $request->user()->role === 'operator';
         $validated = $request->validate([
             'expense_category_id' => [
                 'required',
@@ -193,13 +195,24 @@ class ExpenseController extends Controller
             'amount' => ['required', 'integer', 'min:1', 'max:999999999999'],
             'expense_date' => ['required', 'date', 'before_or_equal:today'],
             'description' => ['required', 'string', 'max:2000'],
-            'evidence' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'evidence' => [
+                Rule::requiredIf($requiresPhotoEvidence),
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:5120',
+            ],
             'evidence_missing_reason' => [
-                Rule::requiredIf(! $hasReusableEvidence && ! $request->hasFile('evidence')),
+                Rule::requiredIf(
+                    ! $requiresPhotoEvidence
+                    && ! $hasReusableEvidence
+                    && ! $request->hasFile('evidence'),
+                ),
                 'nullable',
                 'string',
                 'max:500',
             ],
+        ], [
+            'evidence.required' => 'Foto bukti wajib diunggah untuk setiap pengajuan.',
         ]);
 
         unset($validated['evidence']);

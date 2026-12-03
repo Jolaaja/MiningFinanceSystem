@@ -81,11 +81,21 @@
                     <textarea id="description" name="description" rows="4" maxlength="2000" placeholder="Contoh: mengangkut material di area utara; unit beroperasi normal." required>{{ old('description', $formRecord?->description) }}</textarea>
                     @error('description')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
-                <div class="field field-full">
-                    <label for="evidence">Foto dokumentasi <span class="optional">(opsional · JPG, PNG, WebP maks. 5 MB)</span></label>
-                    <input id="evidence" name="evidence" type="file" accept="image/jpeg,image/png,image/webp">
+                <div class="field field-full evidence-upload-field">
+                    <label for="evidence">
+                        Foto dokumentasi
+                        @if ($requiresPhotoEvidence)
+                            <span class="required">* wajib untuk Operator</span>
+                        @else
+                            <span class="optional">(opsional · JPG, PNG, WebP maks. 5 MB)</span>
+                        @endif
+                    </label>
+                    <input id="evidence" name="evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" @required($requiresPhotoEvidence)>
+                    @if ($requiresPhotoEvidence)
+                        <small class="form-hint">Unggah foto aktivitas unit ini. Foto wajib baru di setiap pengajuan, termasuk saat mengubah atau mengajukan ulang.</small>
+                    @endif
                     @if ($hasReusableEvidence)
-                        <small class="form-hint">Foto dari pengajuan sebelumnya akan dipakai jika Anda tidak mengunggah foto pengganti.</small>
+                        <small class="form-hint">Foto sebelumnya hanya untuk referensi dan tidak menggantikan foto baru.</small>
                         <a class="text-link" href="{{ route('work-logs.evidence', $formRecord) }}" target="_blank" rel="noopener">Lihat foto sebelumnya</a>
                     @endif
                     @error('evidence')<small class="field-error">{{ $message }}</small>@enderror

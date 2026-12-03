@@ -19,6 +19,7 @@
                     Kirim catatan perjalanan, aktivitas alat, dan pengeluaran operasional.
                 @endif
             </p>
+            <a class="text-link" href="{{ route('user-guide.index') }}">Lihat panduan penggunaan sesuai peran →</a>
         </div>
         <div class="action-row">
             @can('submit-deliveries')

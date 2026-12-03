@@ -342,13 +342,9 @@ class FundRequestController extends Controller
 
         $validated = $request->validate([
             'spent_amount' => ['required', 'integer', 'min:0', 'max:999999999999'],
-            'evidence' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'evidence_missing_reason' => [
-                Rule::requiredIf(! $request->hasFile('evidence')),
-                'nullable',
-                'string',
-                'max:500',
-            ],
+            'evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], [
+            'evidence.required' => 'Foto bukti wajib diunggah untuk mengirim pertanggungjawaban.',
         ]);
 
         /** @var User $user */
@@ -390,7 +386,7 @@ class FundRequestController extends Controller
                     'status' => FundRequest::STATUS_SETTLEMENT_SUBMITTED,
                     'spent_amount' => $validated['spent_amount'],
                     'evidence_path' => $evidencePath,
-                    'evidence_missing_reason' => $validated['evidence_missing_reason'] ?? null,
+                    'evidence_missing_reason' => null,
                     'settlement_submitted_at' => now(),
                 ]);
 

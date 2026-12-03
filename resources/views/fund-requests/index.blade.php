@@ -189,7 +189,7 @@
                         @if ($fundRequest->status === 'disbursed' && $fundRequest->user_id === auth()->id())
                             <div class="panel compact-panel">
                                 <h3>Kirim pertanggungjawaban</h3>
-                                <p class="form-hint">Unggah foto nota atau bukti. Jika tidak ada foto, jelaskan alasannya. Jika ada sisa dana, Keuangan akan mencatat pengembaliannya.</p>
+                                <p class="form-hint">Foto nota atau bukti pemakaian wajib diunggah sebelum pertanggungjawaban dikirim. Jika ada sisa dana, Keuangan akan mencatat pengembaliannya.</p>
                                 <form method="POST" action="{{ route('fund-requests.settlement.store', $fundRequest) }}" enctype="multipart/form-data" class="form-stack">
                                     @csrf
                                     <div class="form-grid">
@@ -197,13 +197,11 @@
                                             <label for="spent-amount-{{ $fundRequest->id }}">Jumlah yang benar-benar dipakai (Rp)</label>
                                             <input id="spent-amount-{{ $fundRequest->id }}" name="spent_amount" type="number" min="0" max="{{ $fundRequest->disbursed_amount }}" step="1" required>
                                         </div>
-                                        <div class="field">
-                                            <label for="settlement-evidence-{{ $fundRequest->id }}">Foto nota / bukti <span class="optional">(opsional)</span></label>
-                                            <input id="settlement-evidence-{{ $fundRequest->id }}" name="evidence" type="file" accept="image/jpeg,image/png,image/webp">
-                                        </div>
-                                        <div class="field field-full">
-                                            <label for="evidence-reason-{{ $fundRequest->id }}">Alasan tanpa foto bukti <span class="optional">(wajib jika foto tidak diunggah)</span></label>
-                                            <textarea id="evidence-reason-{{ $fundRequest->id }}" name="evidence_missing_reason" rows="2" maxlength="500"></textarea>
+                                        <div class="field field-full evidence-upload-field">
+                                            <label for="settlement-evidence-{{ $fundRequest->id }}">Foto nota / bukti <span class="required">* wajib</span></label>
+                                            <input id="settlement-evidence-{{ $fundRequest->id }}" name="evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
+                                            <small class="form-hint">JPG, PNG, atau WebP · maks. 5 MB.</small>
+                                            @error('evidence')<small class="field-error">{{ $message }}</small>@enderror
                                         </div>
                                     </div>
                                     <div class="form-actions"><button class="button button-primary" type="submit">Kirim pertanggungjawaban</button></div>

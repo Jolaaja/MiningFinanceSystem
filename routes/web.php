@@ -17,6 +17,7 @@ use App\Http\Controllers\OperatorHistoryController;
 use App\Http\Controllers\PayoutAccountController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\UserGuideController;
 use App\Http\Controllers\WorkLogController;
 use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +34,7 @@ Route::middleware('guest')->group(function (): void {
 Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::get('/panduan', UserGuideController::class)->name('user-guide.index');
     Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
     Route::get('/notifikasi/jumlah-belum-dibaca', [NotificationController::class, 'unreadCount'])
         ->name('notifications.unread-count');

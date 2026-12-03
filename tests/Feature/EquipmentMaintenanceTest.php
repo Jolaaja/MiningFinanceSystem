@@ -8,6 +8,8 @@ use App\Models\MaintenanceRecord;
 use App\Models\User;
 use App\Models\WorkLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class EquipmentMaintenanceTest extends TestCase
@@ -41,6 +43,7 @@ class EquipmentMaintenanceTest extends TestCase
 
     public function test_meter_enabled_work_log_requires_readings_and_approval_advances_current_meter(): void
     {
+        Storage::fake('local');
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
         $equipment = Equipment::factory()->create([
@@ -59,10 +62,17 @@ class EquipmentMaintenanceTest extends TestCase
         ];
 
         $this->actingAs($operator)
-            ->post(route('work-logs.store'), [...$payload, 'meter_start' => '149.0'])
+            ->post(route('work-logs.store'), [
+                ...$payload,
+                'meter_start' => '149.0',
+                'evidence' => UploadedFile::fake()->image('invalid-meter.png'),
+            ])
             ->assertSessionHasErrors('meter_start');
 
-        $this->post(route('work-logs.store'), $payload)
+        $this->post(route('work-logs.store'), [
+            ...$payload,
+            'evidence' => UploadedFile::fake()->image('valid-meter.png'),
+        ])
             ->assertRedirect(route('work-logs.index'));
 
         $workLog = WorkLog::query()->sole();
@@ -85,6 +95,7 @@ class EquipmentMaintenanceTest extends TestCase
 
     public function test_meter_readings_must_be_present_and_cannot_decrease(): void
     {
+        Storage::fake('local');
         $operator = User::factory()->create(['role' => 'operator']);
         $equipment = Equipment::factory()->create([
             'uses_hour_meter' => true,
@@ -100,19 +111,24 @@ class EquipmentMaintenanceTest extends TestCase
         ];
 
         $this->actingAs($operator)
-            ->post(route('work-logs.store'), $basePayload)
+            ->post(route('work-logs.store'), [
+                ...$basePayload,
+                'evidence' => UploadedFile::fake()->image('missing-readings.png'),
+            ])
             ->assertSessionHasErrors(['meter_start', 'meter_end']);
 
         $this->post(route('work-logs.store'), [
             ...$basePayload,
             'meter_start' => '201',
             'meter_end' => '200.5',
+            'evidence' => UploadedFile::fake()->image('decreased-end.png'),
         ])->assertSessionHasErrors('meter_end');
 
         $this->post(route('work-logs.store'), [
             ...$basePayload,
             'meter_start' => '199.9',
             'meter_end' => '201',
+            'evidence' => UploadedFile::fake()->image('decreased-start.png'),
         ])->assertSessionHasErrors('meter_start');
 
         $this->assertDatabaseCount('work_logs', 0);

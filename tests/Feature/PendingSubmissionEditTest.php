@@ -25,13 +25,14 @@ class PendingSubmissionEditTest extends TestCase
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
         $category = ExpenseCategory::factory()->create();
+        $previousEvidencePath = UploadedFile::fake()->image('previous-note.png')->store('expenses', 'local');
         $expense = Expense::factory()->create([
             'user_id' => $operator->id,
             'expense_category_id' => $category->id,
             'amount' => 100000,
             'description' => 'Rincian sebelumnya',
             'status' => Expense::STATUS_PENDING,
-            'evidence_path' => null,
+            'evidence_path' => $previousEvidencePath,
             'evidence_missing_reason' => 'Bukti belum tersedia.',
         ]);
 
@@ -39,7 +40,16 @@ class PendingSubmissionEditTest extends TestCase
             ->get(route('expenses.edit', $expense))
             ->assertOk()
             ->assertSee('Rincian sebelumnya')
-            ->assertSee('Ubah pengajuan pengeluaran');
+            ->assertSee('Ubah pengajuan pengeluaran')
+            ->assertSee('Foto sebelumnya hanya untuk referensi');
+
+        $this->put(route('expenses.update', $expense), [
+            'expense_category_id' => $category->id,
+            'equipment_id' => '',
+            'amount' => 250000,
+            'expense_date' => today()->toDateString(),
+            'description' => 'Perubahan tanpa foto baru',
+        ])->assertSessionHasErrors('evidence');
 
         $this->put(route('expenses.update', $expense), [
             'expense_category_id' => $category->id,
@@ -55,7 +65,9 @@ class PendingSubmissionEditTest extends TestCase
         $this->assertSame(250000, $expense->amount);
         $this->assertSame('Rincian yang sudah diperbaiki', $expense->description);
         $this->assertSame(Expense::STATUS_PENDING, $expense->status);
+        $this->assertNotSame($previousEvidencePath, $expense->evidence_path);
         $this->assertTrue(Storage::disk('local')->exists($expense->evidence_path));
+        $this->assertTrue(Storage::disk('local')->exists($previousEvidencePath));
 
         $audit = AuditLog::query()->where('event', 'expense.updated')->sole();
         $this->assertSame('Rincian sebelumnya', $audit->changes['description']['old']);
@@ -74,6 +86,7 @@ class PendingSubmissionEditTest extends TestCase
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
         $equipment = Equipment::factory()->create();
+        $previousEvidencePath = UploadedFile::fake()->image('previous-activity.png')->store('work-logs', 'local');
         $workLog = WorkLog::factory()->create([
             'user_id' => $operator->id,
             'equipment_id' => $equipment->id,
@@ -82,13 +95,23 @@ class PendingSubmissionEditTest extends TestCase
             'end_time' => '12:00',
             'description' => 'Keterangan awal',
             'status' => WorkLog::STATUS_PENDING,
+            'evidence_path' => $previousEvidencePath,
         ]);
 
         $this->actingAs($operator)
             ->get(route('work-logs.edit', $workLog))
             ->assertOk()
             ->assertSee('Keterangan awal')
-            ->assertSee('Ubah aktivitas alat');
+            ->assertSee('Ubah aktivitas alat')
+            ->assertSee('Foto sebelumnya hanya untuk referensi');
+
+        $this->put(route('work-logs.update', $workLog), [
+            'equipment_id' => $equipment->id,
+            'work_date' => today()->toDateString(),
+            'start_time' => '08:00',
+            'end_time' => '17:00',
+            'description' => 'Perubahan tanpa foto baru',
+        ])->assertSessionHasErrors('evidence');
 
         $this->put(route('work-logs.update', $workLog), [
             'equipment_id' => $equipment->id,
@@ -103,7 +126,9 @@ class PendingSubmissionEditTest extends TestCase
         $this->assertSame('08:00', $workLog->start_time);
         $this->assertSame('Keterangan yang diperbarui', $workLog->description);
         $this->assertSame(WorkLog::STATUS_PENDING, $workLog->status);
+        $this->assertNotSame($previousEvidencePath, $workLog->evidence_path);
         $this->assertTrue(Storage::disk('local')->exists($workLog->evidence_path));
+        $this->assertTrue(Storage::disk('local')->exists($previousEvidencePath));
 
         $audit = AuditLog::query()->where('event', 'work_log.updated')->sole();
         $this->assertSame('07:00', $audit->changes['start_time']['old']);
