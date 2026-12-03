@@ -17,11 +17,11 @@ class UserGuideController extends Controller
             'operator' => [
                 'roleLabel' => 'Operator lapangan',
                 'intro' => 'Catat pekerjaan dari ponsel saat kegiatan berlangsung. Untuk perjalanan, upload foto bertahap saat berangkat, tiba, dan selesai bongkar; gunakan kamera langsung atau pilih file foto dari perangkat.',
-                'notice' => 'Koneksi internet diperlukan untuk mengirim setiap tahap. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu pada catatan adalah waktu server menerima file, bukan bukti lokasi atau waktu pengambilan foto. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang dengan bukti foto yang baru.',
+                'notice' => 'Koneksi internet diperlukan untuk mengirim setiap tahap. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu pada catatan adalah waktu server menerima file, bukan bukti lokasi atau waktu pengambilan foto. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang dengan bukti foto yang baru. Pengajuan servis belum tersedia untuk Operator di website; laporkan unit, angka hour meter, dan keluhan kepada Keuangan atau penanggung jawab melalui jalur komunikasi internal.',
                 'steps' => [
                     [
                         'title' => 'Catat aktivitas alat',
-                        'description' => 'Pilih unit, isi tanggal dan jam kerja dengan benar, lalu ambil foto aktivitas sebelum mengirim.',
+                        'description' => 'Pilih unit, isi tanggal, jam kerja, serta angka hour meter dengan benar, lalu ambil foto aktivitas sebelum mengirim. Setelah Keuangan menyetujui aktivitas, angka meter unit akan diperbarui.',
                         'links' => [
                             ['label' => 'Catat aktivitas', 'url' => route('work-logs.create')],
                             ['label' => 'Lihat riwayat saya', 'url' => route('work-logs.index')],
@@ -54,10 +54,13 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Periksa status pengajuan',
-                        'description' => 'Buka Notifikasi atau daftar pengajuan untuk melihat apakah catatan menunggu, disetujui, atau perlu diperbaiki.',
+                        'description' => 'Buka Notifikasi atau daftar aktivitas, perjalanan, pengeluaran, dan dana untuk melihat status. Jika catatan perlu diperbaiki, baca komentar Keuangan sebelum mengirim ulang.',
                         'links' => [
                             ['label' => 'Buka notifikasi', 'url' => route('notifications.index')],
+                            ['label' => 'Aktivitas alat', 'url' => route('work-logs.index')],
+                            ['label' => 'Muat-bongkar', 'url' => route('deliveries.index')],
                             ['label' => 'Lihat pengeluaran', 'url' => route('expenses.index')],
+                            ['label' => 'Dana operasional', 'url' => route('fund-requests.index')],
                         ],
                     ],
                 ],
@@ -69,7 +72,7 @@ class UserGuideController extends Controller
                 'steps' => [
                     [
                         'title' => 'Periksa pengajuan yang masuk',
-                        'description' => 'Untuk muat-bongkar, periksa empat foto dan waktu server pada setiap tahap. Perjalanan yang buktinya belum lengkap tidak ditampilkan untuk ditinjau. Setujui atau minta perbaikan dengan catatan yang mudah dipahami.',
+                        'description' => 'Untuk muat-bongkar, periksa empat foto dan waktu server pada setiap tahap. Perjalanan yang buktinya belum lengkap tidak ditampilkan untuk ditinjau. Saat menyetujui aktivitas alat, pastikan angka hour meter benar karena angka itu memperbarui jadwal servis. Setujui atau minta perbaikan dengan catatan yang mudah dipahami.',
                         'links' => [
                             ['label' => 'Pengeluaran', 'url' => route('expenses.index')],
                             ['label' => 'Aktivitas alat', 'url' => route('work-logs.index')],
@@ -92,7 +95,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Jaga data operasional',
-                        'description' => 'Perbarui unit, kategori biaya, anggaran bulanan, dan jadwal servis. Untuk banyak unit baru, unduh template CSV dari Data unit, unggah, periksa pratinjau, lalu konfirmasi import. Kode duplikat ditolak dan data lama tidak ditimpa.',
+                        'description' => 'Perbarui unit, kategori biaya, anggaran bulanan, dan jadwal servis. Tindak lanjuti laporan kebutuhan servis dari Operator melalui jalur internal, lalu catat servis setelah selesai. Untuk banyak unit baru, unduh template CSV dari Data unit, unggah, periksa pratinjau, lalu konfirmasi import. Kode duplikat ditolak dan data lama tidak ditimpa.',
                         'links' => [
                             ['label' => 'Data unit', 'url' => route('equipment.index')],
                             ['label' => 'Kategori biaya', 'url' => route('expense-categories.index')],
@@ -167,7 +170,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Pantau aktivitas usaha',
-                        'description' => 'Gunakan Ringkasan dan Laporan Usaha untuk melihat data yang sudah dicatat. Untuk keputusan keuangan, teruskan ke Keuangan.',
+                        'description' => 'Gunakan Ringkasan dan Laporan Usaha untuk melihat data yang sudah dicatat, termasuk peringatan anggaran atau servis. Keuangan tetap menangani pemeriksaan dan tindak lanjutnya.',
                         'links' => [
                             ['label' => 'Buka Ringkasan', 'url' => route('dashboard')],
                             ['label' => 'Buka laporan usaha', 'url' => route('reports.index')],

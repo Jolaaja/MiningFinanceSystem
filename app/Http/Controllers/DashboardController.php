@@ -53,12 +53,12 @@ class DashboardController extends Controller
             'canReview' => $canReview,
             'canViewBusinessReports' => $canViewBusinessReports,
             'canManageOrders' => $user->can('manage-delivery-orders'),
-            'budgetAlerts' => $canReview
+            'budgetAlerts' => $canViewBusinessReports
                 ? $this->budgetMonitor->forMonth(CarbonImmutable::now())
                     ->filter(fn (array $status): bool => $status['status'] !== 'on_track')
                     ->values()
                 : collect(),
-            'maintenanceAlerts' => $canReview
+            'maintenanceAlerts' => $canViewBusinessReports
                 ? $this->maintenanceSchedule->forMeterUnits()
                     ->filter(fn (array $status): bool => $status['status'] === 'due')
                     ->values()

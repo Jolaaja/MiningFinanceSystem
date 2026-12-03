@@ -37,4 +37,18 @@ class UserGuideTest extends TestCase
         $this->get(route('user-guide.index'))
             ->assertRedirect(route('login'));
     }
+
+    public function test_operator_guide_explains_maintenance_reporting_and_links_to_all_submission_statuses(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($operator)
+            ->get(route('user-guide.index'))
+            ->assertOk()
+            ->assertSee('Pengajuan servis belum tersedia untuk Operator di website')
+            ->assertSee(route('work-logs.index'))
+            ->assertSee(route('deliveries.index'))
+            ->assertSee(route('expenses.index'))
+            ->assertSee(route('fund-requests.index'));
+    }
 }

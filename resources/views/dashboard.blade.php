@@ -74,14 +74,16 @@
         </article>
     </section>
 
-    @if ($canReview && $budgetAlerts->isNotEmpty())
+    @if ($canViewBusinessReports && $budgetAlerts->isNotEmpty())
         <section class="panel" aria-labelledby="budget-alerts-heading">
             <div class="panel-heading">
                 <div>
                     <h3 id="budget-alerts-heading">Perhatian anggaran bulan ini</h3>
                     <p class="muted">Dihitung dari pengeluaran yang sudah disetujui. Peringatan tidak memblokir pengajuan.</p>
                 </div>
-                <a class="text-link" href="{{ route('budgets.index', ['month' => now()->format('Y-m')]) }}">Kelola anggaran →</a>
+                @if ($canReview)
+                    <a class="text-link" href="{{ route('budgets.index', ['month' => now()->format('Y-m')]) }}">Kelola anggaran →</a>
+                @endif
             </div>
             @foreach ($budgetAlerts as $status)
                 <div class="alert {{ $status['status'] === 'exceeded' ? 'alert-error' : 'alert-info' }}" role="status">
@@ -95,14 +97,16 @@
         </section>
     @endif
 
-    @if ($canReview && $maintenanceAlerts->isNotEmpty())
+    @if ($canViewBusinessReports && $maintenanceAlerts->isNotEmpty())
         <section class="panel" aria-labelledby="maintenance-alerts-heading">
             <div class="panel-heading">
                 <div>
                     <h3 id="maintenance-alerts-heading">Jadwal servis perlu ditindaklanjuti</h3>
                     <p class="muted">Jatuh tempo dihitung dari angka hour meter dan interval servis per unit.</p>
                 </div>
-                <a class="text-link" href="{{ route('maintenance.index') }}">Lihat jadwal →</a>
+                @if ($canReview)
+                    <a class="text-link" href="{{ route('maintenance.index') }}">Lihat jadwal →</a>
+                @endif
             </div>
             @foreach ($maintenanceAlerts as $schedule)
                 <div class="alert alert-error" role="status">

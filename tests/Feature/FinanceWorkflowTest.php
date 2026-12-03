@@ -9,6 +9,7 @@ use App\Models\Equipment;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\FundRequest;
+use App\Models\MonthlyBudget;
 use App\Models\User;
 use App\Models\WorkLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -108,6 +109,61 @@ class FinanceWorkflowTest extends TestCase
             ->assertOk()
             ->assertSeeText('2 catatan')
             ->assertSeeText('0 muat-bongkar · 1 pengeluaran · 1 aktivitas alat');
+    }
+
+    public function test_business_report_roles_see_dashboard_alerts_without_finance_management_links(): void
+    {
+        $this->freezeTime();
+        $owner = User::factory()->create(['role' => 'owner']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $operator = User::factory()->create(['role' => 'operator']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $category = ExpenseCategory::factory()->create(['name' => 'Bahan Bakar']);
+        MonthlyBudget::factory()->create([
+            'expense_category_id' => $category->id,
+            'budget_month' => today()->startOfMonth()->toDateString(),
+            'amount' => 100000,
+            'created_by' => $finance->id,
+        ]);
+        Expense::factory()->create([
+            'expense_category_id' => $category->id,
+            'amount' => 80000,
+            'expense_date' => today()->toDateString(),
+            'status' => Expense::STATUS_APPROVED,
+        ]);
+        Equipment::factory()->create([
+            'uses_hour_meter' => true,
+            'current_hour_meter' => 50,
+            'service_interval_hours' => 50,
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Perhatian anggaran bulan ini')
+            ->assertSee('Jadwal servis perlu ditindaklanjuti')
+            ->assertDontSee(route('budgets.index'))
+            ->assertDontSee(route('maintenance.index'));
+
+        $this->actingAs($finance)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee(route('budgets.index'))
+            ->assertSee(route('maintenance.index'));
+
+        $this->actingAs($admin)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Perhatian anggaran bulan ini')
+            ->assertSee('Jadwal servis perlu ditindaklanjuti')
+            ->assertDontSee(route('budgets.index'))
+            ->assertDontSee(route('maintenance.index'));
+
+        $this->actingAs($operator)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Perhatian anggaran bulan ini')
+            ->assertDontSee('Jadwal servis perlu ditindaklanjuti');
     }
 
     public function test_operator_cannot_review_expense_or_view_another_operators_expense(): void
