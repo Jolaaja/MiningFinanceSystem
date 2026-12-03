@@ -55,6 +55,24 @@
                         <div><span>Nilai pemasukan</span><strong>Rp {{ number_format($delivery->revenue_amount, 0, ',', '.') }}</strong></div>
                     @endif
                 </div>
+                @php($evidenceLinks = [
+                    'ticket_evidence_path' => ['type' => 'ticket', 'label' => 'Tiket / surat jalan'],
+                    'departure_evidence_path' => ['type' => 'departure', 'label' => 'Sebelum berangkat'],
+                    'arrival_evidence_path' => ['type' => 'arrival', 'label' => 'Saat tiba'],
+                    'unloading_evidence_path' => ['type' => 'unloading', 'label' => 'Setelah bongkar / serah terima'],
+                ])
+                <div class="action-row" aria-label="Foto bukti perjalanan">
+                    @php($hasEvidence = false)
+                    @foreach ($evidenceLinks as $column => $evidence)
+                        @if ($delivery->{$column})
+                            @php($hasEvidence = true)
+                            <a class="button button-secondary button-small" href="{{ route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => $evidence['type']]) }}" target="_blank" rel="noopener">Lihat foto {{ $evidence['label'] }} →</a>
+                        @endif
+                    @endforeach
+                    @unless ($hasEvidence)
+                        <small class="muted">Foto bukti belum tersedia untuk catatan lama ini.</small>
+                    @endunless
+                </div>
                 @if ($delivery->note)
                     <p class="form-hint">Catatan lapangan: {{ $delivery->note }}</p>
                 @endif

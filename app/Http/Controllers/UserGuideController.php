@@ -16,7 +16,7 @@ class UserGuideController extends Controller
         $guide = match ($user->role) {
             'operator' => [
                 'roleLabel' => 'Operator lapangan',
-                'intro' => 'Catat pekerjaan dari ponsel saat kegiatan berlangsung. Foto bukti wajib disertakan untuk pengeluaran, aktivitas alat, dan pertanggungjawaban dana.',
+                'intro' => 'Catat pekerjaan dari ponsel saat kegiatan berlangsung. Foto bukti wajib disertakan untuk pengeluaran, aktivitas alat, perjalanan muat-bongkar, dan pertanggungjawaban dana.',
                 'notice' => 'Gunakan foto yang jelas dan terbaru. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang dengan bukti foto yang baru.',
                 'steps' => [
                     [
@@ -37,7 +37,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Laporkan muat-bongkar',
-                        'description' => 'Pilih pesanan yang sesuai, kemudian catat kendaraan, sopir, dan jumlah muatan serta bongkar yang sebenarnya.',
+                        'description' => 'Pilih pesanan yang sesuai, isi nomor tiket bila tersedia, dan catat kendaraan serta jumlah muat-bongkar. Unggah empat foto wajib: tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah dibongkar atau diserahkan kepada konsumen.',
                         'links' => [
                             ['label' => 'Catat perjalanan', 'url' => route('deliveries.create')],
                             ['label' => 'Lihat perjalanan', 'url' => route('deliveries.index')],

@@ -66,6 +66,8 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::post('/pengiriman', [DeliveryController::class, 'store'])
         ->middleware('can:submit-deliveries')
         ->name('deliveries.store');
+    Route::get('/pengiriman/{delivery}/bukti/{evidenceType}', [DeliveryController::class, 'evidence'])
+        ->name('deliveries.evidence');
     Route::post('/pengiriman/{delivery}/tinjau', [DeliveryController::class, 'review'])
         ->middleware('can:review-finance')
         ->name('deliveries.review');

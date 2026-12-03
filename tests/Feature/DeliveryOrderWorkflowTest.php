@@ -10,6 +10,8 @@ use App\Models\Expense;
 use App\Models\User;
 use App\Models\WorkLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DeliveryOrderWorkflowTest extends TestCase
@@ -19,12 +21,21 @@ class DeliveryOrderWorkflowTest extends TestCase
     public function test_owner_can_create_orders_and_submit_deliveries_but_cannot_review_them(): void
     {
         $this->freezeTime();
+        Storage::fake('local');
         $owner = User::factory()->create(['role' => 'owner']);
         $order = DeliveryOrder::factory()->create();
 
         $this->actingAs($owner)
             ->get(route('delivery-orders.create'))
             ->assertOk();
+
+        $this->get(route('deliveries.create'))
+            ->assertOk()
+            ->assertSee('Foto tiket timbang / surat jalan')
+            ->assertSee('Foto muatan sebelum berangkat')
+            ->assertSee('Foto setelah tiba di tujuan')
+            ->assertSee('Foto setelah muatan dibongkar / diserahkan')
+            ->assertSee('Keempat foto di atas wajib diunggah');
 
         $this->post(route('delivery-orders.store'), [
             'customer_name' => 'Pelanggan Baru',
@@ -51,12 +62,33 @@ class DeliveryOrderWorkflowTest extends TestCase
             'unloaded_quantity' => 10,
             'ticket_reference' => 'SJ-778',
             'note' => 'Muatan sesuai surat jalan.',
+            ...$this->requiredDeliveryEvidence(),
         ])->assertRedirect(route('deliveries.index'));
 
         $delivery = Delivery::query()->sole();
         $this->assertSame($owner->id, $delivery->submitted_by);
         $this->assertSame('B 1234 XYZ', $delivery->vehicle_plate);
         $this->assertSame('Muatan sesuai surat jalan.', $delivery->note);
+        $this->assertNotNull($delivery->ticket_evidence_path);
+        $this->assertNotNull($delivery->departure_evidence_path);
+        $this->assertNotNull($delivery->arrival_evidence_path);
+        $this->assertNotNull($delivery->unloading_evidence_path);
+        Storage::disk('local')->assertExists([
+            $delivery->ticket_evidence_path,
+            $delivery->departure_evidence_path,
+            $delivery->arrival_evidence_path,
+            $delivery->unloading_evidence_path,
+        ]);
+        $this->actingAs($owner)
+            ->get(route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => 'ticket']))
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->get(route('deliveries.index'))
+            ->assertOk()
+            ->assertSee('Lihat foto Tiket / surat jalan')
+            ->assertSee('Lihat foto Sebelum berangkat')
+            ->assertSee('Lihat foto Saat tiba')
+            ->assertSee('Lihat foto Setelah bongkar / serah terima');
 
         $audit = AuditLog::query()->where('auditable_type', Delivery::class)->sole();
         $this->assertSame('Muatan sesuai surat jalan.', $audit->changes['note']['new']);
@@ -67,6 +99,83 @@ class DeliveryOrderWorkflowTest extends TestCase
         ])->assertForbidden();
 
         $this->assertSame(Delivery::STATUS_PENDING, $delivery->fresh()->status);
+    }
+
+    public function test_delivery_submission_requires_all_four_evidence_photos(): void
+    {
+        Storage::fake('local');
+        $operator = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create();
+
+        $this->actingAs($operator)
+            ->from(route('deliveries.create'))
+            ->post(route('deliveries.store'), [
+                'delivery_order_id' => $order->id,
+                'delivery_date' => today()->toDateString(),
+                'vehicle_plate' => 'B 1234 XYZ',
+                'driver_name' => 'Operator Lapangan',
+                'loaded_quantity' => 12,
+                'unloaded_quantity' => 10,
+            ])
+            ->assertSessionHasErrors([
+                'ticket_evidence',
+                'departure_evidence',
+                'arrival_evidence',
+                'unloading_evidence',
+            ]);
+
+        $this->assertDatabaseCount('deliveries', 0);
+        Storage::disk('local')->assertEmpty();
+    }
+
+    public function test_delivery_submission_rejects_non_image_ticket_evidence(): void
+    {
+        Storage::fake('local');
+        $operator = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create();
+
+        $this->actingAs($operator)
+            ->post(route('deliveries.store'), [
+                'delivery_order_id' => $order->id,
+                'delivery_date' => today()->toDateString(),
+                'vehicle_plate' => 'B 1234 XYZ',
+                'driver_name' => 'Operator Lapangan',
+                'loaded_quantity' => 12,
+                'unloaded_quantity' => 10,
+                'ticket_evidence' => UploadedFile::fake()->create('ticket.pdf', 100, 'application/pdf'),
+                ...array_diff_key($this->requiredDeliveryEvidence(), ['ticket_evidence' => true]),
+            ])
+            ->assertSessionHasErrors('ticket_evidence');
+
+        $this->assertDatabaseCount('deliveries', 0);
+        Storage::disk('local')->assertEmpty();
+    }
+
+    public function test_delivery_evidence_is_hidden_from_other_operators_but_visible_to_finance(): void
+    {
+        Storage::fake('local');
+        $operator = User::factory()->create(['role' => 'operator']);
+        $otherOperator = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $delivery = Delivery::factory()->for(DeliveryOrder::factory(), 'order')->create([
+            'submitted_by' => $operator->id,
+        ]);
+        $evidencePath = UploadedFile::fake()
+            ->image('tiket.jpg')
+            ->store('deliveries/'.$delivery->id, 'local');
+        $delivery->update(['ticket_evidence_path' => $evidencePath]);
+
+        $this->actingAs($operator)
+            ->get(route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => 'ticket']))
+            ->assertOk();
+
+        $this->actingAs($otherOperator)
+            ->get(route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => 'ticket']))
+            ->assertNotFound();
+
+        $this->actingAs($finance)
+            ->get(route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => 'ticket']))
+            ->assertOk();
     }
 
     public function test_finance_can_review_but_cannot_submit_field_deliveries(): void
@@ -93,6 +202,7 @@ class DeliveryOrderWorkflowTest extends TestCase
     public function test_delivery_submission_notifies_finance_and_review_notifies_the_operator(): void
     {
         $this->freezeTime();
+        Storage::fake('local');
         $operator = User::factory()->create(['name' => 'Operator Lapangan', 'role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
         $admin = User::factory()->create(['role' => 'admin']);
@@ -108,6 +218,7 @@ class DeliveryOrderWorkflowTest extends TestCase
                 'loaded_quantity' => 12,
                 'unloaded_quantity' => 10,
                 'note' => 'Bongkar selesai.',
+                ...$this->requiredDeliveryEvidence(),
             ])
             ->assertRedirect(route('deliveries.index'));
 
@@ -419,5 +530,18 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->assertSame(Delivery::STATUS_APPROVED, $delivery->fresh()->status);
         $this->assertSame($expectedQuantity, $delivery->fresh()->billable_quantity);
         $this->assertSame($expectedRevenue, $delivery->fresh()->revenue_amount);
+    }
+
+    /**
+     * @return array<string, UploadedFile>
+     */
+    private function requiredDeliveryEvidence(): array
+    {
+        return [
+            'ticket_evidence' => UploadedFile::fake()->image('tiket.jpg'),
+            'departure_evidence' => UploadedFile::fake()->image('sebelum-berangkat.jpg'),
+            'arrival_evidence' => UploadedFile::fake()->image('saat-tiba.jpg'),
+            'unloading_evidence' => UploadedFile::fake()->image('setelah-bongkar.jpg'),
+        ];
     }
 }

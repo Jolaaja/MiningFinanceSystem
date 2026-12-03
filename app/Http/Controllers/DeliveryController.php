@@ -12,12 +12,42 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Throwable;
 
 class DeliveryController extends Controller
 {
+    /**
+     * @var array<string, array{input: string, column: string, error: string}>
+     */
+    private const EVIDENCE_FIELDS = [
+        'ticket' => [
+            'input' => 'ticket_evidence',
+            'column' => 'ticket_evidence_path',
+            'error' => 'Foto tiket timbang atau surat jalan gagal disimpan.',
+        ],
+        'departure' => [
+            'input' => 'departure_evidence',
+            'column' => 'departure_evidence_path',
+            'error' => 'Foto muatan sebelum berangkat gagal disimpan.',
+        ],
+        'arrival' => [
+            'input' => 'arrival_evidence',
+            'column' => 'arrival_evidence_path',
+            'error' => 'Foto saat tiba di tujuan gagal disimpan.',
+        ],
+        'unloading' => [
+            'input' => 'unloading_evidence',
+            'column' => 'unloading_evidence_path',
+            'error' => 'Foto setelah muatan dibongkar atau diserahkan gagal disimpan.',
+        ],
+    ];
+
     public function __construct(private AuditTrail $auditTrail) {}
 
     public function index(Request $request): View
@@ -100,80 +130,134 @@ class DeliveryController extends Controller
             'loaded_quantity' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
             'unloaded_quantity' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
             'ticket_reference' => ['nullable', 'string', 'max:100'],
+            'ticket_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'departure_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'arrival_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'unloading_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'note' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'ticket_evidence.required' => 'Foto tiket timbang atau surat jalan wajib diunggah.',
+            'departure_evidence.required' => 'Foto kondisi muatan sebelum berangkat wajib diunggah.',
+            'arrival_evidence.required' => 'Foto saat kendaraan tiba di tujuan wajib diunggah.',
+            'unloading_evidence.required' => 'Foto setelah muatan dibongkar atau diserahkan wajib diunggah.',
         ]);
 
         /** @var User $user */
         $user = $request->user();
-        DB::transaction(function () use ($validated, $user): void {
-            $order = DeliveryOrder::query()->lockForUpdate()->findOrFail($validated['delivery_order_id']);
-            $approvedQuantity = $order->deliveries()
-                ->where('status', Delivery::STATUS_APPROVED)
-                ->sum('billable_quantity');
+        $storedEvidencePaths = [];
 
-            if ($this->quantityInHundredths($approvedQuantity) >= $this->quantityInHundredths($order->ordered_quantity)) {
-                throw ValidationException::withMessages([
-                    'delivery_order_id' => 'Pesanan ini sudah mencapai jumlah yang dipesan.',
+        try {
+            DB::transaction(function () use ($validated, $user, $request, &$storedEvidencePaths): void {
+                $order = DeliveryOrder::query()->lockForUpdate()->findOrFail($validated['delivery_order_id']);
+                $approvedQuantity = $order->deliveries()
+                    ->where('status', Delivery::STATUS_APPROVED)
+                    ->sum('billable_quantity');
+
+                if ($this->quantityInHundredths($approvedQuantity) >= $this->quantityInHundredths($order->ordered_quantity)) {
+                    throw ValidationException::withMessages([
+                        'delivery_order_id' => 'Pesanan ini sudah mencapai jumlah yang dipesan.',
+                    ]);
+                }
+
+                $loadedQuantity = $order->quantity_unit === DeliveryOrder::UNIT_TRIP
+                    ? 1
+                    : $validated['loaded_quantity'];
+                $unloadedQuantity = $order->quantity_unit === DeliveryOrder::UNIT_TRIP
+                    ? 1
+                    : $validated['unloaded_quantity'];
+                $delivery = Delivery::query()->create([
+                    'delivery_order_id' => $order->id,
+                    'submitted_by' => $user->id,
+                    'delivery_date' => $validated['delivery_date'],
+                    'vehicle_plate' => mb_strtoupper(trim($validated['vehicle_plate'])),
+                    'driver_name' => trim($validated['driver_name']),
+                    'loaded_quantity' => $loadedQuantity,
+                    'unloaded_quantity' => $unloadedQuantity,
+                    'quantity_unit' => $order->quantity_unit,
+                    'revenue_trigger' => $order->revenue_trigger,
+                    'unit_price' => $order->unit_price,
+                    'ticket_reference' => filled($validated['ticket_reference'] ?? null)
+                        ? trim($validated['ticket_reference'])
+                        : null,
+                    'note' => filled($validated['note'] ?? null)
+                        ? trim($validated['note'])
+                        : null,
+                    'status' => Delivery::STATUS_PENDING,
                 ]);
+                $evidencePaths = [];
+
+                foreach (self::EVIDENCE_FIELDS as $evidenceField) {
+                    $path = $request->file($evidenceField['input'])->store('deliveries/'.$delivery->id, 'local');
+
+                    if (! is_string($path)) {
+                        throw new RuntimeException($evidenceField['error']);
+                    }
+
+                    $storedEvidencePaths[] = $path;
+                    $evidencePaths[$evidenceField['column']] = $path;
+                }
+
+                $delivery->update($evidencePaths);
+
+                $this->auditTrail->record(
+                    $user,
+                    'delivery.submitted',
+                    $delivery,
+                    'Catatan muat-bongkar dikirim',
+                    [
+                        'delivery_order_id' => ['old' => null, 'new' => $order->id],
+                        'delivery_date' => ['old' => null, 'new' => $delivery->delivery_date->toDateString()],
+                        'vehicle_plate' => ['old' => null, 'new' => $delivery->vehicle_plate],
+                        'driver_name' => ['old' => null, 'new' => $delivery->driver_name],
+                        'loaded_quantity' => ['old' => null, 'new' => $delivery->loaded_quantity],
+                        'unloaded_quantity' => ['old' => null, 'new' => $delivery->unloaded_quantity],
+                        'quantity_unit' => ['old' => null, 'new' => $delivery->quantity_unit],
+                        'ticket_reference' => ['old' => null, 'new' => $delivery->ticket_reference],
+                        'note' => ['old' => null, 'new' => $delivery->note],
+                    ],
+                );
+
+                $financeUsers = User::query()
+                    ->where('role', 'finance')
+                    ->where('is_active', true)
+                    ->get();
+
+                Notification::send(
+                    $financeUsers,
+                    SubmissionNotification::deliverySubmitted($delivery->load('order'), $user->name),
+                );
+            });
+        } catch (Throwable $exception) {
+            foreach ($storedEvidencePaths as $path) {
+                if (! Storage::disk('local')->delete($path)) {
+                    report(new RuntimeException('Foto bukti muat-bongkar gagal dibersihkan setelah pengajuan dibatalkan.'));
+                }
             }
 
-            $loadedQuantity = $order->quantity_unit === DeliveryOrder::UNIT_TRIP
-                ? 1
-                : $validated['loaded_quantity'];
-            $unloadedQuantity = $order->quantity_unit === DeliveryOrder::UNIT_TRIP
-                ? 1
-                : $validated['unloaded_quantity'];
-            $delivery = Delivery::query()->create([
-                'delivery_order_id' => $order->id,
-                'submitted_by' => $user->id,
-                'delivery_date' => $validated['delivery_date'],
-                'vehicle_plate' => mb_strtoupper(trim($validated['vehicle_plate'])),
-                'driver_name' => trim($validated['driver_name']),
-                'loaded_quantity' => $loadedQuantity,
-                'unloaded_quantity' => $unloadedQuantity,
-                'quantity_unit' => $order->quantity_unit,
-                'revenue_trigger' => $order->revenue_trigger,
-                'unit_price' => $order->unit_price,
-                'ticket_reference' => filled($validated['ticket_reference'] ?? null)
-                    ? trim($validated['ticket_reference'])
-                    : null,
-                'note' => filled($validated['note'] ?? null)
-                    ? trim($validated['note'])
-                    : null,
-                'status' => Delivery::STATUS_PENDING,
-            ]);
-
-            $this->auditTrail->record(
-                $user,
-                'delivery.submitted',
-                $delivery,
-                'Catatan muat-bongkar dikirim',
-                [
-                    'delivery_order_id' => ['old' => null, 'new' => $order->id],
-                    'delivery_date' => ['old' => null, 'new' => $delivery->delivery_date->toDateString()],
-                    'vehicle_plate' => ['old' => null, 'new' => $delivery->vehicle_plate],
-                    'driver_name' => ['old' => null, 'new' => $delivery->driver_name],
-                    'loaded_quantity' => ['old' => null, 'new' => $delivery->loaded_quantity],
-                    'unloaded_quantity' => ['old' => null, 'new' => $delivery->unloaded_quantity],
-                    'quantity_unit' => ['old' => null, 'new' => $delivery->quantity_unit],
-                    'ticket_reference' => ['old' => null, 'new' => $delivery->ticket_reference],
-                    'note' => ['old' => null, 'new' => $delivery->note],
-                ],
-            );
-
-            $financeUsers = User::query()
-                ->where('role', 'finance')
-                ->where('is_active', true)
-                ->get();
-
-            Notification::send(
-                $financeUsers,
-                SubmissionNotification::deliverySubmitted($delivery->load('order'), $user->name),
-            );
-        });
+            throw $exception;
+        }
 
         return redirect()->route('deliveries.index')
             ->with('success', 'Catatan muat-bongkar dikirim ke Keuangan untuk diperiksa.');
+    }
+
+    public function evidence(Request $request, Delivery $delivery, string $evidenceType): BinaryFileResponse
+    {
+        abort_unless(isset(self::EVIDENCE_FIELDS[$evidenceType]), 404);
+        $evidencePath = $delivery->{self::EVIDENCE_FIELDS[$evidenceType]['column']};
+        abort_if($evidencePath === null, 404);
+
+        /** @var User $user */
+        $user = $request->user();
+        abort_unless($user->canViewAllOperations() || $user->id === $delivery->submitted_by, 404);
+        abort_unless(str_starts_with($evidencePath, 'deliveries/'.$delivery->id.'/'), 404);
+
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($evidencePath), 404);
+
+        return response()->file($disk->path($evidencePath), [
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function review(Request $request, Delivery $delivery): RedirectResponse

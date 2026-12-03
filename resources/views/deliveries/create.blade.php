@@ -19,7 +19,7 @@
         </div>
     @else
         <section class="panel form-panel">
-            <form method="POST" action="{{ route('deliveries.store') }}" class="form-stack">
+            <form method="POST" action="{{ route('deliveries.store') }}" enctype="multipart/form-data" class="form-stack">
                 @csrf
                 <div class="form-grid">
                     <div class="field field-full">
@@ -51,9 +51,33 @@
                         @error('driver_name')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                     <div class="field">
-                        <label for="ticket_reference">Nomor tiket timbang / surat jalan <span class="optional">(opsional)</span></label>
-                        <input id="ticket_reference" name="ticket_reference" value="{{ old('ticket_reference') }}" maxlength="100" placeholder="Nomor pada tiket atau surat jalan">
+                        <label for="ticket_reference">Nomor tiket timbang / surat jalan <span class="optional">(opsional, isi sesuai foto)</span></label>
+                        <input id="ticket_reference" name="ticket_reference" value="{{ old('ticket_reference') }}" maxlength="100" placeholder="Salin nomor yang terlihat pada foto">
                         @error('ticket_reference')<small class="field-error">{{ $message }}</small>@enderror
+                    </div>
+                    <div class="field field-full">
+                        <label for="ticket_evidence">Foto tiket timbang / surat jalan <span class="required">*</span></label>
+                        <input id="ticket_evidence" name="ticket_evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
+                        <small class="form-hint">Pastikan nomor dan informasi pada dokumen terlihat jelas.</small>
+                        @error('ticket_evidence')<small class="field-error">{{ $message }}</small>@enderror
+                    </div>
+                    <div class="field field-full">
+                        <label for="departure_evidence">Foto muatan sebelum berangkat <span class="required">*</span></label>
+                        <input id="departure_evidence" name="departure_evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
+                        <small class="form-hint">Ambil foto muatan sebelum kendaraan meninggalkan lokasi muat.</small>
+                        @error('departure_evidence')<small class="field-error">{{ $message }}</small>@enderror
+                    </div>
+                    <div class="field field-full">
+                        <label for="arrival_evidence">Foto setelah tiba di tujuan <span class="required">*</span></label>
+                        <input id="arrival_evidence" name="arrival_evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
+                        <small class="form-hint">Ambil foto kendaraan dan muatan saat tiba di lokasi bongkar, sebelum muatan diturunkan.</small>
+                        @error('arrival_evidence')<small class="field-error">{{ $message }}</small>@enderror
+                    </div>
+                    <div class="field field-full">
+                        <label for="unloading_evidence">Foto setelah muatan dibongkar / diserahkan <span class="required">*</span></label>
+                        <input id="unloading_evidence" name="unloading_evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
+                        <small class="form-hint">Ambil setelah muatan diterima konsumen atau saat bak kendaraan terlihat kosong.</small>
+                        @error('unloading_evidence')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                     <div class="field">
                         <label for="loaded_quantity">Jumlah muat <span class="required">*</span></label>
@@ -72,6 +96,7 @@
                         @error('note')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                 </div>
+                <p class="form-hint">Keempat foto di atas wajib diunggah sebelum catatan perjalanan dapat dikirim. Format JPG, PNG, atau WebP, maksimal 5 MB per foto.</p>
                 <div class="form-actions">
                     <a class="button button-quiet" href="{{ route('deliveries.index') }}">Batal</a>
                     <button class="button button-primary" type="submit">Kirim catatan <span>→</span></button>
