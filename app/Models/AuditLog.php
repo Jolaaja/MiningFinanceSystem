@@ -14,6 +14,8 @@ class AuditLog extends Model
     public function eventLabel(): string
     {
         return match ($this->event) {
+            'delivery.started' => 'Perjalanan muat-bongkar dimulai',
+            'delivery.arrived' => 'Foto kedatangan muat-bongkar dicatat',
             'monthly_budget.created' => 'Anggaran kategori dibuat',
             'monthly_budget.updated' => 'Anggaran kategori diperbarui',
             'delivery.submitted' => 'Catatan muat-bongkar dikirim',

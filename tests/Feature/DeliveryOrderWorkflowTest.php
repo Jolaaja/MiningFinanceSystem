@@ -33,9 +33,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Foto tiket timbang / surat jalan')
             ->assertSee('Foto muatan sebelum berangkat')
-            ->assertSee('Foto setelah tiba di tujuan')
-            ->assertSee('Foto setelah muatan dibongkar / diserahkan')
-            ->assertSee('Keempat foto di atas wajib diunggah');
+            ->assertSee('Kamera langsung dan internet wajib digunakan');
 
         $this->post(route('delivery-orders.store'), [
             'customer_name' => 'Pelanggan Baru',
@@ -62,17 +60,41 @@ class DeliveryOrderWorkflowTest extends TestCase
             'unloaded_quantity' => 10,
             'ticket_reference' => 'SJ-778',
             'note' => 'Muatan sesuai surat jalan.',
-            ...$this->requiredDeliveryEvidence(),
+            ...$this->initialDeliveryEvidence(),
         ])->assertRedirect(route('deliveries.index'));
 
         $delivery = Delivery::query()->sole();
         $this->assertSame($owner->id, $delivery->submitted_by);
         $this->assertSame('B 1234 XYZ', $delivery->vehicle_plate);
         $this->assertSame('Muatan sesuai surat jalan.', $delivery->note);
+        $this->assertSame(Delivery::STATUS_IN_PROGRESS, $delivery->status);
         $this->assertNotNull($delivery->ticket_evidence_path);
         $this->assertNotNull($delivery->departure_evidence_path);
+        $this->assertNull($delivery->arrival_evidence_path);
+        $this->assertNull($delivery->unloading_evidence_path);
+        $this->assertNotNull($delivery->ticket_evidence_captured_at);
+        $this->assertNotNull($delivery->departure_evidence_captured_at);
+        Storage::disk('local')->assertExists([
+            $delivery->ticket_evidence_path,
+            $delivery->departure_evidence_path,
+        ]);
+        $this->actingAs($owner)
+            ->post(route('deliveries.arrival', $delivery), [
+                'arrival_evidence' => UploadedFile::fake()->image('saat-tiba.jpg'),
+            ])
+            ->assertRedirect(route('deliveries.index'));
+        $this->assertNotNull($delivery->fresh()->arrival_evidence_captured_at);
+        $this->assertSame(Delivery::STATUS_IN_PROGRESS, $delivery->fresh()->status);
+        $this->post(route('deliveries.complete', $delivery), [
+            'unloading_evidence' => UploadedFile::fake()->image('setelah-bongkar.jpg'),
+        ])->assertRedirect(route('deliveries.index'));
+
+        $delivery->refresh();
+        $this->assertSame(Delivery::STATUS_PENDING, $delivery->status);
         $this->assertNotNull($delivery->arrival_evidence_path);
         $this->assertNotNull($delivery->unloading_evidence_path);
+        $this->assertNotNull($delivery->unloading_evidence_captured_at);
+        $this->assertNotNull($delivery->arrival_evidence_path);
         Storage::disk('local')->assertExists([
             $delivery->ticket_evidence_path,
             $delivery->departure_evidence_path,
@@ -90,7 +112,10 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertSee('Lihat foto Saat tiba')
             ->assertSee('Lihat foto Setelah bongkar / serah terima');
 
-        $audit = AuditLog::query()->where('auditable_type', Delivery::class)->sole();
+        $audit = AuditLog::query()
+            ->where('auditable_type', Delivery::class)
+            ->where('event', 'delivery.started')
+            ->sole();
         $this->assertSame('Muatan sesuai surat jalan.', $audit->changes['note']['new']);
         $this->assertSame('SJ-778', $audit->changes['ticket_reference']['new']);
 
@@ -101,7 +126,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->assertSame(Delivery::STATUS_PENDING, $delivery->fresh()->status);
     }
 
-    public function test_delivery_submission_requires_all_four_evidence_photos(): void
+    public function test_starting_a_delivery_requires_ticket_and_departure_evidence(): void
     {
         Storage::fake('local');
         $operator = User::factory()->create(['role' => 'operator']);
@@ -120,8 +145,6 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertSessionHasErrors([
                 'ticket_evidence',
                 'departure_evidence',
-                'arrival_evidence',
-                'unloading_evidence',
             ]);
 
         $this->assertDatabaseCount('deliveries', 0);
@@ -143,7 +166,7 @@ class DeliveryOrderWorkflowTest extends TestCase
                 'loaded_quantity' => 12,
                 'unloaded_quantity' => 10,
                 'ticket_evidence' => UploadedFile::fake()->create('ticket.pdf', 100, 'application/pdf'),
-                ...array_diff_key($this->requiredDeliveryEvidence(), ['ticket_evidence' => true]),
+                'departure_evidence' => UploadedFile::fake()->image('sebelum-berangkat.jpg'),
             ])
             ->assertSessionHasErrors('ticket_evidence');
 
@@ -176,6 +199,77 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->actingAs($finance)
             ->get(route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => 'ticket']))
             ->assertOk();
+    }
+
+    public function test_finance_cannot_see_an_in_progress_delivery_or_its_evidence(): void
+    {
+        Storage::fake('local');
+        $operator = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $delivery = Delivery::factory()->for(DeliveryOrder::factory(), 'order')->create([
+            'submitted_by' => $operator->id,
+            'status' => Delivery::STATUS_IN_PROGRESS,
+            'vehicle_plate' => 'B 9921 TEST',
+        ]);
+        $evidencePath = UploadedFile::fake()
+            ->image('tiket.jpg')
+            ->store('deliveries/'.$delivery->id, 'local');
+        $delivery->update(['ticket_evidence_path' => $evidencePath]);
+        AuditLog::query()->create([
+            'actor_id' => $operator->id,
+            'event' => 'delivery.started',
+            'auditable_type' => $delivery->getMorphClass(),
+            'auditable_id' => $delivery->id,
+            'summary' => 'Perjalanan muat-bongkar dimulai',
+            'changes' => ['status' => ['old' => null, 'new' => Delivery::STATUS_IN_PROGRESS]],
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('deliveries.index'))
+            ->assertOk()
+            ->assertDontSee('B 9921 TEST');
+
+        $this->get(route('delivery-orders.show', $delivery->order))
+            ->assertOk()
+            ->assertDontSee('B 9921 TEST');
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('B 9921 TEST');
+
+        $this->get(route('audit-logs.index'))
+            ->assertOk()
+            ->assertDontSee('Perjalanan muat-bongkar dimulai');
+
+        $this->get(route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => 'ticket']))
+            ->assertNotFound();
+    }
+
+    public function test_delivery_cannot_skip_arrival_or_record_arrival_twice(): void
+    {
+        Storage::fake('local');
+        $operator = User::factory()->create(['role' => 'operator']);
+        $delivery = Delivery::factory()->for(DeliveryOrder::factory(), 'order')->create([
+            'submitted_by' => $operator->id,
+            'status' => Delivery::STATUS_IN_PROGRESS,
+        ]);
+
+        $this->actingAs($operator)
+            ->post(route('deliveries.complete', $delivery), [
+                'unloading_evidence' => UploadedFile::fake()->image('setelah-bongkar.jpg'),
+            ])
+            ->assertStatus(409);
+
+        $this->post(route('deliveries.arrival', $delivery), [
+            'arrival_evidence' => UploadedFile::fake()->image('saat-tiba.jpg'),
+        ])->assertRedirect(route('deliveries.index'));
+
+        $this->post(route('deliveries.arrival', $delivery), [
+            'arrival_evidence' => UploadedFile::fake()->image('saat-tiba-lagi.jpg'),
+        ])->assertStatus(409);
+
+        $this->assertSame(Delivery::STATUS_IN_PROGRESS, $delivery->fresh()->status);
+        $this->assertNull($delivery->fresh()->unloading_evidence_path);
     }
 
     public function test_finance_can_review_but_cannot_submit_field_deliveries(): void
@@ -218,11 +312,23 @@ class DeliveryOrderWorkflowTest extends TestCase
                 'loaded_quantity' => 12,
                 'unloaded_quantity' => 10,
                 'note' => 'Bongkar selesai.',
-                ...$this->requiredDeliveryEvidence(),
+                ...$this->initialDeliveryEvidence(),
             ])
             ->assertRedirect(route('deliveries.index'));
 
         $delivery = Delivery::query()->sole();
+        $this->assertSame(Delivery::STATUS_IN_PROGRESS, $delivery->status);
+        $this->assertSame(0, $finance->notifications()->count());
+        $this->actingAs($operator)
+            ->post(route('deliveries.arrival', $delivery), [
+                'arrival_evidence' => UploadedFile::fake()->image('saat-tiba.jpg'),
+            ])
+            ->assertRedirect(route('deliveries.index'));
+        $this->assertSame(0, $finance->notifications()->count());
+        $this->post(route('deliveries.complete', $delivery), [
+            'unloading_evidence' => UploadedFile::fake()->image('setelah-bongkar.jpg'),
+        ])->assertRedirect(route('deliveries.index'));
+
         $financeNotification = $finance->notifications()->sole();
         $this->assertSame(0, $admin->notifications()->count());
         $this->assertSame(0, $inactiveFinance->notifications()->count());
@@ -535,13 +641,11 @@ class DeliveryOrderWorkflowTest extends TestCase
     /**
      * @return array<string, UploadedFile>
      */
-    private function requiredDeliveryEvidence(): array
+    private function initialDeliveryEvidence(): array
     {
         return [
             'ticket_evidence' => UploadedFile::fake()->image('tiket.jpg'),
             'departure_evidence' => UploadedFile::fake()->image('sebelum-berangkat.jpg'),
-            'arrival_evidence' => UploadedFile::fake()->image('saat-tiba.jpg'),
-            'unloading_evidence' => UploadedFile::fake()->image('setelah-bongkar.jpg'),
         ];
     }
 }

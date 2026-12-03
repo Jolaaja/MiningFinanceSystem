@@ -10,6 +10,7 @@ Web app internal CV Nadia Karya Mandiri untuk pencatatan aktivitas alat berat, p
 - Keuangan menjadi satu-satunya role yang meninjau pengeluaran, aktivitas alat, dan muat-bongkar; mencatat pembayaran; serta mengelola anggaran, data unit/kategori, perawatan, dan riwayat audit. Keuangan juga dapat melihat laporan dan membuat pesanan.
 - Owner dapat melihat laporan usaha dan seluruh permintaan dana beserta buktinya secara read-only, membuat pesanan, dan mengirim catatan muat-bongkar; Owner tidak melihat rekening payout dan tidak dapat meninjau atau mencairkan dana maupun mengelola akun.
 - Operator berfokus pada input aktivitas alat, pengeluaran, dan catatan muat-bongkar. Formulir pengeluaran dan aktivitas alat juga tersedia bagi role lain; data aktivitas dan pengeluaran operator dibatasi pada pengajuannya sendiri.
+- Perjalanan muat-bongkar dicatat tiga tahap: tiket dan muatan sebelum berangkat, foto saat tiba, lalu foto setelah bongkar/serah terima. Kamera langsung dan koneksi internet diwajibkan di formulir; catatan baru muncul untuk Keuangan setelah keempat foto lengkap.
 - Input aktivitas unit dan pengeluaran dengan foto bukti. Jika bukti pengeluaran tidak tersedia, pengaju wajib menulis alasannya.
 - Pengajuan baru berstatus menunggu; keuangan dapat menyetujui atau menolak dengan catatan.
 - Pencarian dan filter pengeluaran/aktivitas berdasarkan kata kunci, status, unit, kategori, dan rentang tanggal; kondisi filter tetap dipertahankan saat berpindah halaman.
@@ -85,20 +86,32 @@ Pengujian otomatis memakai SQLite in-memory agar tidak menyentuh database kerja.
 - Uji pencatatan pembayaran, peringatan anggaran, koreksi pengajuan, dan akses riwayat audit dengan akun yang sesuai.
 - Untuk unit yang memakai hour meter, uji pembacaan awal/akhir, persetujuan aktivitas, pencatatan servis, dan jadwal servis berikutnya.
 - Pastikan tanggal shift lintas tengah malam mengikuti tanggal mulai shift.
-- Latih petugas keuangan untuk meninjau catatan yang menunggu dan menindaklanjuti catatan yang ditolak.
+- Latih Operator mengikuti tiga tahap bukti perjalanan dan Keuangan memeriksa empat foto beserta waktu penerimaan server.
 
 ## Kesiapan produksi dan backup
 
 - Atur `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` ke domain HTTPS, `SESSION_SECURE_COOKIE=true`, dan kredensial MySQL/MariaDB melalui panel hosting atau secret store. Jangan menyalin `.env` lokal ke repository.
 - Arahkan document root ke folder `public`; pastikan direktori `storage` dan `bootstrap/cache` dapat ditulis oleh aplikasi.
 - Bukti transaksi berada di `storage/app/private`; pastikan penyimpanan tersebut persisten dan aksesnya tidak dipublikasikan.
-- Jadwalkan backup database **dan** `storage/app/private`. Contoh backup manual MySQL (password diminta secara interaktif):
+- Backup aplikasi mengarsipkan database MySQL/MariaDB dan `storage/app/private`, mengenkripsi arsip dengan AES-256-GCM, mengirimnya melalui SFTP dengan verifikasi host ketat, lalu membersihkan backup berumur lebih dari 30 hari. Backup lokal terenkripsi disimpan di `storage/app/backups`; berkas SQL dan arsip sementara tidak terenkripsi dibersihkan setelah pembuatan.
+- Siapkan akun SFTP pada penyimpanan yang terpisah dari hosting aplikasi, buat direktori tujuan, pasang SSH public key untuk akun tersebut, dan simpan private key serta `known_hosts` yang sidik jarinya telah diverifikasi di server aplikasi. Batasi akses key dan direktori tujuan; jangan kirim private key atau encryption key melalui chat.
+- Buat kunci enkripsi 32 byte secara lokal dengan `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`. Simpan hasil 64 karakter tersebut di secret store aplikasi sebagai `BACKUP_ENCRYPTION_KEY`, dan simpan salinan pemulihannya secara terpisah dan aman. Kehilangan kunci ini membuat backup tidak dapat dibuka.
+- Isi secret berikut pada konfigurasi hosting (jangan commit nilainya): `BACKUP_ENCRYPTION_KEY`, `BACKUP_SFTP_HOST`, `BACKUP_SFTP_PORT`, `BACKUP_SFTP_USERNAME`, `BACKUP_SFTP_IDENTITY_FILE`, `BACKUP_SFTP_KNOWN_HOSTS_FILE`, dan `BACKUP_SFTP_REMOTE_PATH`. Bila executable tidak berada di `PATH`, atur juga `BACKUP_MYSQLDUMP_BINARY`, `BACKUP_MYSQL_BINARY`, dan `BACKUP_SFTP_BINARY`.
+- Jadwal Laravel berjalan setiap hari pukul 02.00 sesuai `APP_TIMEZONE`. Aktifkan cron hosting agar scheduler dipanggil setiap menit:
 
   ```sh
-  mysqldump -h HOST -u USER -p mining_finance_system > mining-finance-backup.sql
+  * * * * * cd /path/ke/aplikasi && php artisan schedule:run >> /dev/null 2>&1
   ```
 
-- Uji pemulihan backup di lingkungan terpisah sebelum mulai operasional. Backup yang belum pernah diuji pemulihannya belum bisa dianggap siap.
+- Setelah secret dan direktori SFTP disiapkan, uji `php artisan app:create-application-backup`. Perintah gagal dengan pesan yang jelas jika executable, izin, key, fingerprint host, database, atau koneksi SFTP belum siap. Periksa file terenkripsi di tujuan off-site serta `storage/logs/application-backup.log` setiap hari.
+- Sebelum go-live dan secara berkala, buat database uji kosong pada server MySQL yang terisolasi serta tentukan direktori bukti baru yang belum ada dan berada di luar `storage/app/private` maupun `public`. Jalankan:
+
+  ```sh
+  php artisan app:verify-application-backup storage/app/backups/application-backup-YYYYMMDD-HHMMSS.zip.enc --database=finance_restore_test --files=/path/terpisah/finance-evidence-restore
+  ```
+
+  Akun database aplikasi harus boleh membuat tabel di database uji. Perintah menolak database aktif dan direktori bukti yang sudah ada, lalu memulihkan kedua jenis data ke target terisolasi. Periksa hasilnya sebelum menghapus database dan direktori uji sesuai prosedur operasional.
+- Foto diambil dengan live camera API browser; halaman harus memakai HTTPS dan perangkat harus memberi izin kamera. Form tidak menyediakan pilihan galeri, tetapi browser tidak dapat membuktikan secara kriptografis bahwa gambar berasal dari kamera fisik atau diambil pada lokasi/waktu tertentu. Timestamp adalah waktu server menerima tahap, bukan bukti lokasi maupun waktu fisik pengambilan.
 - Setelah konfigurasi hosting siap, jalankan:
 
   ```sh

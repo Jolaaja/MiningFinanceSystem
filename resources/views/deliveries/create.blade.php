@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro">
-        <p class="muted">Isi satu catatan untuk setiap perjalanan. Gunakan satuan pesanan yang dipilih, lalu Keuangan akan memeriksa catatan ini.</p>
+        <p class="muted">Catat perjalanan secara bertahap. Hari ini ambil foto tiket dan muatan langsung dari kamera sebelum berangkat; setelah tiba dan selesai bongkar, kirim bukti tahap berikutnya.</p>
     </div>
 
     @if ($orders->isEmpty())
@@ -55,30 +55,18 @@
                         <input id="ticket_reference" name="ticket_reference" value="{{ old('ticket_reference') }}" maxlength="100" placeholder="Salin nomor yang terlihat pada foto">
                         @error('ticket_reference')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
-                    <div class="field field-full">
-                        <label for="ticket_evidence">Foto tiket timbang / surat jalan <span class="required">*</span></label>
-                        <input id="ticket_evidence" name="ticket_evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
-                        <small class="form-hint">Pastikan nomor dan informasi pada dokumen terlihat jelas.</small>
-                        @error('ticket_evidence')<small class="field-error">{{ $message }}</small>@enderror
-                    </div>
-                    <div class="field field-full">
-                        <label for="departure_evidence">Foto muatan sebelum berangkat <span class="required">*</span></label>
-                        <input id="departure_evidence" name="departure_evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
-                        <small class="form-hint">Ambil foto muatan sebelum kendaraan meninggalkan lokasi muat.</small>
-                        @error('departure_evidence')<small class="field-error">{{ $message }}</small>@enderror
-                    </div>
-                    <div class="field field-full">
-                        <label for="arrival_evidence">Foto setelah tiba di tujuan <span class="required">*</span></label>
-                        <input id="arrival_evidence" name="arrival_evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
-                        <small class="form-hint">Ambil foto kendaraan dan muatan saat tiba di lokasi bongkar, sebelum muatan diturunkan.</small>
-                        @error('arrival_evidence')<small class="field-error">{{ $message }}</small>@enderror
-                    </div>
-                    <div class="field field-full">
-                        <label for="unloading_evidence">Foto setelah muatan dibongkar / diserahkan <span class="required">*</span></label>
-                        <input id="unloading_evidence" name="unloading_evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
-                        <small class="form-hint">Ambil setelah muatan diterima konsumen atau saat bak kendaraan terlihat kosong.</small>
-                        @error('unloading_evidence')<small class="field-error">{{ $message }}</small>@enderror
-                    </div>
+                    <x-live-camera-capture
+                        name="ticket_evidence"
+                        id="ticket_evidence"
+                        label="Foto tiket timbang / surat jalan"
+                        hint="Pastikan nomor dan informasi pada dokumen terlihat jelas. Foto harus diambil melalui kamera di tahap ini."
+                    />
+                    <x-live-camera-capture
+                        name="departure_evidence"
+                        id="departure_evidence"
+                        label="Foto muatan sebelum berangkat"
+                        hint="Ambil sebelum kendaraan meninggalkan lokasi muat. Gunakan koneksi internet untuk mengirim tahap ini."
+                    />
                     <div class="field">
                         <label for="loaded_quantity">Jumlah muat <span class="required">*</span></label>
                         <input id="loaded_quantity" name="loaded_quantity" type="number" min="0.01" max="999999.99" step="0.01" value="{{ old('loaded_quantity', '1') }}" required>
@@ -96,10 +84,10 @@
                         @error('note')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                 </div>
-                <p class="form-hint">Keempat foto di atas wajib diunggah sebelum catatan perjalanan dapat dikirim. Format JPG, PNG, atau WebP, maksimal 5 MB per foto.</p>
+                <p class="form-hint">Kamera langsung dan internet wajib digunakan pada setiap tahap. Foto dari galeri tidak dapat dipilih melalui formulir. Waktu pencatatan mengikuti waktu server saat tahap dikirim; format JPG, maksimal 5 MB per foto.</p>
                 <div class="form-actions">
                     <a class="button button-quiet" href="{{ route('deliveries.index') }}">Batal</a>
-                    <button class="button button-primary" type="submit">Kirim catatan <span>→</span></button>
+                    <button class="button button-primary" type="submit">Mulai perjalanan <span>→</span></button>
                 </div>
             </form>
         </section>

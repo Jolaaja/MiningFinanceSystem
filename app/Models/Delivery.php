@@ -23,9 +23,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'revenue_amount',
     'ticket_reference',
     'ticket_evidence_path',
+    'ticket_evidence_captured_at',
     'departure_evidence_path',
+    'departure_evidence_captured_at',
     'arrival_evidence_path',
+    'arrival_evidence_captured_at',
     'unloading_evidence_path',
+    'unloading_evidence_captured_at',
     'note',
     'status',
     'reviewed_by',
@@ -34,6 +38,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class Delivery extends Model
 {
+    public const STATUS_IN_PROGRESS = 'in_progress';
+
     public const STATUS_PENDING = 'pending';
 
     public const STATUS_APPROVED = 'approved';
@@ -52,6 +58,10 @@ class Delivery extends Model
             'billable_quantity' => 'decimal:2',
             'unit_price' => 'integer',
             'revenue_amount' => 'integer',
+            'ticket_evidence_captured_at' => 'datetime',
+            'departure_evidence_captured_at' => 'datetime',
+            'arrival_evidence_captured_at' => 'datetime',
+            'unloading_evidence_captured_at' => 'datetime',
             'reviewed_at' => 'datetime',
         ];
     }

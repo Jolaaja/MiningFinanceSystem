@@ -181,6 +181,216 @@ document.querySelectorAll('form[data-meter-settings]').forEach((form) => {
     updateIntervalField();
 });
 
+document.querySelectorAll('[data-live-camera-capture]').forEach((field) => {
+    const video = field.querySelector('[data-camera-video]');
+    const image = field.querySelector('[data-camera-image]');
+    const fileInput = field.querySelector('[data-camera-file]');
+    const startButton = field.querySelector('[data-camera-start]');
+    const captureButton = field.querySelector('[data-camera-capture]');
+    const retakeButton = field.querySelector('[data-camera-retake]');
+    const feedback = field.querySelector('[data-camera-feedback]');
+    const errorMessage = field.querySelector('[data-camera-error]');
+
+    if (
+        !(video instanceof HTMLVideoElement)
+        || !(image instanceof HTMLImageElement)
+        || !(fileInput instanceof HTMLInputElement)
+        || !(startButton instanceof HTMLButtonElement)
+        || !(captureButton instanceof HTMLButtonElement)
+        || !(retakeButton instanceof HTMLButtonElement)
+        || !(feedback instanceof HTMLElement)
+        || !(errorMessage instanceof HTMLElement)
+    ) {
+        return;
+    }
+
+    let cameraStream = null;
+    let previewUrl = null;
+
+    const stopCamera = () => {
+        cameraStream?.getTracks().forEach((track) => track.stop());
+        cameraStream = null;
+        video.srcObject = null;
+    };
+
+    const showError = (message) => {
+        errorMessage.textContent = message;
+        errorMessage.hidden = false;
+        feedback.textContent = 'Foto belum siap dikirim.';
+    };
+
+    const clearError = () => {
+        errorMessage.textContent = '';
+        errorMessage.hidden = true;
+    };
+
+    const openCamera = async () => {
+        clearError();
+
+        if (!navigator.onLine) {
+            showError('Sambungkan ponsel ke internet sebelum membuka kamera dan mencatat tahap perjalanan.');
+            return;
+        }
+
+        if (!window.isSecureContext) {
+            showError('Kamera hanya dapat digunakan melalui HTTPS. Hubungi administrator untuk mengaktifkan koneksi aman.');
+            return;
+        }
+
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+            showError('Peramban ini tidak mendukung kamera langsung. Coba peramban terbaru pada ponsel.');
+            return;
+        }
+
+        try {
+            stopCamera();
+            cameraStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: 'environment' } },
+                audio: false,
+            });
+            video.srcObject = cameraStream;
+            video.hidden = false;
+            image.hidden = true;
+            captureButton.hidden = false;
+            captureButton.disabled = true;
+            startButton.hidden = true;
+            retakeButton.hidden = true;
+            await video.play();
+
+            if (video.videoWidth > 0) {
+                captureButton.disabled = false;
+            } else {
+                video.addEventListener('loadeddata', () => {
+                    captureButton.disabled = video.videoWidth === 0;
+                }, { once: true });
+            }
+        } catch (error) {
+            stopCamera();
+            video.hidden = true;
+            captureButton.hidden = true;
+            startButton.hidden = false;
+
+            if (error instanceof DOMException && error.name === 'NotAllowedError') {
+                showError('Izin kamera ditolak. Izinkan akses kamera di pengaturan peramban lalu coba lagi.');
+            } else if (error instanceof DOMException && error.name === 'NotFoundError') {
+                showError('Kamera tidak ditemukan pada perangkat ini.');
+            } else if (error instanceof DOMException && error.name === 'NotReadableError') {
+                showError('Kamera sedang digunakan aplikasi lain. Tutup aplikasi tersebut lalu coba lagi.');
+            } else {
+                showError('Kamera tidak dapat dibuka. Periksa izin dan koneksi HTTPS, lalu coba lagi.');
+                console.error('Kamera langsung tidak dapat dibuka.', error);
+            }
+        }
+    };
+
+    startButton.addEventListener('click', openCamera);
+    retakeButton.addEventListener('click', () => {
+        fileInput.value = '';
+        if (previewUrl) {
+            URL.revokeObjectURL(previewUrl);
+            previewUrl = null;
+        }
+
+        openCamera();
+    });
+
+    captureButton.addEventListener('click', () => {
+        clearError();
+
+        if (!cameraStream || video.videoWidth === 0 || video.videoHeight === 0) {
+            showError('Kamera belum siap. Tunggu gambar kamera tampil, lalu ambil foto lagi.');
+            return;
+        }
+
+        const maxDimension = 1920;
+        const scale = Math.min(1, maxDimension / Math.max(video.videoWidth, video.videoHeight));
+        const canvas = document.createElement('canvas');
+
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+
+        if (!navigator.onLine) {
+            showError('Koneksi internet terputus. Sambungkan kembali sebelum mengambil dan mengirim foto tahap ini.');
+            return;
+        }
+
+        const context = canvas.getContext('2d');
+
+        if (!context || typeof canvas.toBlob !== 'function') {
+            showError('Peramban tidak dapat menyiapkan foto kamera. Coba peramban terbaru pada ponsel.');
+            return;
+        }
+
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        captureButton.disabled = true;
+        canvas.toBlob((blob) => {
+            if (!blob) {
+                captureButton.disabled = false;
+                showError('Foto dari kamera tidak dapat disiapkan. Coba ambil ulang.');
+                return;
+            }
+
+            try {
+                const file = new File([blob], `${fileInput.name}-${Date.now()}.jpg`, {
+                    type: 'image/jpeg',
+                    lastModified: Date.now(),
+                });
+                const transfer = new DataTransfer();
+
+                transfer.items.add(file);
+                fileInput.files = transfer.files;
+                previewUrl = URL.createObjectURL(file);
+                image.src = previewUrl;
+                image.hidden = false;
+                video.hidden = true;
+                captureButton.hidden = true;
+                retakeButton.hidden = false;
+                feedback.textContent = 'Foto kamera siap dikirim saat perangkat tersambung ke internet.';
+                stopCamera();
+            } catch (error) {
+                captureButton.disabled = false;
+                showError('Peramban tidak dapat menyiapkan foto untuk dikirim. Coba peramban terbaru.');
+                console.error('Foto kamera tidak dapat dipersiapkan untuk pengiriman.', error);
+            }
+        }, 'image/jpeg', 0.85);
+    });
+
+    window.addEventListener('pagehide', stopCamera, { once: true });
+});
+
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+
+    if (!(form instanceof HTMLFormElement)) {
+        return;
+    }
+
+    const cameraFields = Array.from(form.querySelectorAll('[data-live-camera-capture]'));
+    const incompleteField = cameraFields.find((field) => {
+        const fileInput = field.querySelector('input[type="file"]');
+
+        return !(fileInput instanceof HTMLInputElement) || fileInput.files?.length !== 1;
+    });
+
+    if (!incompleteField && (navigator.onLine || cameraFields.length === 0)) {
+        return;
+    }
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const fieldToNotify = incompleteField || cameraFields[0];
+    const errorMessage = fieldToNotify?.querySelector('[data-camera-error]');
+
+    if (errorMessage instanceof HTMLElement) {
+        errorMessage.textContent = navigator.onLine
+            ? 'Foto wajib diambil langsung dengan kamera sebelum formulir dikirim.'
+            : 'Sambungkan ponsel ke internet sebelum mengirim bukti tahap perjalanan.';
+        errorMessage.hidden = false;
+    }
+
+    fieldToNotify?.querySelector('[data-camera-start]')?.focus();
+});
+
 document.addEventListener('submit', (event) => {
     const form = event.target;
     const submitter = event.submitter;

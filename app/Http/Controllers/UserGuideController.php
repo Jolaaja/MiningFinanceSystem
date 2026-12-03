@@ -16,8 +16,8 @@ class UserGuideController extends Controller
         $guide = match ($user->role) {
             'operator' => [
                 'roleLabel' => 'Operator lapangan',
-                'intro' => 'Catat pekerjaan dari ponsel saat kegiatan berlangsung. Foto bukti wajib disertakan untuk pengeluaran, aktivitas alat, perjalanan muat-bongkar, dan pertanggungjawaban dana.',
-                'notice' => 'Gunakan foto yang jelas dan terbaru. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang dengan bukti foto yang baru.',
+                'intro' => 'Catat pekerjaan dari ponsel saat kegiatan berlangsung. Untuk perjalanan, bukti wajib dikirim bertahap melalui kamera langsung saat berangkat, tiba, dan selesai bongkar.',
+                'notice' => 'Kamera dan internet wajib aktif pada setiap tahap. Foto dari galeri tidak tersedia. Waktu pada catatan adalah waktu server menerima tahap, bukan bukti lokasi atau waktu fisik pengambilan. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang dengan bukti foto yang baru.',
                 'steps' => [
                     [
                         'title' => 'Catat aktivitas alat',
@@ -37,7 +37,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Laporkan muat-bongkar',
-                        'description' => 'Pilih pesanan yang sesuai, isi nomor tiket bila tersedia, dan catat kendaraan serta jumlah muat-bongkar. Unggah empat foto wajib: tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah dibongkar atau diserahkan kepada konsumen.',
+                        'description' => 'Pilih pesanan dan isi data kendaraan. Mulai perjalanan dengan mengambil foto tiket/surat jalan dan muatan sebelum berangkat. Setelah tiba, buka Muat & bongkar lalu kirim foto saat tiba; setelah bongkar/serah terima, kirim foto terakhir. Keuangan baru menerima catatan setelah keempat foto lengkap.',
                         'links' => [
                             ['label' => 'Catat perjalanan', 'url' => route('deliveries.create')],
                             ['label' => 'Lihat perjalanan', 'url' => route('deliveries.index')],
@@ -64,12 +64,12 @@ class UserGuideController extends Controller
             ],
             'finance' => [
                 'roleLabel' => 'Keuangan',
-                'intro' => 'Gunakan daftar pengajuan untuk memeriksa bukti, memberi keputusan, mencatat pembayaran, dan menutup pertanggungjawaban dana.',
-                'notice' => 'Saat meminta perbaikan, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi. Pengajuan belum dihitung sebagai biaya disetujui sebelum diperiksa.',
+                'intro' => 'Gunakan daftar pengajuan untuk memeriksa bukti, memberi keputusan, mencatat pembayaran, dan menutup pertanggungjawaban dana. Catatan perjalanan baru muncul setelah Operator melengkapi empat foto.',
+                'notice' => 'Periksa foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah bongkar beserta waktu penerimaan yang dicatat server. Waktu ini tidak membuktikan lokasi atau waktu fisik pengambilan foto. Saat meminta perbaikan, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
                 'steps' => [
                     [
                         'title' => 'Periksa pengajuan yang masuk',
-                        'description' => 'Periksa tanggal, jumlah, unit, dan foto bukti. Setujui atau minta perbaikan dengan catatan yang mudah dipahami.',
+                        'description' => 'Untuk muat-bongkar, periksa empat foto dan waktu server pada setiap tahap. Perjalanan yang buktinya belum lengkap tidak ditampilkan untuk ditinjau. Setujui atau minta perbaikan dengan catatan yang mudah dipahami.',
                         'links' => [
                             ['label' => 'Pengeluaran', 'url' => route('expenses.index')],
                             ['label' => 'Aktivitas alat', 'url' => route('work-logs.index')],

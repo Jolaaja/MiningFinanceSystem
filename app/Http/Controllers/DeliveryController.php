@@ -23,27 +23,31 @@ use Throwable;
 class DeliveryController extends Controller
 {
     /**
-     * @var array<string, array{input: string, column: string, error: string}>
+     * @var array<string, array{input: string, column: string, captured_at: string, error: string}>
      */
     private const EVIDENCE_FIELDS = [
         'ticket' => [
             'input' => 'ticket_evidence',
             'column' => 'ticket_evidence_path',
+            'captured_at' => 'ticket_evidence_captured_at',
             'error' => 'Foto tiket timbang atau surat jalan gagal disimpan.',
         ],
         'departure' => [
             'input' => 'departure_evidence',
             'column' => 'departure_evidence_path',
+            'captured_at' => 'departure_evidence_captured_at',
             'error' => 'Foto muatan sebelum berangkat gagal disimpan.',
         ],
         'arrival' => [
             'input' => 'arrival_evidence',
             'column' => 'arrival_evidence_path',
+            'captured_at' => 'arrival_evidence_captured_at',
             'error' => 'Foto saat tiba di tujuan gagal disimpan.',
         ],
         'unloading' => [
             'input' => 'unloading_evidence',
             'column' => 'unloading_evidence_path',
+            'captured_at' => 'unloading_evidence_captured_at',
             'error' => 'Foto setelah muatan dibongkar atau diserahkan gagal disimpan.',
         ],
     ];
@@ -57,6 +61,7 @@ class DeliveryController extends Controller
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in([
+                Delivery::STATUS_IN_PROGRESS,
                 Delivery::STATUS_PENDING,
                 Delivery::STATUS_APPROVED,
                 Delivery::STATUS_REJECTED,
@@ -68,6 +73,10 @@ class DeliveryController extends Controller
         $deliveries = Delivery::query()
             ->with(['order', 'submitter', 'reviewer'])
             ->when(! $canViewAll, fn (Builder $query) => $query->where('submitted_by', $user->id))
+            ->when(
+                $user->canReviewFinance(),
+                fn (Builder $query) => $query->where('status', '!=', Delivery::STATUS_IN_PROGRESS),
+            )
             ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $pattern = '%'.$search.'%';
@@ -92,6 +101,7 @@ class DeliveryController extends Controller
             'filters' => $filters,
             'canReview' => $user->canReviewFinance(),
             'canViewAll' => $canViewAll,
+            'canSubmit' => $user->can('submit-deliveries'),
         ]);
     }
 
@@ -132,14 +142,10 @@ class DeliveryController extends Controller
             'ticket_reference' => ['nullable', 'string', 'max:100'],
             'ticket_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'departure_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'arrival_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'unloading_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'note' => ['nullable', 'string', 'max:1000'],
         ], [
             'ticket_evidence.required' => 'Foto tiket timbang atau surat jalan wajib diunggah.',
             'departure_evidence.required' => 'Foto kondisi muatan sebelum berangkat wajib diunggah.',
-            'arrival_evidence.required' => 'Foto saat kendaraan tiba di tujuan wajib diunggah.',
-            'unloading_evidence.required' => 'Foto setelah muatan dibongkar atau diserahkan wajib diunggah.',
         ]);
 
         /** @var User $user */
@@ -182,28 +188,20 @@ class DeliveryController extends Controller
                     'note' => filled($validated['note'] ?? null)
                         ? trim($validated['note'])
                         : null,
-                    'status' => Delivery::STATUS_PENDING,
+                    'status' => Delivery::STATUS_IN_PROGRESS,
                 ]);
-                $evidencePaths = [];
-
-                foreach (self::EVIDENCE_FIELDS as $evidenceField) {
-                    $path = $request->file($evidenceField['input'])->store('deliveries/'.$delivery->id, 'local');
-
-                    if (! is_string($path)) {
-                        throw new RuntimeException($evidenceField['error']);
-                    }
-
-                    $storedEvidencePaths[] = $path;
-                    $evidencePaths[$evidenceField['column']] = $path;
-                }
-
-                $delivery->update($evidencePaths);
+                $delivery->update($this->storeEvidenceUploads(
+                    $request,
+                    $delivery,
+                    ['ticket', 'departure'],
+                    $storedEvidencePaths,
+                ));
 
                 $this->auditTrail->record(
                     $user,
-                    'delivery.submitted',
+                    'delivery.started',
                     $delivery,
-                    'Catatan muat-bongkar dikirim',
+                    'Perjalanan muat-bongkar dimulai',
                     [
                         'delivery_order_id' => ['old' => null, 'new' => $order->id],
                         'delivery_date' => ['old' => null, 'new' => $delivery->delivery_date->toDateString()],
@@ -213,7 +211,115 @@ class DeliveryController extends Controller
                         'unloaded_quantity' => ['old' => null, 'new' => $delivery->unloaded_quantity],
                         'quantity_unit' => ['old' => null, 'new' => $delivery->quantity_unit],
                         'ticket_reference' => ['old' => null, 'new' => $delivery->ticket_reference],
+                        'status' => ['old' => null, 'new' => $delivery->status],
+                        'ticket_evidence_captured_at' => [
+                            'old' => null,
+                            'new' => $delivery->ticket_evidence_captured_at?->toIso8601String(),
+                        ],
+                        'departure_evidence_captured_at' => [
+                            'old' => null,
+                            'new' => $delivery->departure_evidence_captured_at?->toIso8601String(),
+                        ],
                         'note' => ['old' => null, 'new' => $delivery->note],
+                    ],
+                );
+            });
+        } catch (Throwable $exception) {
+            $this->deleteStoredEvidence($storedEvidencePaths);
+
+            throw $exception;
+        }
+
+        return redirect()->route('deliveries.index')
+            ->with('success', 'Perjalanan dimulai. Catat foto kedatangan setelah kendaraan tiba di tujuan.');
+    }
+
+    public function recordArrival(Request $request, Delivery $delivery): RedirectResponse
+    {
+        $request->validate([
+            'arrival_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], [
+            'arrival_evidence.required' => 'Foto saat kendaraan tiba di tujuan wajib diambil dan dikirim.',
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+        $storedEvidencePaths = [];
+
+        try {
+            DB::transaction(function () use ($request, $delivery, $user, &$storedEvidencePaths): void {
+                $lockedDelivery = Delivery::query()->lockForUpdate()->findOrFail($delivery->id);
+                $this->ensureCanUpdateInProgress($lockedDelivery, $user);
+                abort_if($lockedDelivery->arrival_evidence_path !== null, 409);
+
+                $lockedDelivery->update($this->storeEvidenceUploads(
+                    $request,
+                    $lockedDelivery,
+                    ['arrival'],
+                    $storedEvidencePaths,
+                ));
+                $this->auditTrail->record(
+                    $user,
+                    'delivery.arrived',
+                    $lockedDelivery,
+                    'Foto kedatangan di tujuan dicatat',
+                    [
+                        'arrival_evidence_captured_at' => [
+                            'old' => null,
+                            'new' => $lockedDelivery->arrival_evidence_captured_at?->toIso8601String(),
+                        ],
+                    ],
+                );
+            });
+        } catch (Throwable $exception) {
+            $this->deleteStoredEvidence($storedEvidencePaths);
+
+            throw $exception;
+        }
+
+        return redirect()->route('deliveries.index')
+            ->with('success', 'Foto kedatangan dicatat. Setelah muatan dibongkar atau diserahkan, kirim foto tahap terakhir.');
+    }
+
+    public function complete(Request $request, Delivery $delivery): RedirectResponse
+    {
+        $request->validate([
+            'unloading_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], [
+            'unloading_evidence.required' => 'Foto setelah muatan dibongkar atau diserahkan wajib diambil dan dikirim.',
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+        $storedEvidencePaths = [];
+
+        try {
+            DB::transaction(function () use ($request, $delivery, $user, &$storedEvidencePaths): void {
+                $lockedDelivery = Delivery::query()->lockForUpdate()->findOrFail($delivery->id);
+                $this->ensureCanUpdateInProgress($lockedDelivery, $user);
+                abort_if($lockedDelivery->arrival_evidence_path === null, 409);
+                abort_if($lockedDelivery->unloading_evidence_path !== null, 409);
+
+                $evidenceChanges = $this->storeEvidenceUploads(
+                    $request,
+                    $lockedDelivery,
+                    ['unloading'],
+                    $storedEvidencePaths,
+                );
+                $evidenceChanges['status'] = Delivery::STATUS_PENDING;
+                $lockedDelivery->update($evidenceChanges);
+
+                $this->auditTrail->record(
+                    $user,
+                    'delivery.submitted',
+                    $lockedDelivery,
+                    'Perjalanan selesai dan dikirim ke Keuangan',
+                    [
+                        'status' => ['old' => Delivery::STATUS_IN_PROGRESS, 'new' => Delivery::STATUS_PENDING],
+                        'unloading_evidence_captured_at' => [
+                            'old' => null,
+                            'new' => $lockedDelivery->unloading_evidence_captured_at?->toIso8601String(),
+                        ],
                     ],
                 );
 
@@ -224,21 +330,17 @@ class DeliveryController extends Controller
 
                 Notification::send(
                     $financeUsers,
-                    SubmissionNotification::deliverySubmitted($delivery->load('order'), $user->name),
+                    SubmissionNotification::deliverySubmitted($lockedDelivery->load('order'), $user->name),
                 );
             });
         } catch (Throwable $exception) {
-            foreach ($storedEvidencePaths as $path) {
-                if (! Storage::disk('local')->delete($path)) {
-                    report(new RuntimeException('Foto bukti muat-bongkar gagal dibersihkan setelah pengajuan dibatalkan.'));
-                }
-            }
+            $this->deleteStoredEvidence($storedEvidencePaths);
 
             throw $exception;
         }
 
         return redirect()->route('deliveries.index')
-            ->with('success', 'Catatan muat-bongkar dikirim ke Keuangan untuk diperiksa.');
+            ->with('success', 'Empat foto perjalanan lengkap. Catatan sudah dikirim ke Keuangan untuk diperiksa.');
     }
 
     public function evidence(Request $request, Delivery $delivery, string $evidenceType): BinaryFileResponse
@@ -250,6 +352,12 @@ class DeliveryController extends Controller
         /** @var User $user */
         $user = $request->user();
         abort_unless($user->canViewAllOperations() || $user->id === $delivery->submitted_by, 404);
+        abort_unless(
+            ! $user->canReviewFinance()
+                || $delivery->status !== Delivery::STATUS_IN_PROGRESS
+                || $delivery->submitted_by === $user->id,
+            404,
+        );
         abort_unless(str_starts_with($evidencePath, 'deliveries/'.$delivery->id.'/'), 404);
 
         $disk = Storage::disk('local');
@@ -352,6 +460,54 @@ class DeliveryController extends Controller
             ->with('success', $validated['status'] === Delivery::STATUS_APPROVED
                 ? 'Catatan disetujui dan nilai pemasukan diperbarui.'
                 : 'Catatan ditolak. Pengirim akan menerima alasan perbaikan.');
+    }
+
+    /**
+     * @param  list<string>  $evidenceTypes
+     * @param  list<string>  $storedPaths
+     * @return array<string, mixed>
+     */
+    private function storeEvidenceUploads(
+        Request $request,
+        Delivery $delivery,
+        array $evidenceTypes,
+        array &$storedPaths,
+    ): array {
+        $changes = [];
+        $capturedAt = now();
+
+        foreach ($evidenceTypes as $evidenceType) {
+            $evidenceField = self::EVIDENCE_FIELDS[$evidenceType];
+            $path = $request->file($evidenceField['input'])->store('deliveries/'.$delivery->id, 'local');
+
+            if (! is_string($path)) {
+                throw new RuntimeException($evidenceField['error']);
+            }
+
+            $storedPaths[] = $path;
+            $changes[$evidenceField['column']] = $path;
+            $changes[$evidenceField['captured_at']] = $capturedAt;
+        }
+
+        return $changes;
+    }
+
+    /**
+     * @param  list<string>  $storedPaths
+     */
+    private function deleteStoredEvidence(array $storedPaths): void
+    {
+        foreach ($storedPaths as $path) {
+            if (! Storage::disk('local')->delete($path)) {
+                report(new RuntimeException('Foto bukti muat-bongkar gagal dibersihkan setelah pengajuan dibatalkan.'));
+            }
+        }
+    }
+
+    private function ensureCanUpdateInProgress(Delivery $delivery, User $user): void
+    {
+        abort_unless($delivery->submitted_by === $user->id, 404);
+        abort_unless($delivery->status === Delivery::STATUS_IN_PROGRESS, 409);
     }
 
     private function quantityInHundredths(string|int|float|null $quantity): int

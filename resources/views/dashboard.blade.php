@@ -133,7 +133,7 @@
                                     <h2>{{ $delivery->order->customer_name }} · {{ $delivery->vehicle_plate }}</h2>
                                     <p class="muted">{{ $delivery->order->material_name }} · {{ $delivery->delivery_date->format('d M Y') }} · {{ $delivery->submitter->name }}</p>
                                 </div>
-                                <span class="badge badge-{{ $delivery->status }}">{{ ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Perlu diperbaiki'][$delivery->status] }}</span>
+                                <span class="badge badge-{{ $delivery->status }}">{{ ['in_progress' => 'Dalam perjalanan', 'pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Perlu diperbaiki'][$delivery->status] }}</span>
                             </div>
                             <div class="order-metrics">
                                 <div><span>Muat</span><strong>{{ number_format((float) $delivery->loaded_quantity, 2, ',', '.') }} {{ $delivery->order->unitLabel() }}</strong></div>

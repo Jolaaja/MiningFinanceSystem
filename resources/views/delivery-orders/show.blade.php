@@ -65,7 +65,7 @@
                             <td>{{ $delivery->driver_name }}<small>Dicatat {{ $delivery->submitter?->name ?? 'akun dihapus' }}</small></td>
                             <td>{{ number_format((float) $delivery->loaded_quantity, 2, ',', '.') }} {{ $order->unitLabel() }}</td>
                             <td>{{ number_format((float) $delivery->unloaded_quantity, 2, ',', '.') }} {{ $order->unitLabel() }}</td>
-                            <td><span class="badge badge-{{ $delivery->status }}">{{ ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'][$delivery->status] }}</span>@if ($delivery->review_note)<small class="review-note">{{ $delivery->review_note }}</small>@endif</td>
+                            <td><span class="badge badge-{{ $delivery->status }}">{{ ['in_progress' => 'Dalam perjalanan', 'pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'][$delivery->status] }}</span>@if ($delivery->review_note)<small class="review-note">{{ $delivery->review_note }}</small>@endif</td>
                             @if ($canViewFinancials)
                                 <td class="amount">{{ $delivery->status === 'approved' ? 'Rp '.number_format($delivery->revenue_amount, 0, ',', '.') : '-' }}</td>
                             @endif

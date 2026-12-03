@@ -32,7 +32,11 @@ class DashboardController extends Controller
         $workLogs = WorkLog::query()
             ->when(! $canViewAll, fn (Builder $query) => $query->where('user_id', $user->id));
         $deliveries = Delivery::query()
-            ->when(! $canViewAll, fn (Builder $query) => $query->where('submitted_by', $user->id));
+            ->when(! $canViewAll, fn (Builder $query) => $query->where('submitted_by', $user->id))
+            ->when(
+                $user->canReviewFinance(),
+                fn (Builder $query) => $query->where('status', '!=', Delivery::STATUS_IN_PROGRESS),
+            );
         $monthExpenses = (clone $expenses)->whereBetween('expense_date', [
             now()->startOfMonth()->toDateString(),
             now()->endOfMonth()->toDateString(),

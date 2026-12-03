@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Satu baris untuk setiap perjalanan kendaraan. Catatan yang dikirim menunggu pemeriksaan keuangan.</p>
+        <p class="muted">Catat bukti perjalanan saat berangkat, tiba, lalu selesai bongkar. Keuangan baru menerima catatan setelah keempat foto lengkap.</p>
         @can('submit-deliveries')
             <a class="button button-primary" href="{{ route('deliveries.create') }}">＋ Catat perjalanan</a>
         @endcan
@@ -21,6 +21,7 @@
                 <label for="delivery-status">Status</label>
                 <select id="delivery-status" name="status">
                     <option value="">Semua status</option>
+                    <option value="in_progress" @selected(($filters['status'] ?? '') === 'in_progress')>Dalam perjalanan</option>
                     <option value="pending" @selected(($filters['status'] ?? '') === 'pending')>Menunggu</option>
                     <option value="approved" @selected(($filters['status'] ?? '') === 'approved')>Disetujui</option>
                     <option value="rejected" @selected(($filters['status'] ?? '') === 'rejected')>Ditolak</option>
@@ -42,7 +43,7 @@
                         <h2>{{ $delivery->vehicle_plate }} <span class="muted">· {{ $delivery->driver_name }}</span></h2>
                         <p class="muted">{{ $delivery->order->customer_name }} · {{ $delivery->order->material_name }} · Dicatat {{ $delivery->submitter?->name ?? 'akun dihapus' }}</p>
                     </div>
-                    <span class="badge badge-{{ $delivery->status }}">{{ ['pending' => 'Menunggu pemeriksaan Keuangan', 'approved' => 'Disetujui', 'rejected' => 'Perlu diperbaiki'][$delivery->status] }}</span>
+                    <span class="badge badge-{{ $delivery->status }}">{{ ['in_progress' => 'Dalam perjalanan · bukti belum lengkap', 'pending' => 'Menunggu pemeriksaan Keuangan', 'approved' => 'Disetujui', 'rejected' => 'Perlu diperbaiki'][$delivery->status] }}</span>
                 </div>
 
                 <div class="order-metrics">
@@ -56,17 +57,22 @@
                     @endif
                 </div>
                 @php($evidenceLinks = [
-                    'ticket_evidence_path' => ['type' => 'ticket', 'label' => 'Tiket / surat jalan'],
-                    'departure_evidence_path' => ['type' => 'departure', 'label' => 'Sebelum berangkat'],
-                    'arrival_evidence_path' => ['type' => 'arrival', 'label' => 'Saat tiba'],
-                    'unloading_evidence_path' => ['type' => 'unloading', 'label' => 'Setelah bongkar / serah terima'],
+                    'ticket_evidence_path' => ['type' => 'ticket', 'label' => 'Tiket / surat jalan', 'captured_at' => 'ticket_evidence_captured_at'],
+                    'departure_evidence_path' => ['type' => 'departure', 'label' => 'Sebelum berangkat', 'captured_at' => 'departure_evidence_captured_at'],
+                    'arrival_evidence_path' => ['type' => 'arrival', 'label' => 'Saat tiba', 'captured_at' => 'arrival_evidence_captured_at'],
+                    'unloading_evidence_path' => ['type' => 'unloading', 'label' => 'Setelah bongkar / serah terima', 'captured_at' => 'unloading_evidence_captured_at'],
                 ])
                 <div class="action-row" aria-label="Foto bukti perjalanan">
                     @php($hasEvidence = false)
                     @foreach ($evidenceLinks as $column => $evidence)
                         @if ($delivery->{$column})
                             @php($hasEvidence = true)
-                            <a class="button button-secondary button-small" href="{{ route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => $evidence['type']]) }}" target="_blank" rel="noopener">Lihat foto {{ $evidence['label'] }} →</a>
+                            <span>
+                                <a class="button button-secondary button-small" href="{{ route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => $evidence['type']]) }}" target="_blank" rel="noopener">Lihat foto {{ $evidence['label'] }} →</a>
+                                @if ($delivery->{$evidence['captured_at']})
+                                    <small class="form-hint">Waktu server: {{ $delivery->{$evidence['captured_at']}->format('d M Y, H:i') }}</small>
+                                @endif
+                            </span>
                         @endif
                     @endforeach
                     @unless ($hasEvidence)
@@ -80,6 +86,38 @@
                     <div class="alert {{ $delivery->status === 'rejected' ? 'alert-error' : 'alert-info' }}" role="status">
                         <strong>Catatan Keuangan</strong><p>{{ $delivery->review_note }}</p>
                     </div>
+                @endif
+
+                @if ($delivery->status === 'in_progress' && $delivery->submitted_by === auth()->id())
+                    @if (! $delivery->arrival_evidence_path)
+                        <form method="POST" action="{{ route('deliveries.arrival', $delivery) }}" enctype="multipart/form-data" class="form-stack">
+                            @csrf
+                            <h3>Langkah 2 · Saat tiba di tujuan</h3>
+                            <x-live-camera-capture
+                                name="arrival_evidence"
+                                id="arrival_evidence_{{ $delivery->id }}"
+                                label="Foto kendaraan dan muatan saat tiba"
+                                hint="Ambil sebelum muatan dibongkar. Pastikan koneksi internet aktif saat mengirim."
+                            />
+                            <div class="form-actions">
+                                <button class="button button-primary" type="submit">Catat kedatangan <span>→</span></button>
+                            </div>
+                        </form>
+                    @elseif (! $delivery->unloading_evidence_path)
+                        <form method="POST" action="{{ route('deliveries.complete', $delivery) }}" enctype="multipart/form-data" class="form-stack">
+                            @csrf
+                            <h3>Langkah 3 · Setelah bongkar / serah terima</h3>
+                            <x-live-camera-capture
+                                name="unloading_evidence"
+                                id="unloading_evidence_{{ $delivery->id }}"
+                                label="Foto setelah muatan dibongkar atau diserahkan"
+                                hint="Ambil setelah muatan diterima atau saat bak kendaraan terlihat kosong. Pastikan koneksi internet aktif; Keuangan menerima catatan setelah tahap ini."
+                            />
+                            <div class="form-actions">
+                                <button class="button button-primary" type="submit">Kirim ke Keuangan <span>→</span></button>
+                            </div>
+                        </form>
+                    @endif
                 @endif
 
                 @if ($canReview && $delivery->status === 'pending')
@@ -111,7 +149,7 @@
             <div class="panel empty-state">
                 <span>▤</span>
                 <strong>{{ ! empty($filters['q']) || ! empty($filters['status']) ? 'Tidak ada catatan yang cocok' : 'Belum ada catatan perjalanan' }}</strong>
-                <p>{{ $canViewAll ? 'Catatan muat-bongkar akan tampil di sini setelah dikirim.' : 'Catat perjalanan pertama melalui formulir singkat dari HP.' }}</p>
+                <p>{{ $canViewAll ? 'Catatan muat-bongkar akan tampil setelah Operator melengkapi empat foto perjalanan.' : 'Catat perjalanan pertama melalui formulir bertahap dari HP.' }}</p>
                 @if (empty($filters['q']) && empty($filters['status']))
                     @can('submit-deliveries')
                     <a class="button button-primary" href="{{ route('deliveries.create') }}">Catat perjalanan pertama</a>

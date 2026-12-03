@@ -146,6 +146,10 @@ class DeliveryOrderController extends Controller
         return view('delivery-orders.show', [
             'order' => $deliveryOrder->load('creator'),
             'deliveries' => $deliveryOrder->deliveries()
+                ->when(
+                    $user->canReviewFinance(),
+                    fn (Builder $query) => $query->where('status', '!=', Delivery::STATUS_IN_PROGRESS),
+                )
                 ->with(['submitter', 'reviewer'])
                 ->latest('delivery_date')
                 ->latest('id')

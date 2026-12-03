@@ -525,6 +525,32 @@ select {
     gap: 9px;
 }
 
+.camera-preview {
+    display: grid;
+    min-height: 160px;
+    overflow: hidden;
+    place-items: center;
+    border: 1px solid #d9d8ce;
+    border-radius: 12px;
+    background: #172126;
+}
+
+.camera-preview video,
+.camera-preview img {
+    display: block;
+    width: 100%;
+    max-height: 360px;
+    object-fit: contain;
+}
+
+.live-camera-capture .action-row {
+    flex-wrap: wrap;
+}
+
+.live-camera-capture [hidden] {
+    display: none;
+}
+
 .button {
     min-height: 45px;
     display: inline-flex;
@@ -898,6 +924,7 @@ td.amount {
 }
 
 .badge-pending { color: #806235; background: #f4ecd8; }
+.badge-in_progress { color: #4a6570; background: #e0eaed; }
 .badge-approved { color: #32685b; background: #dcebe1; }
 .badge-rejected { color: #965b45; background: #f6e8df; }
 
@@ -3517,6 +3544,12 @@ html[data-theme="dark"] .badge-pending {
     border-color: #786947;
     color: #e4c992;
     background: #49412e;
+}
+
+html[data-theme="dark"] .badge-in_progress {
+    border-color: #4c6670;
+    color: #bfd4d9;
+    background: #30464d;
 }
 
 html[data-theme="dark"] .badge-approved {
