@@ -33,7 +33,8 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Foto tiket timbang / surat jalan')
             ->assertSee('Foto muatan sebelum berangkat')
-            ->assertSee('Kamera langsung dan internet wajib digunakan');
+            ->assertSee('Upload foto dari perangkat')
+            ->assertSee('upload file JPG, PNG, atau WebP maksimal 5 MB');
 
         $this->post(route('delivery-orders.store'), [
             'customer_name' => 'Pelanggan Baru',
@@ -78,6 +79,10 @@ class DeliveryOrderWorkflowTest extends TestCase
             $delivery->ticket_evidence_path,
             $delivery->departure_evidence_path,
         ]);
+        $this->get(route('deliveries.index'))
+            ->assertOk()
+            ->assertSee('Upload foto dari perangkat')
+            ->assertSee('Langkah 2 · Saat tiba di tujuan');
         $this->actingAs($owner)
             ->post(route('deliveries.arrival', $delivery), [
                 'arrival_evidence' => UploadedFile::fake()->image('saat-tiba.jpg'),
@@ -85,6 +90,10 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertRedirect(route('deliveries.index'));
         $this->assertNotNull($delivery->fresh()->arrival_evidence_captured_at);
         $this->assertSame(Delivery::STATUS_IN_PROGRESS, $delivery->fresh()->status);
+        $this->get(route('deliveries.index'))
+            ->assertOk()
+            ->assertSee('Upload foto dari perangkat')
+            ->assertSee('Langkah 3 · Setelah bongkar / serah terima');
         $this->post(route('deliveries.complete', $delivery), [
             'unloading_evidence' => UploadedFile::fake()->image('setelah-bongkar.jpg'),
         ])->assertRedirect(route('deliveries.index'));

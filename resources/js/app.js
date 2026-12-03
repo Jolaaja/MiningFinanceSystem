@@ -185,6 +185,7 @@ document.querySelectorAll('[data-live-camera-capture]').forEach((field) => {
     const video = field.querySelector('[data-camera-video]');
     const image = field.querySelector('[data-camera-image]');
     const fileInput = field.querySelector('[data-camera-file]');
+    const uploadButton = field.querySelector('[data-camera-upload]');
     const startButton = field.querySelector('[data-camera-start]');
     const captureButton = field.querySelector('[data-camera-capture]');
     const retakeButton = field.querySelector('[data-camera-retake]');
@@ -195,6 +196,7 @@ document.querySelectorAll('[data-live-camera-capture]').forEach((field) => {
         !(video instanceof HTMLVideoElement)
         || !(image instanceof HTMLImageElement)
         || !(fileInput instanceof HTMLInputElement)
+        || !(uploadButton instanceof HTMLButtonElement)
         || !(startButton instanceof HTMLButtonElement)
         || !(captureButton instanceof HTMLButtonElement)
         || !(retakeButton instanceof HTMLButtonElement)
@@ -213,6 +215,20 @@ document.querySelectorAll('[data-live-camera-capture]').forEach((field) => {
         video.srcObject = null;
     };
 
+    const releasePreview = () => {
+        if (previewUrl) {
+            URL.revokeObjectURL(previewUrl);
+            previewUrl = null;
+        }
+
+        image.removeAttribute('src');
+    };
+
+    const clearSelectedFile = () => {
+        fileInput.value = '';
+        releasePreview();
+    };
+
     const showError = (message) => {
         errorMessage.textContent = message;
         errorMessage.hidden = false;
@@ -226,6 +242,8 @@ document.querySelectorAll('[data-live-camera-capture]').forEach((field) => {
 
     const openCamera = async () => {
         clearError();
+        clearSelectedFile();
+        image.hidden = true;
 
         if (!navigator.onLine) {
             showError('Sambungkan ponsel ke internet sebelum membuka kamera dan mencatat tahap perjalanan.');
@@ -283,14 +301,46 @@ document.querySelectorAll('[data-live-camera-capture]').forEach((field) => {
         }
     };
 
-    startButton.addEventListener('click', openCamera);
-    retakeButton.addEventListener('click', () => {
-        fileInput.value = '';
-        if (previewUrl) {
-            URL.revokeObjectURL(previewUrl);
-            previewUrl = null;
+    uploadButton.addEventListener('click', () => {
+        fileInput.click();
+    });
+
+    fileInput.addEventListener('change', () => {
+        const selectedFile = fileInput.files?.[0];
+
+        if (!selectedFile) {
+            return;
         }
 
+        clearError();
+
+        const allowedImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
+
+        if (
+            (selectedFile.type !== '' && !allowedImageTypes.includes(selectedFile.type))
+            || selectedFile.size > 5 * 1024 * 1024
+        ) {
+            clearSelectedFile();
+            image.hidden = true;
+            showError('Pilih foto JPG, PNG, atau WebP dengan ukuran maksimal 5 MB.');
+            return;
+        }
+
+        stopCamera();
+        releasePreview();
+        previewUrl = URL.createObjectURL(selectedFile);
+        image.src = previewUrl;
+        image.hidden = false;
+        video.hidden = true;
+        captureButton.hidden = true;
+        retakeButton.hidden = true;
+        startButton.hidden = false;
+        feedback.textContent = 'File foto siap dikirim. Pastikan ponsel tersambung ke internet.';
+    });
+
+    startButton.addEventListener('click', openCamera);
+    retakeButton.addEventListener('click', () => {
+        clearSelectedFile();
         openCamera();
     });
 
@@ -383,12 +433,12 @@ document.addEventListener('submit', (event) => {
 
     if (errorMessage instanceof HTMLElement) {
         errorMessage.textContent = navigator.onLine
-            ? 'Foto wajib diambil langsung dengan kamera sebelum formulir dikirim.'
+            ? 'Pilih file foto dari perangkat atau gunakan kamera sebelum formulir dikirim.'
             : 'Sambungkan ponsel ke internet sebelum mengirim bukti tahap perjalanan.';
         errorMessage.hidden = false;
     }
 
-    fieldToNotify?.querySelector('[data-camera-start]')?.focus();
+    fieldToNotify?.querySelector('[data-camera-upload]')?.focus();
 });
 
 document.addEventListener('submit', (event) => {

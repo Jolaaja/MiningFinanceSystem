@@ -16,8 +16,8 @@ class UserGuideController extends Controller
         $guide = match ($user->role) {
             'operator' => [
                 'roleLabel' => 'Operator lapangan',
-                'intro' => 'Catat pekerjaan dari ponsel saat kegiatan berlangsung. Untuk perjalanan, bukti wajib dikirim bertahap melalui kamera langsung saat berangkat, tiba, dan selesai bongkar.',
-                'notice' => 'Kamera dan internet wajib aktif pada setiap tahap. Foto dari galeri tidak tersedia. Waktu pada catatan adalah waktu server menerima tahap, bukan bukti lokasi atau waktu fisik pengambilan. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang dengan bukti foto yang baru.',
+                'intro' => 'Catat pekerjaan dari ponsel saat kegiatan berlangsung. Untuk perjalanan, upload foto bertahap saat berangkat, tiba, dan selesai bongkar; gunakan kamera langsung atau pilih file foto dari perangkat.',
+                'notice' => 'Koneksi internet diperlukan untuk mengirim setiap tahap. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu pada catatan adalah waktu server menerima file, bukan bukti lokasi atau waktu pengambilan foto. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang dengan bukti foto yang baru.',
                 'steps' => [
                     [
                         'title' => 'Catat aktivitas alat',
@@ -37,7 +37,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Laporkan muat-bongkar',
-                        'description' => 'Pilih pesanan dan isi data kendaraan. Mulai perjalanan dengan mengambil foto tiket/surat jalan dan muatan sebelum berangkat. Setelah tiba, buka Muat & bongkar lalu kirim foto saat tiba; setelah bongkar/serah terima, kirim foto terakhir. Keuangan baru menerima catatan setelah keempat foto lengkap.',
+                        'description' => 'Pilih pesanan dan isi data kendaraan. Mulai perjalanan dengan mengambil atau mengupload foto tiket/surat jalan dan muatan sebelum berangkat. Setelah tiba, buka Muat & bongkar lalu kirim foto saat tiba; setelah bongkar/serah terima, kirim foto terakhir. Keuangan baru menerima catatan setelah keempat foto lengkap.',
                         'links' => [
                             ['label' => 'Catat perjalanan', 'url' => route('deliveries.create')],
                             ['label' => 'Lihat perjalanan', 'url' => route('deliveries.index')],
@@ -65,7 +65,7 @@ class UserGuideController extends Controller
             'finance' => [
                 'roleLabel' => 'Keuangan',
                 'intro' => 'Gunakan daftar pengajuan untuk memeriksa bukti, memberi keputusan, mencatat pembayaran, dan menutup pertanggungjawaban dana. Catatan perjalanan baru muncul setelah Operator melengkapi empat foto.',
-                'notice' => 'Periksa foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah bongkar beserta waktu penerimaan yang dicatat server. Waktu ini tidak membuktikan lokasi atau waktu fisik pengambilan foto. Saat meminta perbaikan, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
+                'notice' => 'Periksa foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah bongkar beserta waktu penerimaan yang dicatat server. Operator dapat mengambil foto langsung atau memilih file dari perangkat; waktu server hanya menunjukkan kapan file diterima, bukan kapan atau di mana foto diambil. Saat meminta perbaikan, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
                 'steps' => [
                     [
                         'title' => 'Periksa pengajuan yang masuk',
@@ -92,7 +92,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Jaga data operasional',
-                        'description' => 'Perbarui unit, kategori biaya, anggaran bulanan, dan jadwal servis agar pilihan di formulir tetap sesuai.',
+                        'description' => 'Perbarui unit, kategori biaya, anggaran bulanan, dan jadwal servis. Untuk banyak unit baru, unduh template CSV dari Data unit, unggah, periksa pratinjau, lalu konfirmasi import. Kode duplikat ditolak dan data lama tidak ditimpa.',
                         'links' => [
                             ['label' => 'Data unit', 'url' => route('equipment.index')],
                             ['label' => 'Kategori biaya', 'url' => route('expense-categories.index')],

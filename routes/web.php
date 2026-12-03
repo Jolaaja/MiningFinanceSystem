@@ -161,6 +161,12 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::middleware('can:review-finance')->group(function (): void {
         Route::get('/unit', [EquipmentController::class, 'index'])->name('equipment.index');
         Route::post('/unit', [EquipmentController::class, 'store'])->name('equipment.store');
+        Route::get('/unit/import-template', [EquipmentController::class, 'downloadImportTemplate'])
+            ->name('equipment.import-template');
+        Route::post('/unit/import/preview', [EquipmentController::class, 'previewImport'])
+            ->name('equipment.import.preview');
+        Route::post('/unit/import', [EquipmentController::class, 'importCsv'])
+            ->name('equipment.import');
         Route::patch('/unit/{equipment}', [EquipmentController::class, 'update'])->name('equipment.update');
         Route::get('/kategori-pengeluaran', [ExpenseCategoryController::class, 'index'])->name('expense-categories.index');
         Route::post('/kategori-pengeluaran', [ExpenseCategoryController::class, 'store'])->name('expense-categories.store');

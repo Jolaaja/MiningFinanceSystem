@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Catat bukti perjalanan saat berangkat, tiba, lalu selesai bongkar. Keuangan baru menerima catatan setelah keempat foto lengkap.</p>
+        <p class="muted">Catat bukti perjalanan saat berangkat, tiba, lalu selesai bongkar. Di setiap tahap, gunakan kamera atau upload file foto dari perangkat. Keuangan baru menerima catatan setelah keempat foto lengkap.</p>
         @can('submit-deliveries')
             <a class="button button-primary" href="{{ route('deliveries.create') }}">＋ Catat perjalanan</a>
         @endcan

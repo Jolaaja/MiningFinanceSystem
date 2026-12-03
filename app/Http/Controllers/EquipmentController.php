@@ -3,12 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Models\Equipment;
+use App\Models\User;
 use App\Services\AuditTrail;
+use App\Services\EquipmentCsvImportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EquipmentController extends Controller
 {
@@ -20,6 +27,108 @@ class EquipmentController extends Controller
             'equipment' => Equipment::query()->orderBy('code')->paginate(15),
             'types' => $this->types(),
         ]);
+    }
+
+    public function downloadImportTemplate(): StreamedResponse
+    {
+        return response()->streamDownload(static function (): void {
+            $stream = fopen('php://output', 'wb');
+
+            if ($stream === false) {
+                throw new RuntimeException('Template CSV tidak dapat dibuat.');
+            }
+
+            try {
+                fwrite($stream, "\xEF\xBB\xBF");
+                fputcsv($stream, EquipmentCsvImportService::HEADERS, ',', '"', '\\');
+            } finally {
+                fclose($stream);
+            }
+        }, 'template-unit.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function previewImport(Request $request, EquipmentCsvImportService $importer): View
+    {
+        $request->session()->forget('equipment_import_preview');
+
+        $request->validate([
+            'equipment_csv' => ['required', 'file', 'mimes:csv,txt', 'extensions:csv,txt', 'max:1024'],
+        ], [
+            'equipment_csv.required' => 'Pilih file CSV daftar unit.',
+            'equipment_csv.file' => 'File yang dipilih tidak dapat dibaca.',
+            'equipment_csv.mimes' => 'File harus berisi data CSV atau teks.',
+            'equipment_csv.extensions' => 'Gunakan ekstensi file .csv atau .txt.',
+            'equipment_csv.max' => 'Ukuran file maksimal 1 MB.',
+        ]);
+
+        $file = $request->file('equipment_csv');
+
+        if (! $file instanceof UploadedFile) {
+            throw new RuntimeException('File CSV tidak tersedia setelah validasi.');
+        }
+
+        $preview = $importer->preview($file, $this->types());
+        $previewToken = null;
+
+        if ($preview['can_import']) {
+            $previewToken = Str::random(40);
+
+            /** @var User $user */
+            $user = $request->user();
+            $request->session()->put('equipment_import_preview', [
+                'token' => $previewToken,
+                'user_id' => $user->id,
+                'expires_at' => now()->addMinutes(15)->timestamp,
+                'rows' => $preview['valid_rows'],
+            ]);
+        }
+
+        return view('equipment.import-preview', [
+            'previewRows' => $preview['rows'],
+            'generalErrors' => $preview['errors'],
+            'previewToken' => $previewToken,
+            'types' => $this->types(),
+        ]);
+    }
+
+    public function importCsv(Request $request, EquipmentCsvImportService $importer): RedirectResponse
+    {
+        $validated = $request->validate([
+            'preview_token' => ['required', 'string', 'size:40'],
+        ]);
+        $preview = $request->session()->get('equipment_import_preview');
+        $user = $request->user();
+
+        if (
+            ! is_array($preview)
+            || ! is_string($preview['token'] ?? null)
+            || ! hash_equals($preview['token'], $validated['preview_token'])
+            || ! is_numeric($preview['user_id'] ?? null)
+            || (int) $preview['user_id'] !== $user?->id
+            || ! is_numeric($preview['expires_at'] ?? null)
+            || (int) $preview['expires_at'] < now()->timestamp
+            || ! is_array($preview['rows'] ?? null)
+            || $preview['rows'] === []
+            || ! ($user instanceof User)
+        ) {
+            $request->session()->forget('equipment_import_preview');
+
+            return redirect()->route('equipment.index')
+                ->withErrors(['equipment_import' => 'Pratinjau import tidak berlaku atau sudah kedaluwarsa. Unggah file lagi.']);
+        }
+
+        try {
+            $importedCount = $importer->import($preview['rows'], $user);
+        } catch (ValidationException $exception) {
+            $request->session()->forget('equipment_import_preview');
+
+            return redirect()->route('equipment.index')->withErrors($exception->errors());
+        }
+
+        $request->session()->forget('equipment_import_preview');
+
+        return redirect()->route('equipment.index')
+            ->with('success', "{$importedCount} unit berhasil diimpor dari CSV.");
     }
 
     public function store(Request $request): RedirectResponse

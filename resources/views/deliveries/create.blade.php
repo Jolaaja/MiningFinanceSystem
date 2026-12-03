@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro">
-        <p class="muted">Catat perjalanan secara bertahap. Hari ini ambil foto tiket dan muatan langsung dari kamera sebelum berangkat; setelah tiba dan selesai bongkar, kirim bukti tahap berikutnya.</p>
+        <p class="muted">Catat perjalanan secara bertahap. Sebelum berangkat, ambil foto tiket dan muatan dengan kamera atau upload file foto dari perangkat; setelah tiba dan selesai bongkar, kirim bukti tahap berikutnya.</p>
     </div>
 
     @if ($orders->isEmpty())
@@ -59,13 +59,13 @@
                         name="ticket_evidence"
                         id="ticket_evidence"
                         label="Foto tiket timbang / surat jalan"
-                        hint="Pastikan nomor dan informasi pada dokumen terlihat jelas. Foto harus diambil melalui kamera di tahap ini."
+                        hint="Pastikan nomor dan informasi pada dokumen terlihat jelas. Gunakan kamera atau upload foto dokumen dari perangkat."
                     />
                     <x-live-camera-capture
                         name="departure_evidence"
                         id="departure_evidence"
                         label="Foto muatan sebelum berangkat"
-                        hint="Ambil sebelum kendaraan meninggalkan lokasi muat. Gunakan koneksi internet untuk mengirim tahap ini."
+                        hint="Foto kondisi muatan sebelum kendaraan meninggalkan lokasi muat. Gunakan kamera atau upload foto dari perangkat."
                     />
                     <div class="field">
                         <label for="loaded_quantity">Jumlah muat <span class="required">*</span></label>
@@ -84,7 +84,7 @@
                         @error('note')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                 </div>
-                <p class="form-hint">Kamera langsung dan internet wajib digunakan pada setiap tahap. Foto dari galeri tidak dapat dipilih melalui formulir. Waktu pencatatan mengikuti waktu server saat tahap dikirim; format JPG, maksimal 5 MB per foto.</p>
+                <p class="form-hint">Setiap tahap wajib memiliki foto dan koneksi internet untuk mengirimnya. Gunakan kamera langsung atau upload file JPG, PNG, atau WebP maksimal 5 MB. Waktu pencatatan mengikuti waktu server saat tahap dikirim.</p>
                 <div class="form-actions">
                     <a class="button button-quiet" href="{{ route('deliveries.index') }}">Batal</a>
                     <button class="button button-primary" type="submit">Mulai perjalanan <span>→</span></button>

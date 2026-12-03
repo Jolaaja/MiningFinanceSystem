@@ -10,7 +10,7 @@ Web app internal CV Nadia Karya Mandiri untuk pencatatan aktivitas alat berat, p
 - Keuangan menjadi satu-satunya role yang meninjau pengeluaran, aktivitas alat, dan muat-bongkar; mencatat pembayaran; serta mengelola anggaran, data unit/kategori, perawatan, dan riwayat audit. Keuangan juga dapat melihat laporan dan membuat pesanan.
 - Owner dapat melihat laporan usaha dan seluruh permintaan dana beserta buktinya secara read-only, membuat pesanan, dan mengirim catatan muat-bongkar; Owner tidak melihat rekening payout dan tidak dapat meninjau atau mencairkan dana maupun mengelola akun.
 - Operator berfokus pada input aktivitas alat, pengeluaran, dan catatan muat-bongkar. Formulir pengeluaran dan aktivitas alat juga tersedia bagi role lain; data aktivitas dan pengeluaran operator dibatasi pada pengajuannya sendiri.
-- Perjalanan muat-bongkar dicatat tiga tahap: tiket dan muatan sebelum berangkat, foto saat tiba, lalu foto setelah bongkar/serah terima. Kamera langsung dan koneksi internet diwajibkan di formulir; catatan baru muncul untuk Keuangan setelah keempat foto lengkap.
+- Perjalanan muat-bongkar dicatat tiga tahap: tiket dan muatan sebelum berangkat, foto saat tiba, lalu foto setelah bongkar/serah terima. Operator dapat menggunakan kamera langsung atau upload file foto JPG/PNG/WebP (maksimal 5 MB); koneksi internet diperlukan untuk mengirim setiap tahap. Catatan baru muncul untuk Keuangan setelah keempat foto lengkap.
 - Input aktivitas unit dan pengeluaran dengan foto bukti. Jika bukti pengeluaran tidak tersedia, pengaju wajib menulis alasannya.
 - Pengajuan baru berstatus menunggu; keuangan dapat menyetujui atau menolak dengan catatan.
 - Pencarian dan filter pengeluaran/aktivitas berdasarkan kata kunci, status, unit, kategori, dan rentang tanggal; kondisi filter tetap dipertahankan saat berpindah halaman.
@@ -20,6 +20,7 @@ Web app internal CV Nadia Karya Mandiri untuk pencatatan aktivitas alat berat, p
 - Aktivitas lintas tengah malam menggunakan tanggal mulai sebagai tanggal laporan dan menampilkan durasi serta tanggal selesai.
 - Data pengeluaran, aktivitas alat, dan muat-bongkar dibatasi untuk operator yang mengajukannya; Admin, Keuangan, dan Owner dapat melihat seluruh data operasional.
 - Data unit dan kategori dapat dinonaktifkan tanpa menghapus transaksi historis.
+- Keuangan dapat mengimpor daftar unit baru melalui CSV kompatibel Excel setelah memeriksa pratinjau; kode duplikat ditolak dan data unit lama tidak ditimpa.
 - Anggaran bulanan per kategori dibandingkan dengan pengeluaran yang disetujui; dashboard memberi peringatan saat realisasi mendekati atau melewati batas.
 - Pembayaran pengeluaran yang disetujui dicatat terpisah dari keputusan persetujuan, termasuk tanggal dan referensi pembayaran.
 - Operator dapat meminta dana sebelum berbelanja; hanya Keuangan yang menyetujui, mencatat pencairan transfer/tunai, dan memverifikasi pertanggungjawaban. Screenshot transfer dapat dilampirkan sebagai bukti pencairan. Bukti foto atau alasan tanpa foto wajib disertakan untuk pertanggungjawaban; sisa dana harus direkonsiliasi, sedangkan kelebihan biaya diajukan melalui penggantian biaya terpisah.
@@ -111,7 +112,7 @@ Pengujian otomatis memakai SQLite in-memory agar tidak menyentuh database kerja.
   ```
 
   Akun database aplikasi harus boleh membuat tabel di database uji. Perintah menolak database aktif dan direktori bukti yang sudah ada, lalu memulihkan kedua jenis data ke target terisolasi. Periksa hasilnya sebelum menghapus database dan direktori uji sesuai prosedur operasional.
-- Foto diambil dengan live camera API browser; halaman harus memakai HTTPS dan perangkat harus memberi izin kamera. Form tidak menyediakan pilihan galeri, tetapi browser tidak dapat membuktikan secara kriptografis bahwa gambar berasal dari kamera fisik atau diambil pada lokasi/waktu tertentu. Timestamp adalah waktu server menerima tahap, bukan bukti lokasi maupun waktu fisik pengambilan.
+- Kamera langsung memakai live camera API browser; halaman harus memakai HTTPS dan perangkat harus memberi izin kamera. Operator juga dapat memilih file foto dari perangkat, sehingga sumber dan waktu pengambilan foto tidak dapat dibuktikan secara kriptografis. Timestamp adalah waktu server menerima file, bukan bukti lokasi maupun waktu pengambilan.
 - Setelah konfigurasi hosting siap, jalankan:
 
   ```sh

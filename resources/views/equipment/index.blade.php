@@ -8,6 +8,26 @@
         <p class="muted">Daftarkan unit agar operator dapat menautkan aktivitas dan pengeluaran. Nonaktifkan unit daripada menghapusnya agar histori tetap utuh.</p>
         <a class="button button-secondary" href="{{ route('expense-categories.index') }}">Kelola kategori biaya</a>
     </div>
+    @if ($errors->has('equipment_import'))
+        <div class="alert alert-error" role="alert">{{ $errors->first('equipment_import') }}</div>
+    @endif
+    <section class="panel form-panel compact-panel">
+        <h3>Import daftar unit dari CSV</h3>
+        <p class="muted">Unduh template, isi data unit baru, lalu pratinjau sebelum menyimpan. Unit yang sudah ada tidak akan ditimpa; satu file maksimal 1 MB dan 200 baris.</p>
+        <p class="form-hint">Kolom jenis memakai kode dump_truck, excavator, loader, atau other. Isi uses_hour_meter dengan 1 atau 0; jika 1, interval servis wajib diisi. Hour meter berjalan dicatat melalui aktivitas, bukan import.</p>
+        <div class="action-row">
+            <a class="button button-secondary button-small" href="{{ route('equipment.import-template') }}">Unduh template CSV</a>
+        </div>
+        <form method="POST" action="{{ route('equipment.import.preview') }}" enctype="multipart/form-data" class="form-stack">
+            @csrf
+            <div class="field">
+                <label for="equipment_csv">File CSV daftar unit <span class="required">*</span></label>
+                <input id="equipment_csv" name="equipment_csv" type="file" accept=".csv,.txt,text/csv,text/plain" required>
+                @error('equipment_csv')<small class="field-error">{{ $message }}</small>@enderror
+            </div>
+            <div class="form-actions"><button class="button button-primary" type="submit">Pratinjau import <span>→</span></button></div>
+        </form>
+    </section>
     <section class="panel form-panel compact-panel">
         <h3>Tambah unit</h3>
         <form method="POST" action="{{ route('equipment.store') }}" class="form-stack" data-meter-settings>
