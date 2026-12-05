@@ -7,11 +7,15 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Arr;
 
 #[Fillable([
     'user_id',
     'expense_category_id',
     'equipment_id',
+    'driver_name',
+    'vehicle_type',
+    'vehicle_plate',
     'needed_by',
     'requested_amount',
     'purpose',
@@ -81,6 +85,15 @@ class FundRequest extends Model
     public function equipment(): BelongsTo
     {
         return $this->belongsTo(Equipment::class);
+    }
+
+    public function vehicleTypeLabel(): string
+    {
+        if ($this->vehicle_type === null) {
+            return 'Belum ditentukan';
+        }
+
+        return Arr::get(Delivery::vehicleTypes(), $this->vehicle_type, 'Belum ditentukan');
     }
 
     public function reviewer(): BelongsTo

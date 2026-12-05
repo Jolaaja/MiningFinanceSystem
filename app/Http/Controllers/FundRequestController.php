@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Delivery;
 use App\Models\Equipment;
 use App\Models\ExpenseCategory;
 use App\Models\FundRequest;
@@ -61,6 +62,10 @@ class FundRequestController extends Controller
                         ->where('purpose', 'like', $pattern)
                         ->orWhereHas('category', fn (Builder $categoryQuery) => $categoryQuery->where('name', 'like', $pattern));
 
+                    $searchQuery
+                        ->orWhere('driver_name', 'like', $pattern)
+                        ->orWhere('vehicle_plate', 'like', $pattern);
+
                     if ($canViewAll) {
                         $searchQuery->orWhereHas('requester', fn (Builder $requesterQuery) => $requesterQuery->where('name', 'like', $pattern));
                     }
@@ -90,6 +95,7 @@ class FundRequestController extends Controller
             'categories' => ExpenseCategory::query()->where('is_active', true)->orderBy('name')->get(),
             'equipmentOptions' => Equipment::query()->where('is_active', true)->orderBy('code')->get(),
             'hasPayoutBankAccount' => $request->user()->hasPayoutBankAccount(),
+            'vehicleTypes' => Delivery::vehicleTypes(),
         ]);
     }
 
@@ -109,7 +115,21 @@ class FundRequestController extends Controller
             'needed_by' => ['required', 'date', 'after_or_equal:today'],
             'requested_amount' => ['required', 'integer', 'min:1', 'max:999999999999'],
             'purpose' => ['required', 'string', 'max:2000'],
+            'driver_name' => ['nullable', 'required_with:vehicle_type,vehicle_plate', 'string', 'max:255'],
+            'vehicle_type' => [
+                'nullable',
+                'required_with:vehicle_plate',
+                'string',
+                Rule::in(array_keys(Delivery::vehicleTypes())),
+            ],
+            'vehicle_plate' => ['nullable', 'required_with:vehicle_type', 'string', 'max:32'],
         ]);
+        $validated['driver_name'] = filled($validated['driver_name'] ?? null)
+            ? trim($validated['driver_name'])
+            : null;
+        $validated['vehicle_plate'] = filled($validated['vehicle_plate'] ?? null)
+            ? mb_strtoupper(trim($validated['vehicle_plate']))
+            : null;
 
         /** @var User $user */
         $user = $request->user();
@@ -128,6 +148,9 @@ class FundRequestController extends Controller
                 [
                     'expense_category_id' => ['old' => null, 'new' => $fundRequest->expense_category_id],
                     'equipment_id' => ['old' => null, 'new' => $fundRequest->equipment_id],
+                    'driver_name' => ['old' => null, 'new' => $fundRequest->driver_name],
+                    'vehicle_type' => ['old' => null, 'new' => $fundRequest->vehicle_type],
+                    'vehicle_plate' => ['old' => null, 'new' => $fundRequest->vehicle_plate],
                     'requested_amount' => ['old' => null, 'new' => $fundRequest->requested_amount],
                     'needed_by' => ['old' => null, 'new' => $fundRequest->needed_by->toDateString()],
                 ],

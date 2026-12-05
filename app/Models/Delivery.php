@@ -88,10 +88,21 @@ class Delivery extends Model
 
     public function vehicleTypeLabel(): string
     {
-        return match ($this->vehicle_type) {
+        if ($this->vehicle_type === null) {
+            return 'Belum ditentukan';
+        }
+
+        return self::vehicleTypes()[$this->vehicle_type] ?? 'Belum ditentukan';
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function vehicleTypes(): array
+    {
+        return [
             self::VEHICLE_DUMP_TRUCK => 'Dump Truck (DT)',
             self::VEHICLE_COLT_DIESEL => 'Colt Diesel (CD)',
-            default => 'Belum ditentukan',
-        };
+        ];
     }
 }

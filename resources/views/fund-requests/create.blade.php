@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Ajukan dana sebelum membeli BBM, suku cadang, atau kebutuhan operasional lainnya.</p>
+        <p class="muted">Sopir/operator menyampaikan kebutuhan kepada Manager Lapangan. Manager mengajukan dana ke Keuangan melalui akun ini.</p>
         <a class="button button-secondary" href="{{ route('fund-requests.index') }}">Kembali ke permintaan dana</a>
     </div>
 
@@ -47,6 +47,27 @@
                     </select>
                 </div>
                 <div class="field">
+                    <label for="driver_name">Nama sopir/operator pelapor <span class="optional">(opsional)</span></label>
+                    <input id="driver_name" name="driver_name" value="{{ old('driver_name') }}" maxlength="255" autocomplete="name">
+                    @error('driver_name')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field">
+                    <label for="vehicle_type">Jenis kendaraan terkait <span class="optional">(opsional)</span></label>
+                    <select id="vehicle_type" name="vehicle_type">
+                        <option value="">Tidak terkait kendaraan</option>
+                        @foreach ($vehicleTypes as $value => $label)
+                            <option value="{{ $value }}" @selected(old('vehicle_type') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    @error('vehicle_type')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field">
+                    <label for="vehicle_plate">Nomor kendaraan <span class="optional">(opsional)</span></label>
+                    <input id="vehicle_plate" name="vehicle_plate" value="{{ old('vehicle_plate') }}" maxlength="32" placeholder="Contoh: B 1234 XYZ">
+                    <small class="form-hint">Jika permintaan terkait kendaraan, lengkapi nama sopir/operator, jenis, dan nomor kendaraan.</small>
+                    @error('vehicle_plate')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field">
                     <label for="requested_amount">Jumlah yang dibutuhkan (Rp) <span class="required">*</span></label>
                     <input id="requested_amount" name="requested_amount" type="number" min="1" max="999999999999" step="1" value="{{ old('requested_amount') }}" inputmode="numeric" required>
                 </div>
@@ -57,6 +78,8 @@
                 <div class="field field-full">
                     <label for="purpose">Tujuan dan rincian pemakaian <span class="required">*</span></label>
                     <textarea id="purpose" name="purpose" rows="4" maxlength="2000" required>{{ old('purpose') }}</textarea>
+                    <small class="form-hint">Contoh: ban bocor, lokasi kendaraan, dan kebutuhan yang harus segera ditangani. Isi data sopir dan kendaraan bila permintaan terkait kendaraan.</small>
+                    @error('purpose')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
             </div>
             <div class="form-actions">

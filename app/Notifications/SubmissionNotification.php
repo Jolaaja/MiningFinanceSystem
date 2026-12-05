@@ -145,12 +145,22 @@ class SubmissionNotification extends Notification
 
     public static function fundRequestSubmitted(FundRequest $fundRequest, string $submitterName): self
     {
+        $message = $submitterName.' mengajukan dana Rp '.number_format($fundRequest->requested_amount, 0, ',', '.');
+
+        if (filled($fundRequest->driver_name)) {
+            $message .= ' atas laporan '.$fundRequest->driver_name;
+        }
+
+        if ($fundRequest->vehicle_type !== null && $fundRequest->vehicle_plate !== null) {
+            $message .= ' untuk kendaraan '.$fundRequest->vehicleTypeLabel().' '.$fundRequest->vehicle_plate;
+        }
+
         return new self(
             'fund_request',
             $fundRequest->id,
             FundRequest::STATUS_PENDING,
             'Permintaan dana operasional baru',
-            $submitterName.' meminta dana Rp '.number_format($fundRequest->requested_amount, 0, ',', '.').'.',
+            $message.'.',
         );
     }
 

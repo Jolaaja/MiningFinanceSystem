@@ -70,6 +70,12 @@
                         <span class="fund-request-identity">
                             <strong>{{ $fundRequest->category->name }} · {{ $fundRequest->requester->name }}</strong>
                             <small title="{{ $fundRequest->purpose }}">{{ $fundRequest->purpose }}</small>
+                            @if ($fundRequest->driver_name)
+                                <small>Sopir/operator pelapor: {{ $fundRequest->driver_name }}</small>
+                            @endif
+                            @if ($fundRequest->vehicle_type && $fundRequest->vehicle_plate)
+                                <small>{{ $fundRequest->vehicleTypeLabel() }} · {{ $fundRequest->vehicle_plate }}</small>
+                            @endif
                         </span>
                         <span class="fund-request-amount">
                             <small>Diminta</small>
@@ -92,6 +98,13 @@
                     </summary>
                     <div class="fund-request-expanded">
                         <p><strong>{{ $fundRequest->category->name }}</strong> · {{ $fundRequest->equipment?->code ?? 'Umum' }}</p>
+                        <p><strong>Manager Lapangan pengaju:</strong> {{ $fundRequest->requester->name }}</p>
+                        @if ($fundRequest->driver_name)
+                            <p><strong>Sopir/operator pelapor:</strong> {{ $fundRequest->driver_name }}</p>
+                        @endif
+                        @if ($fundRequest->vehicle_type && $fundRequest->vehicle_plate)
+                            <p><strong>Kendaraan:</strong> {{ $fundRequest->vehicleTypeLabel() }} · {{ $fundRequest->vehicle_plate }}</p>
+                        @endif
                         <p>{{ $fundRequest->purpose }}</p>
                         <p class="muted">Diajukan {{ $fundRequest->created_at->translatedFormat('d M Y, H:i') }} · Dibutuhkan paling lambat {{ $fundRequest->needed_by->translatedFormat('d M Y') }}</p>
 

@@ -17,8 +17,8 @@ class UserGuideController extends Controller
         $guide = match ($user->role) {
             'operator' => [
                 'roleLabel' => 'Manager Lapangan',
-                'intro' => 'Catat kegiatan dari ponsel pada hari pelaksanaan. Tanggal aktivitas, pengeluaran, dan awal perjalanan mengikuti tanggal server sehingga tidak dapat dimundurkan.',
-                'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Foto aktivitas wajib dikirim saat shift diselesaikan. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Shift aktivitas yang sudah dimulai dapat diselesaikan setelah tengah malam tanpa mengubah tanggal mulai. Tahap tiba dan bongkar juga boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang pada hari pencatatan dengan bukti foto baru.',
+                'intro' => 'Catat kegiatan dari ponsel pada hari pelaksanaan. Tanggal aktivitas, pengeluaran, dan awal perjalanan mengikuti tanggal server sehingga tidak dapat dimundurkan. Setiap perjalanan kendaraan dicatat tersendiri beserta sopirnya.',
+                'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Foto aktivitas wajib dikirim saat shift diselesaikan. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Shift aktivitas yang sudah dimulai dapat diselesaikan setelah tengah malam tanpa mengubah tanggal mulai. Tahap tiba dan bongkar juga boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Untuk kebutuhan dana mendadak seperti ban bocor, sopir/operator menghubungi Manager Lapangan; Manager mengajukan dana ke Keuangan dan mengisi nama pelapor serta kendaraan terkait. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang pada hari pencatatan dengan bukti foto baru.',
                 'steps' => [
                     [
                         'title' => 'Catat aktivitas alat',
@@ -38,7 +38,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Laporkan muat-bongkar',
-                        'description' => 'Pilih pesanan, jenis kendaraan Dump Truck (DT) atau Colt Diesel (CD), dan isi data kendaraan. Tanggal mulai ditetapkan otomatis. Kirim foto tiket dan muatan sebelum berangkat, foto saat tiba, lalu foto setelah bongkar/serah terima. Tahap berikutnya dapat dikirim setelah tengah malam; Keuangan menerima catatan setelah keempat foto lengkap.',
+                        'description' => 'Buat satu catatan untuk setiap kendaraan/perjalanan, termasuk bila beberapa kendaraan berangkat pada hari yang sama. Pilih pesanan, jenis kendaraan Dump Truck (DT) atau Colt Diesel (CD), nomor kendaraan, dan nama sopir/operator; akun Manager Lapangan tetap tercatat sebagai penginput. Tanggal mulai ditetapkan otomatis. Kirim foto tiket dan muatan sebelum berangkat, foto saat tiba, lalu foto setelah bongkar/serah terima. Tahap berikutnya dapat dikirim setelah tengah malam; Keuangan menerima catatan setelah keempat foto lengkap.',
                         'links' => [
                             ['label' => 'Catat perjalanan', 'url' => route('deliveries.create')],
                             ['label' => 'Lihat perjalanan', 'url' => route('deliveries.index')],
@@ -46,7 +46,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Ajukan dan pertanggungjawabkan dana',
-                        'description' => 'Ajukan kebutuhan sebelum membeli. Setelah dana dicairkan, kirim jumlah pemakaian, foto bukti, dan sisa dana untuk diverifikasi.',
+                        'description' => 'Untuk kebutuhan mendadak, sopir/operator terlebih dahulu menghubungi Manager Lapangan. Manager membuat permintaan ke Keuangan melalui akun ini, mengisi nama sopir/operator pelapor dan jenis serta nomor kendaraan bila terkait. Setelah dana dicairkan, kirim jumlah pemakaian, foto bukti, dan sisa dana untuk diverifikasi.',
                         'links' => [
                             ['label' => 'Ajukan dana', 'url' => route('fund-requests.create')],
                             ['label' => 'Isi rekening pencairan', 'url' => route('payout-account.edit')],
@@ -82,7 +82,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Kelola Dana Operasional',
-                        'description' => 'Tinjau kebutuhan, catat pencairan setelah disetujui, lalu verifikasi bukti pemakaian dan pengembalian sisa dana.',
+                        'description' => 'Bedakan Manager Lapangan sebagai pengaju dari sopir/operator sebagai pelapor kebutuhan. Untuk permintaan terkait kendaraan, periksa nama pelapor, jenis dan nomor kendaraan, serta rincian kebutuhan. Tinjau permintaan, catat pencairan setelah disetujui, lalu verifikasi bukti pemakaian dan pengembalian sisa dana.',
                         'links' => [
                             ['label' => 'Buka permintaan dana', 'url' => route('fund-requests.index')],
                         ],

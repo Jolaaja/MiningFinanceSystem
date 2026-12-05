@@ -123,10 +123,7 @@ class DeliveryController extends Controller
         return view('deliveries.create', [
             'orders' => $orders,
             'isFieldManager' => $request->user()->role === 'operator',
-            'vehicleTypes' => [
-                Delivery::VEHICLE_DUMP_TRUCK => 'Dump Truck (DT)',
-                Delivery::VEHICLE_COLT_DIESEL => 'Colt Diesel (CD)',
-            ],
+            'vehicleTypes' => Delivery::vehicleTypes(),
             'quantityUnits' => [
                 DeliveryOrder::UNIT_TON => 'ton',
                 DeliveryOrder::UNIT_CUBIC_METER => 'm³',

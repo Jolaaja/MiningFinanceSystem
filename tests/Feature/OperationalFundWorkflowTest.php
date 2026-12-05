@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\Delivery;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\FundRequest;
@@ -31,6 +32,9 @@ class OperationalFundWorkflowTest extends TestCase
                 'expense_category_id' => $category->id,
                 'needed_by' => today()->toDateString(),
                 'requested_amount' => 450000,
+                'driver_name' => 'Budi Santoso',
+                'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
+                'vehicle_plate' => 'b 1234 xyz',
                 'purpose' => 'Solar untuk unit DT-01',
             ])
             ->assertRedirect(route('fund-requests.index'));
@@ -41,9 +45,15 @@ class OperationalFundWorkflowTest extends TestCase
             'user_id' => $operator->id,
             'status' => FundRequest::STATUS_PENDING,
             'requested_amount' => 450000,
+            'driver_name' => 'Budi Santoso',
+            'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
+            'vehicle_plate' => 'B 1234 XYZ',
         ]);
-        $this->assertSame('fund_request', $finance->notifications()->sole()->data['subject']);
-        $this->assertSame($fundRequest->id, $finance->notifications()->sole()->data['subject_id']);
+        $financeNotification = $finance->notifications()->sole();
+        $this->assertSame('fund_request', $financeNotification->data['subject']);
+        $this->assertSame($fundRequest->id, $financeNotification->data['subject_id']);
+        $this->assertStringContainsString('Budi Santoso', $financeNotification->data['message']);
+        $this->assertStringContainsString('Dump Truck (DT)', $financeNotification->data['message']);
         $this->assertSame(0, $inactiveFinance->notifications()->count());
         $this->assertSame(0, $admin->notifications()->count());
 
@@ -54,9 +64,17 @@ class OperationalFundWorkflowTest extends TestCase
             ->assertSee('Solar untuk unit DT-01')
             ->assertSee('Tanggal pengajuan')
             ->assertSee('Jumlah diminta')
+            ->assertSee('Budi Santoso')
+            ->assertSee('Dump Truck (DT)')
+            ->assertSee('B 1234 XYZ')
             ->assertSee('Dari tanggal')
             ->assertSee('Sampai tanggal')
             ->assertSee('Rincian');
+
+        $this->get(route('fund-requests.index', ['q' => 'Budi Santoso']))
+            ->assertOk()
+            ->assertSee('Budi Santoso')
+            ->assertSee('B 1234 XYZ');
 
         $this->post(route('fund-requests.review', $fundRequest), [
             'status' => FundRequest::STATUS_APPROVED,
@@ -72,6 +90,50 @@ class OperationalFundWorkflowTest extends TestCase
         $this->actingAs($finance)
             ->post(route('notifications.open', $finance->notifications()->sole()->id))
             ->assertRedirect(route('fund-requests.index', ['status' => FundRequest::STATUS_PENDING]).'#fund-request-'.$fundRequest->id);
+
+        $this->get(route('fund-requests.index', ['q' => 'Budi Santoso']))
+            ->assertOk()
+            ->assertSee('Manager Lapangan pengaju')
+            ->assertSee('Budi Santoso')
+            ->assertSee('Dump Truck (DT)')
+            ->assertSee('B 1234 XYZ');
+    }
+
+    public function test_vehicle_related_fund_requests_require_a_reporter_and_valid_vehicle_details(): void
+    {
+        $manager = User::factory()->create(['role' => 'operator']);
+        $category = ExpenseCategory::factory()->create();
+        $payload = [
+            'expense_category_id' => $category->id,
+            'needed_by' => today()->toDateString(),
+            'requested_amount' => 100000,
+            'purpose' => 'Ban kendaraan bocor',
+            'driver_name' => 'Budi Santoso',
+            'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
+        ];
+
+        $this->actingAs($manager)
+            ->from(route('fund-requests.create'))
+            ->post(route('fund-requests.store'), $payload)
+            ->assertSessionHasErrors('vehicle_plate');
+
+        $this->assertDatabaseCount('fund_requests', 0);
+
+        $this->post(route('fund-requests.store'), [
+            ...$payload,
+            'driver_name' => null,
+            'vehicle_plate' => 'B 1234 XYZ',
+        ])->assertSessionHasErrors('driver_name');
+
+        $this->assertDatabaseCount('fund_requests', 0);
+
+        $this->post(route('fund-requests.store'), [
+            ...$payload,
+            'vehicle_type' => 'motorcycle',
+            'vehicle_plate' => 'B 1234 XYZ',
+        ])->assertSessionHasErrors('vehicle_type');
+
+        $this->assertDatabaseCount('fund_requests', 0);
     }
 
     public function test_fund_requests_can_be_filtered_by_submission_date_range(): void
