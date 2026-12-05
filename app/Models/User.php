@@ -77,6 +77,6 @@ class User extends Authenticatable
 
     public function canViewDeliveryOrders(): bool
     {
-        return $this->canViewOperationalRecords();
+        return $this->role === 'operator';
     }
 }

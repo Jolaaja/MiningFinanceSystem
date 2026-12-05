@@ -29,12 +29,12 @@
         <article class="stat-card">
             <div class="stat-label">Jumlah ditagihkan</div>
             <div class="stat-value">{{ number_format($approvedQuantity, 2, ',', '.') }} <span class="stat-unit">{{ $order->unitLabel() }}</span></div>
-            <div class="stat-note">Dari perjalanan yang disetujui</div>
+            <div class="stat-note">Dari perjalanan yang diselesaikan</div>
         </article>
         <article class="stat-card">
             <div class="stat-label">Sisa pesanan</div>
             <div class="stat-value">{{ number_format($remainingQuantity, 2, ',', '.') }} <span class="stat-unit">{{ $order->unitLabel() }}</span></div>
-            <div class="stat-note">Belum masuk jumlah yang disetujui</div>
+            <div class="stat-note">Belum masuk jumlah yang ditagihkan</div>
         </article>
         @if ($canViewFinancials)
             <article class="stat-card">
@@ -65,7 +65,7 @@
                             <td>{{ $delivery->driver_name }}<small>Dicatat {{ $delivery->submitter?->name ?? 'akun dihapus' }}</small></td>
                             <td>{{ number_format((float) $delivery->loaded_quantity, 2, ',', '.') }} {{ $order->unitLabel() }}</td>
                             <td>{{ number_format((float) $delivery->unloaded_quantity, 2, ',', '.') }} {{ $order->unitLabel() }}</td>
-                            <td><span class="badge badge-{{ $delivery->status }}">{{ ['in_progress' => 'Dalam perjalanan', 'pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'][$delivery->status] }}</span>@if ($delivery->review_note)<small class="review-note">{{ $delivery->review_note }}</small>@endif</td>
+                            <td><span class="badge badge-{{ $delivery->status }}">{{ ['in_progress' => 'Dalam perjalanan', 'pending' => 'Menunggu penyelesaian', 'approved' => 'Selesai', 'rejected' => 'Perlu diperbaiki'][$delivery->status] }}</span>@if ($delivery->review_note)<small class="review-note">{{ $delivery->review_note }}</small>@endif</td>
                             @if ($canViewFinancials)
                                 <td class="amount">{{ $delivery->status === 'approved' ? 'Rp '.number_format($delivery->revenue_amount, 0, ',', '.') : '-' }}</td>
                             @endif

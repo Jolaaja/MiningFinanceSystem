@@ -17,7 +17,7 @@ class UserGuideController extends Controller
         $guide = match ($user->role) {
             'operator' => [
                 'roleLabel' => 'Manager Lapangan',
-                'intro' => 'Catat kegiatan dari ponsel pada hari pelaksanaan. Tanggal aktivitas, pengeluaran, dan awal perjalanan mengikuti tanggal server sehingga tidak dapat dimundurkan. Setiap perjalanan kendaraan dicatat tersendiri beserta sopirnya.',
+                'intro' => 'Kelola pesanan, pembayaran pelanggan, dan kegiatan lapangan dari ponsel. Tanggal aktivitas, pengeluaran, dan awal perjalanan mengikuti tanggal server sehingga tidak dapat dimundurkan. Setiap perjalanan kendaraan dicatat tersendiri beserta sopirnya.',
                 'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Foto aktivitas wajib dikirim saat shift diselesaikan. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Shift aktivitas yang sudah dimulai dapat diselesaikan setelah tengah malam tanpa mengubah tanggal mulai. Tahap tiba dan bongkar juga boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Untuk kebutuhan dana mendadak seperti ban bocor, sopir/operator menghubungi Manager Lapangan; Manager mengajukan dana ke Keuangan dan mengisi nama pelapor serta kendaraan terkait. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang pada hari pencatatan dengan bukti foto baru.',
                 'steps' => [
                     [
@@ -38,7 +38,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Laporkan muat-bongkar',
-                        'description' => 'Buat satu catatan untuk setiap kendaraan/perjalanan, termasuk bila beberapa kendaraan berangkat pada hari yang sama. Pilih pesanan, jenis kendaraan Dump Truck (DT) atau Colt Diesel (CD), nomor kendaraan, dan nama sopir/operator; akun Manager Lapangan tetap tercatat sebagai penginput. Tanggal mulai ditetapkan otomatis. Kirim foto tiket dan muatan sebelum berangkat, foto saat tiba, lalu foto setelah bongkar/serah terima. Tahap berikutnya dapat dikirim setelah tengah malam; Keuangan menerima catatan setelah keempat foto lengkap.',
+                        'description' => 'Buat satu catatan untuk setiap kendaraan/perjalanan, termasuk bila beberapa kendaraan berangkat pada hari yang sama. Pilih pesanan, jenis kendaraan Dump Truck (DT) atau Colt Diesel (CD), nomor kendaraan, dan nama sopir/operator; akun Manager Lapangan tetap tercatat sebagai penginput. Tanggal mulai ditetapkan otomatis. Saat mulai, kirim foto tiket dan muatan sebelum berangkat. Setelah muatan diterima, unggah foto saat tiba dan setelah serah-terima dalam satu formulir, lalu selesaikan perjalanan. Sistem menghitung pemasukan sesuai pesanan dan Keuangan hanya menerima akses melihat empat foto bukti.',
                         'links' => [
                             ['label' => 'Catat perjalanan', 'url' => route('deliveries.create')],
                             ['label' => 'Lihat perjalanan', 'url' => route('deliveries.index')],
@@ -68,12 +68,12 @@ class UserGuideController extends Controller
             ],
             'finance' => [
                 'roleLabel' => 'Keuangan',
-                'intro' => 'Kelola akun pengguna dan gunakan daftar pengajuan untuk memeriksa bukti, memberi keputusan, mencatat pembayaran, serta menutup pertanggungjawaban dana. Catatan perjalanan baru muncul setelah Manager Lapangan melengkapi empat foto.',
-                'notice' => 'Periksa foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah bongkar beserta waktu penerimaan yang dicatat server. Pengajuan pengeluaran Direktur tersedia melalui bagian dan filter khusus pada halaman Pengeluaran. Saat meminta perbaikan, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
+                'intro' => 'Kelola akun pengguna dan pengajuan keuangan. Pesanan serta pembayaran pelanggan dikelola Manager Lapangan; pada menu Muat-bongkar, Keuangan hanya dapat melihat bukti foto perjalanan.',
+                'notice' => 'Lihat foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah serah-terima beserta waktu penerimaan yang dicatat server. Keuangan tidak mengubah atau menyetujui catatan perjalanan. Pengajuan pengeluaran Direktur tersedia melalui bagian dan filter khusus pada halaman Pengeluaran. Saat meminta perbaikan pengajuan lain, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
                 'steps' => [
                     [
                         'title' => 'Periksa pengajuan yang masuk',
-                        'description' => 'Untuk muat-bongkar, periksa jenis kendaraan, empat foto, dan waktu server pada setiap tahap. Perjalanan yang buktinya belum lengkap tidak ditampilkan untuk ditinjau. Saat menyetujui aktivitas alat, pastikan angka hour meter benar karena angka itu memperbarui meter unit. Setujui atau minta perbaikan dengan catatan yang mudah dipahami.',
+                        'description' => 'Pada menu Muat-bongkar, lihat foto bukti yang sudah lengkap dan waktu penerimaan server; rincian pesanan, jumlah, dan keputusan perjalanan ditangani Manager Lapangan. Saat memeriksa aktivitas alat, pastikan angka hour meter benar karena angka itu memperbarui meter unit. Setujui atau minta perbaikan dengan catatan yang mudah dipahami.',
                         'links' => [
                             ['label' => 'Pengeluaran', 'url' => route('expenses.index')],
                             ['label' => 'Aktivitas alat', 'url' => route('work-logs.index')],

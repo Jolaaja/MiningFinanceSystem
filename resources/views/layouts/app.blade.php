@@ -40,10 +40,12 @@
                         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.3 2"/></svg></span>
                         <span class="nav-label">Aktivitas alat</span>
                     </a>
-                    <a class="{{ request()->routeIs('delivery-orders.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('delivery-orders.*') ? 'page' : 'false' }}" href="{{ route('delivery-orders.index') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="17.5" cy="18" r="1.5"/></svg></span>
-                        <span class="nav-label">Pesanan pasir</span>
-                    </a>
+                    @can('view-delivery-orders')
+                        <a class="{{ request()->routeIs('delivery-orders.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('delivery-orders.*') ? 'page' : 'false' }}" href="{{ route('delivery-orders.index') }}">
+                            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="17.5" cy="18" r="1.5"/></svg></span>
+                            <span class="nav-label">Pesanan pasir</span>
+                        </a>
+                    @endcan
                     <a class="{{ request()->routeIs('deliveries.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('deliveries.*') ? 'page' : 'false' }}" href="{{ route('deliveries.index') }}">
                         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h8M8 17h4"/></svg></span>
                         <span class="nav-label">Muat &amp; bongkar</span>

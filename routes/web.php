@@ -56,7 +56,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
             ->name('delivery-orders.store');
         Route::get('/pesanan/{deliveryOrder}', [DeliveryOrderController::class, 'show'])->name('delivery-orders.show');
         Route::post('/pesanan/{deliveryOrder}/pembayaran', [DeliveryOrderPaymentController::class, 'store'])
-            ->middleware('can:review-finance')
+            ->middleware('can:manage-delivery-orders')
             ->name('delivery-order-payments.store');
     });
 
@@ -68,17 +68,14 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         Route::post('/pengiriman', [DeliveryController::class, 'store'])
             ->middleware('can:submit-deliveries')
             ->name('deliveries.store');
-        Route::post('/pengiriman/{delivery}/tiba', [DeliveryController::class, 'recordArrival'])
-            ->middleware('can:submit-deliveries')
-            ->name('deliveries.arrival');
         Route::post('/pengiriman/{delivery}/selesai', [DeliveryController::class, 'complete'])
             ->middleware('can:submit-deliveries')
             ->name('deliveries.complete');
+        Route::post('/pengiriman/{delivery}/selesaikan-catatan-lama', [DeliveryController::class, 'completeLegacy'])
+            ->middleware('can:submit-deliveries')
+            ->name('deliveries.legacy-complete');
         Route::get('/pengiriman/{delivery}/bukti/{evidenceType}', [DeliveryController::class, 'evidence'])
             ->name('deliveries.evidence');
-        Route::post('/pengiriman/{delivery}/tinjau', [DeliveryController::class, 'review'])
-            ->middleware('can:review-finance')
-            ->name('deliveries.review');
     });
 
     Route::get('/pengeluaran', [ExpenseController::class, 'index'])->name('expenses.index');

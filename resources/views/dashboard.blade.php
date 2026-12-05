@@ -16,7 +16,7 @@
                 @elseif ($canViewBusinessReports && ! $canReview)
                     Pantau catatan lapangan dan perkembangan usaha tanpa perlu memeriksa langsung.
                 @elseif ($canReview)
-                    Pantau pesanan, muat-bongkar, aktivitas unit, dan pengeluaran perusahaan.
+                    Pantau laporan keuangan, aktivitas unit, dan bukti foto perjalanan.
                 @else
                     Kirim catatan perjalanan, aktivitas alat, dan pengeluaran operasional.
                 @endif
@@ -41,9 +41,9 @@
         @if ($canViewBusinessReports)
             <article class="stat-card">
                 <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m5-14.5c0-1.4-2-2.5-5-2.5s-5 1.1-5 2.5 2 2.5 5 2.5 5 1.1 5 2.5-2 2.5-5 2.5-5 1.1-5 2.5 2 2.5 5 2.5 5-1.1 5-2.5"/></svg></div>
-                <div class="stat-label">Nilai muatan disetujui · bulan ini</div>
+                <div class="stat-label">Nilai perjalanan selesai · bulan ini</div>
                 <div class="stat-value">Rp {{ number_format($approvedRevenueTotal, 0, ',', '.') }}</div>
-                <div class="stat-note">Nilai usaha berdasarkan catatan perjalanan yang disetujui</div>
+                <div class="stat-note">Nilai usaha berdasarkan perjalanan yang diselesaikan Manager Lapangan</div>
             </article>
             <article class="stat-card">
                 <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12v12"/><path d="m19 7-9 9-4-4-4 4"/><path d="M3 20h18"/></svg></div>
@@ -60,11 +60,15 @@
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></div>
-            <div class="stat-label">{{ $canReview ? 'Menunggu tinjauan' : 'Menunggu pemeriksaan Keuangan' }}</div>
+            <div class="stat-label">{{ $canReview ? 'Menunggu tinjauan' : ($canManageOrders ? 'Perlu ditindaklanjuti' : 'Menunggu pemeriksaan Keuangan') }}</div>
             <div class="stat-value">{{ number_format($pendingExpenseCount + ($canViewOperationalRecords ? $pendingWorkLogCount + $pendingDeliveryCount : 0), 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
             <div class="stat-note">
                 @if (auth()->user()->role === 'owner')
                     {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran Direktur
+                @elseif ($canReview)
+                    {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat
+                @elseif ($canManageOrders)
+                    {{ number_format($pendingDeliveryCount, 0, ',', '.') }} perjalanan belum selesai · {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat
                 @else
                     {{ number_format($pendingDeliveryCount, 0, ',', '.') }} muat-bongkar · {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat
                 @endif
@@ -110,7 +114,7 @@
     @endif
 
     <section class="content-grid">
-        @can('view-operational-records')
+        @can('submit-deliveries')
         <article class="panel">
             <div class="panel-heading">
                 <div><h3>Muat-bongkar terbaru</h3><p class="muted">Catatan perjalanan dan jumlah yang dikirim dari lapangan</p></div>
@@ -127,7 +131,7 @@
                                     <h2>{{ $delivery->order->customer_name }} · {{ $delivery->vehicle_plate }}</h2>
                                     <p class="muted">{{ $delivery->order->material_name }} · {{ $delivery->delivery_date->format('d M Y') }} · {{ $delivery->submitter->name }}</p>
                                 </div>
-                                <span class="badge badge-{{ $delivery->status }}">{{ ['in_progress' => 'Dalam perjalanan', 'pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Perlu diperbaiki'][$delivery->status] }}</span>
+                                <span class="badge badge-{{ $delivery->status }}">{{ ['in_progress' => 'Dalam perjalanan', 'pending' => 'Menunggu penyelesaian', 'approved' => 'Selesai', 'rejected' => 'Perlu diperbaiki'][$delivery->status] }}</span>
                             </div>
                             <div class="order-metrics">
                                 <div><span>Muat</span><strong>{{ number_format((float) $delivery->loaded_quantity, 2, ',', '.') }} {{ $delivery->order->unitLabel() }}</strong></div>

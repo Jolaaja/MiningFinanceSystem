@@ -49,6 +49,7 @@ class UserGuideTest extends TestCase
             ->assertSee('tekan Mulai aktivitas')
             ->assertSee('tekan Selesaikan shift')
             ->assertSee('satu catatan untuk setiap kendaraan/perjalanan')
+            ->assertSee('unggah foto saat tiba dan setelah serah-terima dalam satu formulir')
             ->assertSee('sopir/operator terlebih dahulu menghubungi Manager Lapangan')
             ->assertSee('nama sopir/operator pelapor')
             ->assertSee(route('work-logs.index'))
@@ -82,6 +83,9 @@ class UserGuideTest extends TestCase
             ->assertSee('Kelola akun pengguna')
             ->assertSee('Nama/email hanya dapat diubah jika akun belum memiliki riwayat')
             ->assertSee('nonaktifkan akun lama dan buat akun baru')
-            ->assertSee(route('users.index'));
+            ->assertSee(route('users.index'))
+            ->assertSee('Keuangan tidak mengubah atau menyetujui catatan perjalanan')
+            ->assertSee(route('deliveries.index'))
+            ->assertDontSee(route('delivery-orders.index'));
     }
 }

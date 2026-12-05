@@ -20,6 +20,7 @@ class AuditLog extends Model
             'monthly_budget.updated' => 'Anggaran kategori diperbarui',
             'delivery.submitted' => 'Catatan muat-bongkar dikirim',
             'delivery.reviewed' => 'Catatan muat-bongkar diperiksa',
+            'delivery.completed' => 'Perjalanan muat-bongkar diselesaikan',
             'delivery_order.created' => 'Pesanan muatan pasir dibuat',
             'delivery_order.payment_recorded' => 'Pembayaran pesanan dicatat',
             'equipment.created' => 'Unit ditambahkan',

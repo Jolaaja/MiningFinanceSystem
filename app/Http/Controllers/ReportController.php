@@ -224,7 +224,7 @@ class ReportController extends Controller
                     ->chunk(250, function ($deliveries) use ($stream): void {
                         foreach ($deliveries as $delivery) {
                             fputcsv($stream, [
-                                'Nilai muatan disetujui',
+                                'Nilai perjalanan selesai',
                                 $delivery->delivery_date->format('Y-m-d'),
                                 $delivery->order->orderNumber(),
                                 $this->safeCell($delivery->order->customer_name),
@@ -233,7 +233,7 @@ class ReportController extends Controller
                                 $delivery->billable_quantity,
                                 $delivery->revenue_amount,
                                 $this->safeCell($delivery->ticket_reference ?? ''),
-                                'Disetujui',
+                                'Selesai',
                             ], ',', '"', '\\');
                         }
                     });

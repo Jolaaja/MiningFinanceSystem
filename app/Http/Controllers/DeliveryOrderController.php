@@ -54,7 +54,7 @@ class DeliveryOrderController extends Controller
             'orders' => $orders,
             'filters' => $filters,
             'canManageOrders' => $user->can('manage-delivery-orders'),
-            'canViewFinancials' => $user->canViewBusinessReports(),
+            'canViewFinancials' => $user->can('manage-delivery-orders'),
         ]);
     }
 
@@ -69,7 +69,7 @@ class DeliveryOrderController extends Controller
             'revenueTriggers' => [
                 DeliveryOrder::BILLING_ACCEPTED_UNLOAD => 'Setelah bongkar diterima',
                 DeliveryOrder::BILLING_LOADED_DISPATCH => 'Saat muatan keluar',
-                DeliveryOrder::BILLING_MANUAL => 'Dikonfirmasi manual oleh keuangan',
+                DeliveryOrder::BILLING_MANUAL => 'Dikonfirmasi manual oleh Manager Lapangan',
             ],
         ]);
     }
@@ -135,7 +135,7 @@ class DeliveryOrderController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $canViewFinancials = $user->canViewBusinessReports();
+        $canViewFinancials = $user->can('manage-delivery-orders');
         $approvedDeliveries = $deliveryOrder->deliveries()->where('status', Delivery::STATUS_APPROVED);
         $approvedQuantity = (float) (clone $approvedDeliveries)->sum('billable_quantity');
         $approvedRevenue = (int) (clone $approvedDeliveries)->sum('revenue_amount');
@@ -169,7 +169,7 @@ class DeliveryOrderController extends Controller
             'receivedAmount' => $receivedAmount,
             'outstandingAmount' => $canViewFinancials ? max(0, $approvedRevenue - $receivedAmount) : null,
             'canViewFinancials' => $canViewFinancials,
-            'canRecordPayments' => $user->canReviewFinance(),
+            'canRecordPayments' => $user->can('manage-delivery-orders'),
         ]);
     }
 }

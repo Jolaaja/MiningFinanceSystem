@@ -108,7 +108,7 @@ class FinanceWorkflowTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSeeText('2 catatan')
-            ->assertSeeText('0 muat-bongkar · 1 pengeluaran · 1 aktivitas alat');
+            ->assertSeeText('1 pengeluaran · 1 aktivitas alat');
     }
 
     public function test_director_does_not_see_business_reports_or_maintenance_features(): void
@@ -840,7 +840,7 @@ class FinanceWorkflowTest extends TestCase
             ->assertDownload('laporan-pemasukan-pembayaran-'.today()->format('Y-m').'.csv');
         $incomeCsv = $incomeResponse->streamedContent();
 
-        $this->assertStringContainsString('Nilai muatan disetujui', $incomeCsv);
+        $this->assertStringContainsString('Nilai perjalanan selesai', $incomeCsv);
         $this->assertStringContainsString('Pembayaran pelanggan diterima', $incomeCsv);
         $this->assertStringContainsString("'=HYPERLINK", $incomeCsv);
 

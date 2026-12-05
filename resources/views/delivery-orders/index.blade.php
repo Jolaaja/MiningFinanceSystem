@@ -46,7 +46,7 @@
                     <div><span>Sisa pesanan</span><strong>{{ number_format($remainingQuantity, 2, ',', '.') }} {{ $order->unitLabel() }}</strong></div>
                     @if ($canViewFinancials)
                         <div><span>Tarif</span><strong>Rp {{ number_format($order->unit_price, 0, ',', '.') }} / {{ $order->unitLabel() }}</strong></div>
-                        <div><span>Pemasukan disetujui</span><strong>Rp {{ number_format((int) ($order->approved_revenue ?? 0), 0, ',', '.') }}</strong></div>
+                        <div><span>Pemasukan tercatat</span><strong>Rp {{ number_format((int) ($order->approved_revenue ?? 0), 0, ',', '.') }}</strong></div>
                     @endif
                 </div>
 

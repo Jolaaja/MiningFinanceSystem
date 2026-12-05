@@ -72,7 +72,11 @@ class DashboardController extends Controller
             'pendingExpenseCount' => (clone $expenses)->where('status', Expense::STATUS_PENDING)->count(),
             'pendingWorkLogCount' => (clone $workLogs)->where('status', WorkLog::STATUS_PENDING)->count(),
             'todayWorkLogCount' => (clone $workLogs)->whereDate('work_date', today())->count(),
-            'pendingDeliveryCount' => (clone $deliveries)->where('status', Delivery::STATUS_PENDING)->count(),
+            'pendingDeliveryCount' => $user->can('submit-deliveries')
+                ? (clone $deliveries)
+                    ->whereIn('status', [Delivery::STATUS_IN_PROGRESS, Delivery::STATUS_PENDING])
+                    ->count()
+                : 0,
             'todayDeliveryCount' => (clone $deliveries)->whereDate('delivery_date', today())->count(),
             'recentExpenses' => (clone $expenses)
                 ->with(['category', 'equipment', 'submitter'])
@@ -86,12 +90,14 @@ class DashboardController extends Controller
                 ->latest('id')
                 ->limit(5)
                 ->get(),
-            'recentDeliveries' => (clone $deliveries)
-                ->with(['order', 'submitter'])
-                ->latest('delivery_date')
-                ->latest('id')
-                ->limit(5)
-                ->get(),
+            'recentDeliveries' => $user->can('submit-deliveries')
+                ? (clone $deliveries)
+                    ->with(['order', 'submitter'])
+                    ->latest('delivery_date')
+                    ->latest('id')
+                    ->limit(5)
+                    ->get()
+                : collect(),
         ]);
     }
 }

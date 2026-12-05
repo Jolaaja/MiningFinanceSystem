@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Bandingkan nilai muatan yang disetujui, uang yang benar-benar diterima, dan biaya operasional.</p>
+        <p class="muted">Bandingkan nilai perjalanan yang selesai, uang yang benar-benar diterima, dan biaya operasional.</p>
         <div class="report-downloads">
             <a class="button button-primary" href="{{ route('reports.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ CSV pengeluaran</a>
             <a class="button button-secondary" href="{{ route('reports.income.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ CSV pemasukan &amp; pembayaran</a>
@@ -57,9 +57,9 @@
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-green">↗</div>
-            <div class="stat-label">Nilai muatan disetujui</div>
+            <div class="stat-label">Nilai perjalanan selesai</div>
             <div class="stat-value">Rp {{ number_format($approvedRevenueTotal, 0, ',', '.') }}</div>
-            <div class="stat-note">{{ number_format($approvedDeliveryCount, 0, ',', '.') }} perjalanan disetujui pada periode ini</div>
+            <div class="stat-note">{{ number_format($approvedDeliveryCount, 0, ',', '.') }} perjalanan diselesaikan pada periode ini</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-blue">↓</div>
@@ -71,13 +71,13 @@
             <div class="stat-icon {{ $netOperatingResult >= 0 ? 'icon-green' : 'icon-amber' }}">±</div>
             <div class="stat-label">Selisih usaha</div>
             <div class="stat-value">Rp {{ number_format($netOperatingResult, 0, ',', '.') }}</div>
-            <div class="stat-note">Nilai muatan disetujui dikurangi biaya disetujui</div>
+            <div class="stat-note">Nilai perjalanan selesai dikurangi biaya disetujui</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-amber">◷</div>
             <div class="stat-label">Muat-bongkar menunggu</div>
             <div class="stat-value">{{ number_format($pendingDeliveryCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
-            <div class="stat-note">Belum masuk ke nilai muatan disetujui</div>
+            <div class="stat-note">Belum masuk ke nilai perjalanan selesai</div>
         </article>
     </section>
 
@@ -119,19 +119,19 @@
 
     <section class="report-grid">
         <article class="panel">
-            <div class="panel-heading"><div><h3>Nilai pemasukan per kendaraan</h3><p class="muted">Hanya perjalanan yang disetujui</p></div></div>
+            <div class="panel-heading"><div><h3>Nilai pemasukan per kendaraan</h3><p class="muted">Hanya perjalanan yang selesai</p></div></div>
             @forelse ($byVehicle as $item)
                 <div class="report-line"><span>{{ $item->vehicle_plate }}<small>{{ number_format($item->trip_count, 0, ',', '.') }} perjalanan</small></span><strong>Rp {{ number_format($item->total, 0, ',', '.') }}</strong></div>
             @empty
-                <p class="muted">Belum ada pemasukan disetujui pada periode ini.</p>
+                <p class="muted">Belum ada pemasukan dari perjalanan selesai pada periode ini.</p>
             @endforelse
         </article>
         <article class="panel">
-            <div class="panel-heading"><div><h3>Nilai muatan per hari</h3><p class="muted">Tanggal perjalanan yang disetujui</p></div></div>
+            <div class="panel-heading"><div><h3>Nilai muatan per hari</h3><p class="muted">Tanggal perjalanan selesai</p></div></div>
             @forelse ($byRevenueDay as $item)
                 <div class="report-line"><span>{{ \Carbon\Carbon::parse($item->delivery_date)->translatedFormat('d F Y') }}</span><strong>Rp {{ number_format($item->total, 0, ',', '.') }}</strong></div>
             @empty
-                <p class="muted">Belum ada pemasukan disetujui pada periode ini.</p>
+                <p class="muted">Belum ada pemasukan dari perjalanan selesai pada periode ini.</p>
             @endforelse
         </article>
     </section>

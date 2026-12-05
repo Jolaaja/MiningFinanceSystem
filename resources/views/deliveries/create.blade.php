@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro">
-        <p class="muted">Catat perjalanan secara bertahap. Tanggal perjalanan mengikuti tanggal server saat dimulai; tahap tiba dan bongkar tetap dapat dicatat saat terjadi, termasuk setelah tengah malam.</p>
+        <p class="muted">Catat pesanan, kendaraan, sopir, dan bukti keberangkatan. Setelah muatan diterima, unggah foto tiba dan serah-terima sekaligus dari satu formulir.</p>
     </div>
 
     @if ($orders->isEmpty())
@@ -100,7 +100,7 @@
                         @error('note')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                 </div>
-                <p class="form-hint">Setiap tahap wajib memiliki foto dan koneksi internet untuk mengirimnya. Gunakan kamera langsung atau upload file JPG, PNG, atau WebP maksimal 5 MB. Waktu pencatatan mengikuti waktu server saat tahap dikirim.</p>
+                <p class="form-hint">Unggah foto tiket dan muatan sebelum berangkat. Gunakan kamera langsung atau upload file JPG, PNG, atau WebP maksimal 5 MB. Waktu pencatatan mengikuti waktu server saat tahap dikirim.</p>
                 <div class="form-actions">
                     <a class="button button-quiet" href="{{ route('deliveries.index') }}">Batal</a>
                     <button class="button button-primary" type="submit">Mulai perjalanan <span>→</span></button>

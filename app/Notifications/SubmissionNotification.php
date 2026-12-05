@@ -78,32 +78,14 @@ class SubmissionNotification extends Notification
         );
     }
 
-    public static function deliverySubmitted(Delivery $delivery, string $submitterName): self
+    public static function deliveryCompleted(Delivery $delivery): self
     {
         return new self(
             'delivery',
             $delivery->id,
-            Delivery::STATUS_PENDING,
-            'Catatan muat-bongkar baru perlu ditinjau',
-            $submitterName.' mencatat kendaraan '.$delivery->vehicle_plate.' untuk pesanan '.$delivery->order->orderNumber().'.',
-        );
-    }
-
-    public static function deliveryReviewed(Delivery $delivery): self
-    {
-        $statusLabel = $delivery->status === Delivery::STATUS_APPROVED ? 'disetujui' : 'ditolak';
-        $message = 'Catatan muat-bongkar Anda '.$statusLabel.'.';
-
-        if ($delivery->review_note !== null && $delivery->review_note !== '') {
-            $message .= ' Catatan keuangan: '.$delivery->review_note;
-        }
-
-        return new self(
-            'delivery',
-            $delivery->id,
-            $delivery->status,
-            'Catatan muat-bongkar '.$statusLabel,
-            $message,
+            Delivery::STATUS_APPROVED,
+            'Bukti perjalanan baru tersedia',
+            'Bukti foto perjalanan muat-bongkar yang sudah selesai tersedia untuk dilihat.',
         );
     }
 

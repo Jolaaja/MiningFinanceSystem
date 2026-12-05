@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\Delivery;
+use App\Models\DeliveryOrder;
+use App\Models\DeliveryOrderPayment;
 use App\Models\Equipment;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
@@ -57,6 +60,42 @@ class AuditLogTest extends TestCase
 
         auth()->logout();
         $this->get(route('audit-logs.index'))->assertRedirect(route('login'));
+    }
+
+    public function test_finance_audit_history_does_not_expose_delivery_or_order_details(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        AuditLog::query()->create([
+            'actor_id' => $finance->id,
+            'event' => 'delivery_order.created',
+            'auditable_type' => DeliveryOrder::class,
+            'auditable_id' => 12,
+            'summary' => 'Pesanan Pelanggan Rahasia dibuat',
+            'changes' => ['customer_name' => ['old' => null, 'new' => 'Pelanggan Rahasia']],
+        ]);
+        AuditLog::query()->create([
+            'actor_id' => $finance->id,
+            'event' => 'delivery.completed',
+            'auditable_type' => Delivery::class,
+            'auditable_id' => 34,
+            'summary' => 'Perjalanan kendaraan B 1234 XYZ diselesaikan',
+            'changes' => ['vehicle_plate' => ['old' => null, 'new' => 'B 1234 XYZ']],
+        ]);
+        AuditLog::query()->create([
+            'actor_id' => $finance->id,
+            'event' => 'delivery_order.payment_recorded',
+            'auditable_type' => DeliveryOrderPayment::class,
+            'auditable_id' => 56,
+            'summary' => 'Pembayaran TRF-SECRET dicatat',
+            'changes' => ['payment_reference' => ['old' => null, 'new' => 'TRF-SECRET']],
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('audit-logs.index'))
+            ->assertOk()
+            ->assertDontSee('Pelanggan Rahasia')
+            ->assertDontSee('B 1234 XYZ')
+            ->assertDontSee('TRF-SECRET');
     }
 
     public function test_expense_submission_and_review_are_audited_and_rendered_safely(): void
