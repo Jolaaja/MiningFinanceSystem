@@ -25,7 +25,6 @@ class EquipmentFactory extends Factory
             'is_active' => true,
             'uses_hour_meter' => false,
             'current_hour_meter' => null,
-            'service_interval_hours' => null,
         ];
     }
 }

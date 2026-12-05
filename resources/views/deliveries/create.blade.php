@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro">
-        <p class="muted">Catat perjalanan secara bertahap. Sebelum berangkat, ambil foto tiket dan muatan dengan kamera atau upload file foto dari perangkat; setelah tiba dan selesai bongkar, kirim bukti tahap berikutnya.</p>
+        <p class="muted">Catat perjalanan secara bertahap. Tanggal perjalanan mengikuti tanggal server saat dimulai; tahap tiba dan bongkar tetap dapat dicatat saat terjadi, termasuk setelah tengah malam.</p>
     </div>
 
     @if ($orders->isEmpty())
@@ -36,9 +36,25 @@
                         @error('delivery_order_id')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                     <div class="field">
-                        <label for="delivery_date">Tanggal perjalanan <span class="required">*</span></label>
-                        <input id="delivery_date" name="delivery_date" type="date" max="{{ today()->toDateString() }}" value="{{ old('delivery_date', today()->toDateString()) }}" required>
-                        @error('delivery_date')<small class="field-error">{{ $message }}</small>@enderror
+                        @if ($isFieldManager)
+                            <span class="field-label">Tanggal perjalanan</span>
+                            <strong>{{ today()->translatedFormat('d F Y') }}</strong>
+                            <small class="form-hint">Tanggal mulai ditetapkan otomatis oleh server.</small>
+                        @else
+                            <label for="delivery_date">Tanggal perjalanan <span class="required">*</span></label>
+                            <input id="delivery_date" name="delivery_date" type="date" max="{{ today()->toDateString() }}" value="{{ old('delivery_date', today()->toDateString()) }}" required>
+                            @error('delivery_date')<small class="field-error">{{ $message }}</small>@enderror
+                        @endif
+                    </div>
+                    <div class="field">
+                        <label for="vehicle_type">Jenis kendaraan <span class="required">*</span></label>
+                        <select id="vehicle_type" name="vehicle_type" required>
+                            <option value="">Pilih jenis kendaraan</option>
+                            @foreach ($vehicleTypes as $value => $label)
+                                <option value="{{ $value }}" @selected(old('vehicle_type') === $value)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('vehicle_type')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                     <div class="field">
                         <label for="vehicle_plate">Nomor kendaraan <span class="required">*</span></label>

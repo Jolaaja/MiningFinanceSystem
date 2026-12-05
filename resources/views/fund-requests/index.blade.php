@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Pantau permintaan dana, pencairan, dan pertanggungjawaban Operator.</p>
+        <p class="muted">Pantau permintaan dana, pencairan, dan pertanggungjawaban Manager Lapangan.</p>
         <div class="action-row">
             @if ($canRequestFunds)
                 <a class="button button-secondary" href="{{ route('payout-account.edit') }}">Rekening pencairan</a>
@@ -18,7 +18,7 @@
         <form method="GET" action="{{ route('fund-requests.index') }}" class="filter-row" role="search" aria-label="Cari dan saring permintaan dana">
             <div class="field filter-search">
                 <label for="fund-request-search">Cari permintaan</label>
-                <input id="fund-request-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Nama Operator, tujuan, atau kategori">
+                <input id="fund-request-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Nama Manager Lapangan, tujuan, atau kategori">
             </div>
             <div class="field">
                 <label for="fund-request-status">Status</label>
@@ -53,7 +53,7 @@
         <div class="fund-request-list">
             <div class="fund-request-list-heading" aria-hidden="true">
                 <span>Tanggal pengajuan</span>
-                <span>Operator · kebutuhan</span>
+                <span>Manager Lapangan · kebutuhan</span>
                 <span>Jumlah diminta</span>
                 <span>Status</span>
                 <span></span>
@@ -147,12 +147,12 @@
                                 <h3>Catat pencairan</h3>
                                 @if ($fundRequest->requester->hasPayoutBankAccount())
                                     <p class="muted">
-                                        Rekening Operator: {{ $fundRequest->requester->bank_name }} ·
+                                        Rekening Manager Lapangan: {{ $fundRequest->requester->bank_name }} ·
                                         {{ $fundRequest->requester->bank_account_name }} ·
                                         {{ $fundRequest->requester->bank_account_number }}
                                     </p>
                                 @else
-                                    <p class="form-hint">Rekening Operator belum tersedia. Pilih pencairan tunai atau minta Operator melengkapi rekeningnya.</p>
+                                    <p class="form-hint">Rekening Manager Lapangan belum tersedia. Pilih pencairan tunai atau minta Manager Lapangan melengkapi rekeningnya.</p>
                                 @endif
                                 <form method="POST" action="{{ route('fund-requests.disburse', $fundRequest) }}" enctype="multipart/form-data" class="form-stack">
                                     @csrf

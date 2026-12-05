@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Delivery;
 use App\Models\Expense;
 use App\Models\FundRequest;
+use App\Models\User;
 use App\Models\WorkLog;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,22 +18,45 @@ class NotificationController extends Controller
 {
     public function index(Request $request): View
     {
+        /** @var User $user */
+        $user = $request->user();
+        $notifications = $this->visibleNotifications($user);
+
         return view('notifications.index', [
-            'notifications' => $request->user()->notifications()->latest()->paginate(20),
-            'unreadNotificationCount' => $request->user()->unreadNotifications()->count(),
+            'notifications' => $notifications->latest()->paginate(20),
+            'unreadNotificationCount' => $this->visibleNotifications($user)->whereNull('read_at')->count(),
         ]);
     }
 
     public function unreadCount(Request $request): JsonResponse
     {
+        /** @var User $user */
+        $user = $request->user();
+        $unreadNotifications = $this->visibleNotifications($user)->whereNull('read_at');
+        $pendingReviewCount = $user->canReviewFinance()
+            ? $this->visibleNotifications($user)
+                ->whereNull('read_at')
+                ->where(function (Builder $query): void {
+                    $query
+                        ->whereJsonContains('data->status', 'pending')
+                        ->orWhereJsonContains('data->status', FundRequest::STATUS_SETTLEMENT_SUBMITTED);
+                })
+                ->count()
+            : 0;
+
         return response()
-            ->json(['count' => $request->user()->unreadNotifications()->count()])
+            ->json([
+                'count' => $unreadNotifications->count(),
+                'pending_review_count' => $pendingReviewCount,
+            ])
             ->header('Cache-Control', 'no-store');
     }
 
     public function open(Request $request, string $notification): RedirectResponse
     {
-        $userNotification = $request->user()->notifications()->findOrFail($notification);
+        /** @var User $user */
+        $user = $request->user();
+        $userNotification = $this->visibleNotifications($user)->findOrFail($notification);
         $targetUrl = $this->targetUrl($userNotification->data);
         $userNotification->markAsRead();
 
@@ -39,9 +65,24 @@ class NotificationController extends Controller
 
     public function markAllAsRead(Request $request): RedirectResponse
     {
-        $request->user()->unreadNotifications()->update(['read_at' => now()]);
+        /** @var User $user */
+        $user = $request->user();
+        $this->visibleNotifications($user)->whereNull('read_at')->update(['read_at' => now()]);
 
         return redirect()->route('notifications.index')->with('success', 'Semua notifikasi ditandai sudah dibaca.');
+    }
+
+    private function visibleNotifications(User $user): MorphMany
+    {
+        $notifications = $user->notifications();
+
+        if ($user->role === 'owner') {
+            $notifications
+                ->whereJsonContains('data->subject', 'expense')
+                ->whereIn('data->subject_id', $user->expenses()->select('id'));
+        }
+
+        return $notifications;
     }
 
     /**

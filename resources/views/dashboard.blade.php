@@ -11,7 +11,9 @@
                 <h2>Halo, {{ auth()->user()->name }} <span class="wave">✦</span></h2>
             </div>
             <p class="muted">
-                @if ($canViewBusinessReports && ! $canReview)
+                @if (auth()->user()->role === 'owner')
+                    Catat pengeluaran operasional Direktur dan pantau status pemeriksaan Keuangan.
+                @elseif ($canViewBusinessReports && ! $canReview)
                     Pantau catatan lapangan dan perkembangan usaha tanpa perlu memeriksa langsung.
                 @elseif ($canReview)
                     Pantau pesanan, muat-bongkar, aktivitas unit, dan pengeluaran perusahaan.
@@ -28,8 +30,10 @@
             @if ($canManageOrders)
                 <a class="button button-secondary" href="{{ route('delivery-orders.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M12 9v6m-3-3h6"/></svg>Catat pesanan</a>
             @endif
-            <a class="button button-secondary" href="{{ route('work-logs.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>Catat aktivitas</a>
-            <a class="button button-primary" href="{{ route('expenses.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6"/></svg>Catat pengeluaran</a>
+            @can('submit-work-logs')
+                <a class="button button-secondary" href="{{ route('work-logs.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>Catat aktivitas</a>
+            @endcan
+            <a class="button button-primary" href="{{ route('expenses.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6"/></svg>{{ auth()->user()->role === 'owner' ? 'Catat pengeluaran Direktur' : 'Catat pengeluaran' }}</a>
         </div>
     </section>
 
@@ -57,21 +61,29 @@
         <article class="stat-card">
             <div class="stat-icon icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></div>
             <div class="stat-label">{{ $canReview ? 'Menunggu tinjauan' : 'Menunggu pemeriksaan Keuangan' }}</div>
-            <div class="stat-value">{{ number_format($pendingExpenseCount + $pendingWorkLogCount + $pendingDeliveryCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
-            <div class="stat-note">{{ number_format($pendingDeliveryCount, 0, ',', '.') }} muat-bongkar · {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat</div>
+            <div class="stat-value">{{ number_format($pendingExpenseCount + ($canViewOperationalRecords ? $pendingWorkLogCount + $pendingDeliveryCount : 0), 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
+            <div class="stat-note">
+                @if (auth()->user()->role === 'owner')
+                    {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran Direktur
+                @else
+                    {{ number_format($pendingDeliveryCount, 0, ',', '.') }} muat-bongkar · {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat
+                @endif
+            </div>
         </article>
-        <article class="stat-card">
-            <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l1 3 3 2v8h-3l-1 3H8l-1-3H4V9l3-2z"/><circle cx="12" cy="12" r="2.5"/></svg></div>
-            <div class="stat-label">Unit aktif</div>
-            <div class="stat-value">{{ number_format($activeEquipmentCount, 0, ',', '.') }} <span class="stat-unit">unit</span></div>
-            <div class="stat-note">Alat yang tersedia untuk dicatat</div>
-        </article>
-        <article class="stat-card">
-            <div class="stat-icon icon-purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg></div>
-            <div class="stat-label">Perjalanan hari ini</div>
-            <div class="stat-value">{{ number_format($todayDeliveryCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
-            <div class="stat-note">{{ number_format($todayWorkLogCount, 0, ',', '.') }} aktivitas alat dilaporkan hari ini</div>
-        </article>
+        @can('view-operational-records')
+            <article class="stat-card">
+                <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l1 3 3 2v8h-3l-1 3H8l-1-3H4V9l3-2z"/><circle cx="12" cy="12" r="2.5"/></svg></div>
+                <div class="stat-label">Unit aktif</div>
+                <div class="stat-value">{{ number_format($activeEquipmentCount, 0, ',', '.') }} <span class="stat-unit">unit</span></div>
+                <div class="stat-note">Alat yang tersedia untuk dicatat</div>
+            </article>
+            <article class="stat-card">
+                <div class="stat-icon icon-purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg></div>
+                <div class="stat-label">Perjalanan hari ini</div>
+                <div class="stat-value">{{ number_format($todayDeliveryCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
+                <div class="stat-note">{{ number_format($todayWorkLogCount, 0, ',', '.') }} aktivitas alat dilaporkan hari ini</div>
+            </article>
+        @endcan
     </section>
 
     @if ($canViewBusinessReports && $budgetAlerts->isNotEmpty())
@@ -97,30 +109,8 @@
         </section>
     @endif
 
-    @if ($canViewBusinessReports && $maintenanceAlerts->isNotEmpty())
-        <section class="panel" aria-labelledby="maintenance-alerts-heading">
-            <div class="panel-heading">
-                <div>
-                    <h3 id="maintenance-alerts-heading">Jadwal servis perlu ditindaklanjuti</h3>
-                    <p class="muted">Jatuh tempo dihitung dari angka hour meter dan interval servis per unit.</p>
-                </div>
-                @if ($canReview)
-                    <a class="text-link" href="{{ route('maintenance.index') }}">Lihat jadwal →</a>
-                @endif
-            </div>
-            @foreach ($maintenanceAlerts as $schedule)
-                <div class="alert alert-error" role="status">
-                    <strong>{{ $schedule['equipment']->code }} · {{ $schedule['equipment']->name }}</strong>
-                    <p>
-                        Meter saat ini {{ number_format($schedule['current_meter'], 1, ',', '.') }} jam;
-                        servis berikutnya jatuh tempo pada {{ number_format($schedule['next_service_meter'], 1, ',', '.') }} jam.
-                    </p>
-                </div>
-            @endforeach
-        </section>
-    @endif
-
     <section class="content-grid">
+        @can('view-operational-records')
         <article class="panel">
             <div class="panel-heading">
                 <div><h3>Muat-bongkar terbaru</h3><p class="muted">Catatan perjalanan dan jumlah yang dikirim dari lapangan</p></div>
@@ -156,6 +146,7 @@
                 </div>
             @endif
         </article>
+        @endcan
         <article class="panel">
             <div class="panel-heading">
                 <div><h3>Pengeluaran terbaru</h3><p class="muted">Catatan yang paling baru dikirim</p></div>
@@ -181,6 +172,7 @@
                 </div>
             @endif
         </article>
+        @can('view-operational-records')
         <article class="panel">
             <div class="panel-heading">
                 <div><h3>Aktivitas alat terbaru</h3><p class="muted">Laporan jam operasional</p></div>
@@ -200,5 +192,6 @@
                 </div>
             @endif
         </article>
+        @endcan
     </section>
 @endsection

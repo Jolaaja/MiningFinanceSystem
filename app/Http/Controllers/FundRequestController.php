@@ -37,7 +37,7 @@ class FundRequestController extends Controller
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
         ]);
         $search = trim($filters['q'] ?? '');
-        $canViewAll = in_array($user->role, ['admin', 'finance', 'owner'], true);
+        $canViewAll = in_array($user->role, ['admin', 'finance'], true);
 
         $fundRequests = FundRequest::query()
             ->with(['requester', 'category', 'equipment', 'reviewer', 'disburser', 'settlementVerifier'])
@@ -272,7 +272,7 @@ class FundRequestController extends Controller
                     && ! $lockedRequest->requester->hasPayoutBankAccount()
                 ) {
                     throw ValidationException::withMessages([
-                        'disbursement_method' => 'Operator belum melengkapi rekening. Minta Operator mengisi rekening atau pilih pencairan tunai.',
+                        'disbursement_method' => 'Manager Lapangan belum melengkapi rekening. Minta Manager Lapangan mengisi rekening atau pilih pencairan tunai.',
                     ]);
                 }
 
@@ -504,7 +504,7 @@ class FundRequestController extends Controller
         /** @var User $user */
         $user = $request->user();
         abort_unless(
-            in_array($user->role, ['admin', 'finance', 'owner'], true) || $user->id === $fundRequest->user_id,
+            in_array($user->role, ['admin', 'finance'], true) || $user->id === $fundRequest->user_id,
             404,
         );
         abort_unless(str_starts_with($evidencePath, 'fund-requests/'.$fundRequest->id.'/'), 404);

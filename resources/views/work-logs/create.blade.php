@@ -10,6 +10,8 @@
                 Perbarui aktivitas yang masih menunggu pemeriksaan. Setelah dikirim, tim keuangan akan menerima pemberitahuan.
             @elseif ($resubmission)
                 Perbaiki aktivitas yang ditolak. Pengajuan lama tetap tersimpan; kiriman ini menjadi pengajuan baru.
+            @elseif ($isFieldManager)
+                Catat aktivitas pada hari pelaksanaan. Tanggal ditetapkan otomatis oleh server; catatan hari sebelumnya tidak dapat dibuat atau diubah.
             @else
                 Catat unit, tanggal mulai, dan jam operasi. Aktivitas akan menunggu pemeriksaan.
             @endif
@@ -42,10 +44,16 @@
                     @error('equipment_id')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
-                    <label for="work_date">Tanggal aktivitas <span class="required">*</span></label>
-                    <input id="work_date" name="work_date" type="date" max="{{ today()->toDateString() }}" value="{{ old('work_date', $formRecord?->work_date?->toDateString() ?? today()->toDateString()) }}" required>
-                    <small class="form-hint">Tanggal ini adalah tanggal mulai shift.</small>
-                    @error('work_date')<small class="field-error">{{ $message }}</small>@enderror
+                    @if ($isFieldManager)
+                        <span class="field-label">Tanggal aktivitas</span>
+                        <strong>{{ today()->translatedFormat('d F Y') }}</strong>
+                        <small class="form-hint">Mengikuti tanggal server saat catatan dikirim. Tanggal mulai shift, bukan tanggal selesai.</small>
+                    @else
+                        <label for="work_date">Tanggal aktivitas <span class="required">*</span></label>
+                        <input id="work_date" name="work_date" type="date" max="{{ today()->toDateString() }}" value="{{ old('work_date', $formRecord?->work_date?->toDateString() ?? today()->toDateString()) }}" required>
+                        <small class="form-hint">Tanggal ini adalah tanggal mulai shift.</small>
+                        @error('work_date')<small class="field-error">{{ $message }}</small>@enderror
+                    @endif
                 </div>
                 <div class="field">
                     <label for="start_time">Jam mulai <span class="required">*</span></label>
@@ -85,7 +93,7 @@
                     <label for="evidence">
                         Foto dokumentasi
                         @if ($requiresPhotoEvidence)
-                            <span class="required">* wajib untuk Operator</span>
+                            <span class="required">* wajib untuk Manager Lapangan</span>
                         @else
                             <span class="optional">(opsional · JPG, PNG, WebP maks. 5 MB)</span>
                         @endif

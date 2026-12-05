@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', $editing ? 'Ubah pengajuan pengeluaran' : 'Catat pengeluaran')
-@section('heading', $editing ? 'Ubah pengajuan pengeluaran' : 'Catat pengeluaran')
+@section('title', $editing ? 'Ubah pengajuan pengeluaran' : ($isDirector ? 'Pengeluaran Direktur' : 'Catat pengeluaran'))
+@section('heading', $editing ? 'Ubah pengajuan pengeluaran' : ($isDirector ? 'Pengeluaran operasional Direktur' : 'Catat pengeluaran'))
 
 @section('content')
     <div class="page-intro">
@@ -10,6 +10,10 @@
                 Perbarui data yang masih menunggu pemeriksaan. Setelah dikirim, tim keuangan akan menerima pemberitahuan.
             @elseif ($resubmission)
                 Perbaiki pengajuan yang ditolak. Pengajuan lama tetap tersimpan; kiriman ini menjadi pengajuan baru.
+            @elseif ($isDirector)
+                Catat pengeluaran operasional Direktur. Keuangan akan menerima pengajuan ini untuk diperiksa dan dicatat terpisah dari biaya tambang.
+            @elseif ($isFieldManager)
+                Catat pengeluaran hari ini. Tanggal ditetapkan otomatis oleh server dan tidak dapat dimundurkan.
             @else
                 Isi rincian transaksi. Pengajuan akan menunggu pemeriksaan tim keuangan.
             @endif
@@ -57,9 +61,15 @@
                     @error('amount')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
-                    <label for="expense_date">Tanggal transaksi <span class="required">*</span></label>
-                    <input id="expense_date" name="expense_date" type="date" max="{{ today()->toDateString() }}" value="{{ old('expense_date', $formRecord?->expense_date?->toDateString() ?? today()->toDateString()) }}" required>
-                    @error('expense_date')<small class="field-error">{{ $message }}</small>@enderror
+                    @if ($isFieldManager)
+                        <span class="field-label">Tanggal transaksi</span>
+                        <strong>{{ today()->translatedFormat('d F Y') }}</strong>
+                        <small class="form-hint">Tanggal hari ini ditetapkan otomatis oleh server.</small>
+                    @else
+                        <label for="expense_date">Tanggal transaksi <span class="required">*</span></label>
+                        <input id="expense_date" name="expense_date" type="date" max="{{ today()->toDateString() }}" value="{{ old('expense_date', $formRecord?->expense_date?->toDateString() ?? today()->toDateString()) }}" required>
+                        @error('expense_date')<small class="field-error">{{ $message }}</small>@enderror
+                    @endif
                 </div>
                 <div class="field field-full">
                     <label for="description">Keterangan <span class="required">*</span></label>
@@ -70,7 +80,7 @@
                     <label for="evidence">
                         Foto nota / bukti transaksi
                         @if ($requiresPhotoEvidence)
-                            <span class="required">* wajib untuk Operator</span>
+                            <span class="required">* wajib untuk Manager Lapangan</span>
                         @else
                             <span class="optional">(opsional · JPG, PNG, WebP maks. 5 MB)</span>
                         @endif

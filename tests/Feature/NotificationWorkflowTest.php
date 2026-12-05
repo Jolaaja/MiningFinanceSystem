@@ -31,7 +31,6 @@ class NotificationWorkflowTest extends TestCase
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 275000,
-                'expense_date' => today()->toDateString(),
                 'description' => 'Pembelian solar untuk unit',
                 'evidence' => UploadedFile::fake()->image('nota.png'),
             ])
@@ -48,6 +47,13 @@ class NotificationWorkflowTest extends TestCase
         $this->assertSame(Expense::STATUS_PENDING, $financeNotification->data['status']);
         $this->assertStringContainsString('275.000', $financeNotification->data['message']);
         $this->assertDatabaseCount('notifications', 1);
+
+        $this->actingAs($finance)
+            ->get(route('notifications.unread-count'))
+            ->assertExactJson([
+                'count' => 1,
+                'pending_review_count' => 1,
+            ]);
     }
 
     public function test_new_work_logs_notify_finance_with_the_equipment_code(): void
@@ -62,7 +68,6 @@ class NotificationWorkflowTest extends TestCase
         $this->actingAs($operator)
             ->post(route('work-logs.store'), [
                 'equipment_id' => $equipment->id,
-                'work_date' => today()->toDateString(),
                 'start_time' => '07:00',
                 'end_time' => '17:00',
                 'description' => 'Mengangkut material',
@@ -159,7 +164,10 @@ class NotificationWorkflowTest extends TestCase
 
         $unreadCountResponse = $this->get(route('notifications.unread-count'))
             ->assertOk()
-            ->assertExactJson(['count' => 1]);
+            ->assertExactJson([
+                'count' => 1,
+                'pending_review_count' => 0,
+            ]);
         $this->assertStringContainsString('no-store', $unreadCountResponse->headers->get('Cache-Control'));
 
         $this->post(route('notifications.open', $notification->id))
@@ -203,7 +211,61 @@ class NotificationWorkflowTest extends TestCase
             ->assertRedirect(route('notifications.index'));
 
         $this->assertSame(0, $operator->unreadNotifications()->count());
-        $this->get(route('notifications.unread-count'))->assertExactJson(['count' => 0]);
+        $this->get(route('notifications.unread-count'))->assertExactJson([
+            'count' => 0,
+            'pending_review_count' => 0,
+        ]);
+    }
+
+    public function test_director_only_sees_notifications_for_their_own_expenses(): void
+    {
+        $director = User::factory()->create(['role' => 'owner']);
+        $otherDirector = User::factory()->create(['role' => 'owner']);
+        $ownExpense = Expense::factory()->create([
+            'user_id' => $director->id,
+            'expense_type' => Expense::TYPE_DIRECTOR_OPERATIONAL,
+        ]);
+        $otherExpense = Expense::factory()->create([
+            'user_id' => $otherDirector->id,
+            'expense_type' => Expense::TYPE_DIRECTOR_OPERATIONAL,
+        ]);
+        $director->notify(new SubmissionNotification(
+            'expense',
+            $ownExpense->id,
+            Expense::STATUS_PENDING,
+            'Pengajuan milik Direktur',
+            'Notifikasi pengeluaran sendiri.',
+        ));
+        $foreignNotification = new SubmissionNotification(
+            'expense',
+            $otherExpense->id,
+            Expense::STATUS_PENDING,
+            'Pengajuan Direktur lain',
+            'Notifikasi pengeluaran pengguna lain.',
+        );
+        $director->notify($foreignNotification);
+        $foreignNotification = $director->notifications()->get()->first(
+            fn ($notification): bool => $notification->data['subject_id'] === $otherExpense->id,
+        );
+        $this->assertNotNull($foreignNotification);
+
+        $this->actingAs($director)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSee('Pengajuan milik Direktur')
+            ->assertDontSee('Pengajuan Direktur lain');
+
+        $this->get(route('notifications.unread-count'))
+            ->assertExactJson([
+                'count' => 1,
+                'pending_review_count' => 0,
+            ]);
+
+        $this->post(route('notifications.open', $foreignNotification->id))->assertNotFound();
+
+        $this->post(route('notifications.read-all'))
+            ->assertRedirect(route('notifications.index'));
+        $this->assertSame(1, $director->unreadNotifications()->count());
     }
 
     public function test_guests_cannot_open_the_notification_center_or_count_endpoint(): void

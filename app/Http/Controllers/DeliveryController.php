@@ -105,7 +105,7 @@ class DeliveryController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         $orders = DeliveryOrder::query()
             ->withSum([
@@ -122,6 +122,11 @@ class DeliveryController extends Controller
 
         return view('deliveries.create', [
             'orders' => $orders,
+            'isFieldManager' => $request->user()->role === 'operator',
+            'vehicleTypes' => [
+                Delivery::VEHICLE_DUMP_TRUCK => 'Dump Truck (DT)',
+                Delivery::VEHICLE_COLT_DIESEL => 'Colt Diesel (CD)',
+            ],
             'quantityUnits' => [
                 DeliveryOrder::UNIT_TON => 'ton',
                 DeliveryOrder::UNIT_CUBIC_METER => 'm³',
@@ -132,10 +137,19 @@ class DeliveryController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        /** @var User $user */
+        $user = $request->user();
+        $isFieldManager = $user->role === 'operator';
         $validated = $request->validate([
             'delivery_order_id' => ['required', 'integer', Rule::exists('delivery_orders', 'id')],
-            'delivery_date' => ['required', 'date', 'before_or_equal:today'],
+            'delivery_date' => $isFieldManager
+                ? ['prohibited']
+                : ['required', 'date', 'before_or_equal:today'],
             'vehicle_plate' => ['required', 'string', 'max:32'],
+            'vehicle_type' => ['required', Rule::in([
+                Delivery::VEHICLE_DUMP_TRUCK,
+                Delivery::VEHICLE_COLT_DIESEL,
+            ])],
             'driver_name' => ['required', 'string', 'max:255'],
             'loaded_quantity' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
             'unloaded_quantity' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
@@ -148,12 +162,19 @@ class DeliveryController extends Controller
             'departure_evidence.required' => 'Foto kondisi muatan sebelum berangkat wajib diunggah.',
         ]);
 
-        /** @var User $user */
-        $user = $request->user();
+        $validated['delivery_date'] = $isFieldManager
+            ? today()->toDateString()
+            : $validated['delivery_date'];
         $storedEvidencePaths = [];
 
         try {
             DB::transaction(function () use ($validated, $user, $request, &$storedEvidencePaths): void {
+                abort_if(
+                    $user->role === 'operator' && $validated['delivery_date'] !== today()->toDateString(),
+                    409,
+                    'Perjalanan hanya dapat dimulai pada tanggal hari ini.',
+                );
+
                 $order = DeliveryOrder::query()->lockForUpdate()->findOrFail($validated['delivery_order_id']);
                 $approvedQuantity = $order->deliveries()
                     ->where('status', Delivery::STATUS_APPROVED)
@@ -176,6 +197,7 @@ class DeliveryController extends Controller
                     'submitted_by' => $user->id,
                     'delivery_date' => $validated['delivery_date'],
                     'vehicle_plate' => mb_strtoupper(trim($validated['vehicle_plate'])),
+                    'vehicle_type' => $validated['vehicle_type'],
                     'driver_name' => trim($validated['driver_name']),
                     'loaded_quantity' => $loadedQuantity,
                     'unloaded_quantity' => $unloadedQuantity,
@@ -206,6 +228,7 @@ class DeliveryController extends Controller
                         'delivery_order_id' => ['old' => null, 'new' => $order->id],
                         'delivery_date' => ['old' => null, 'new' => $delivery->delivery_date->toDateString()],
                         'vehicle_plate' => ['old' => null, 'new' => $delivery->vehicle_plate],
+                        'vehicle_type' => ['old' => null, 'new' => $delivery->vehicle_type],
                         'driver_name' => ['old' => null, 'new' => $delivery->driver_name],
                         'loaded_quantity' => ['old' => null, 'new' => $delivery->loaded_quantity],
                         'unloaded_quantity' => ['old' => null, 'new' => $delivery->unloaded_quantity],

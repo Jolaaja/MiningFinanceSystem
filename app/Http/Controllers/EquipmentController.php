@@ -139,14 +139,6 @@ class EquipmentController extends Controller
             'type' => ['required', Rule::in(array_keys($this->types()))],
             'plate_number' => ['nullable', 'string', 'max:30'],
             'uses_hour_meter' => ['sometimes', 'boolean'],
-            'service_interval_hours' => [
-                Rule::requiredIf($request->boolean('uses_hour_meter')),
-                'nullable',
-                'numeric',
-                'decimal:0,1',
-                'min:0.1',
-                'max:999999999.9',
-            ],
         ]);
         $validated['uses_hour_meter'] = $request->boolean('uses_hour_meter');
 
@@ -163,7 +155,6 @@ class EquipmentController extends Controller
                     'name' => ['old' => null, 'new' => $equipment->name],
                     'type' => ['old' => null, 'new' => $equipment->type],
                     'uses_hour_meter' => ['old' => null, 'new' => $equipment->uses_hour_meter],
-                    'service_interval_hours' => ['old' => null, 'new' => $equipment->service_interval_hours],
                 ],
             );
         });
@@ -180,14 +171,6 @@ class EquipmentController extends Controller
             'plate_number' => ['nullable', 'string', 'max:30'],
             'is_active' => ['required', 'boolean'],
             'uses_hour_meter' => ['required', 'boolean'],
-            'service_interval_hours' => [
-                Rule::requiredIf($request->boolean('uses_hour_meter')),
-                'nullable',
-                'numeric',
-                'decimal:0,1',
-                'min:0.1',
-                'max:999999999.9',
-            ],
         ]);
 
         DB::transaction(function () use ($equipment, $request, $validated): void {
@@ -199,7 +182,6 @@ class EquipmentController extends Controller
                 'plate_number' => $lockedEquipment->plate_number,
                 'is_active' => $lockedEquipment->is_active,
                 'uses_hour_meter' => $lockedEquipment->uses_hour_meter,
-                'service_interval_hours' => $lockedEquipment->service_interval_hours,
             ];
             $lockedEquipment->update($validated);
 
@@ -217,10 +199,6 @@ class EquipmentController extends Controller
                     'uses_hour_meter' => [
                         'old' => $previousValues['uses_hour_meter'],
                         'new' => $lockedEquipment->uses_hour_meter,
-                    ],
-                    'service_interval_hours' => [
-                        'old' => $previousValues['service_interval_hours'],
-                        'new' => $lockedEquipment->service_interval_hours,
                     ],
                 ],
             );

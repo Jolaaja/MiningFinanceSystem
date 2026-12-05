@@ -9,7 +9,6 @@ use App\Models\Equipment;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\FundRequest;
-use App\Models\MonthlyBudget;
 use App\Models\User;
 use App\Models\WorkLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -68,7 +67,6 @@ class FinanceWorkflowTest extends TestCase
                 'expense_category_id' => $category->id,
                 'equipment_id' => $equipment->id,
                 'amount' => 275000,
-                'expense_date' => today()->toDateString(),
                 'description' => 'Solar unit untuk operasional',
                 'evidence' => UploadedFile::fake()->image('nota.png'),
                 'status' => Expense::STATUS_APPROVED,
@@ -80,6 +78,8 @@ class FinanceWorkflowTest extends TestCase
         $expense = Expense::query()->sole();
         $this->assertSame(Expense::STATUS_PENDING, $expense->status);
         $this->assertSame($operator->id, $expense->user_id);
+        $this->assertSame(today()->toDateString(), $expense->expense_date->toDateString());
+        $this->assertSame(Expense::TYPE_MINE_OPERATIONAL, $expense->expense_type);
         $this->assertNull($expense->reviewed_by);
 
         $this->actingAs($finance)
@@ -111,59 +111,169 @@ class FinanceWorkflowTest extends TestCase
             ->assertSeeText('0 muat-bongkar · 1 pengeluaran · 1 aktivitas alat');
     }
 
-    public function test_business_report_roles_see_dashboard_alerts_without_finance_management_links(): void
+    public function test_director_does_not_see_business_reports_or_maintenance_features(): void
     {
         $this->freezeTime();
         $owner = User::factory()->create(['role' => 'owner']);
-        $finance = User::factory()->create(['role' => 'finance']);
-        $operator = User::factory()->create(['role' => 'operator']);
-        $admin = User::factory()->create(['role' => 'admin']);
-        $category = ExpenseCategory::factory()->create(['name' => 'Bahan Bakar']);
-        MonthlyBudget::factory()->create([
-            'expense_category_id' => $category->id,
-            'budget_month' => today()->startOfMonth()->toDateString(),
-            'amount' => 100000,
-            'created_by' => $finance->id,
+        $manager = User::factory()->create(['role' => 'operator']);
+        $ownerExpense = Expense::factory()->create([
+            'user_id' => $owner->id,
+            'expense_type' => Expense::TYPE_DIRECTOR_OPERATIONAL,
+            'description' => 'Biaya operasional Direktur',
         ]);
         Expense::factory()->create([
-            'expense_category_id' => $category->id,
-            'amount' => 80000,
-            'expense_date' => today()->toDateString(),
-            'status' => Expense::STATUS_APPROVED,
-        ]);
-        Equipment::factory()->create([
-            'uses_hour_meter' => true,
-            'current_hour_meter' => 50,
-            'service_interval_hours' => 50,
+            'user_id' => $manager->id,
+            'expense_type' => Expense::TYPE_MINE_OPERATIONAL,
+            'description' => 'Biaya operasional tambang',
         ]);
 
         $this->actingAs($owner)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Perhatian anggaran bulan ini')
-            ->assertSee('Jadwal servis perlu ditindaklanjuti')
-            ->assertDontSee(route('budgets.index'))
-            ->assertDontSee(route('maintenance.index'));
+            ->assertSee($ownerExpense->description)
+            ->assertDontSee('Biaya operasional tambang')
+            ->assertDontSee('Unit aktif')
+            ->assertDontSee('Perjalanan hari ini')
+            ->assertDontSee('Jadwal servis');
+
+        $this->get(route('expenses.index'))
+            ->assertOk()
+            ->assertSee($ownerExpense->description)
+            ->assertDontSee('Biaya operasional tambang');
+
+        $this->get(route('reports.index'))->assertForbidden();
+        $this->get(route('work-logs.index'))->assertForbidden();
+        $this->get(route('delivery-orders.index'))->assertForbidden();
+        $this->get(route('deliveries.index'))->assertForbidden();
+        $this->get(route('fund-requests.index'))->assertForbidden();
+    }
+
+    public function test_director_can_submit_only_director_scoped_expenses(): void
+    {
+        Storage::fake('local');
+        $this->freezeTime();
+        $director = User::factory()->create(['role' => 'owner']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $category = ExpenseCategory::factory()->create();
+
+        $this->actingAs($director)
+            ->post(route('expenses.store'), [
+                'expense_category_id' => $category->id,
+                'amount' => 75000,
+                'expense_date' => today()->toDateString(),
+                'description' => 'Biaya operasional Direktur',
+                'evidence_missing_reason' => 'Bukti transaksi tidak tersedia.',
+            ])
+            ->assertRedirect(route('expenses.index'));
+
+        $expense = Expense::query()->sole();
+        $this->assertSame(Expense::TYPE_DIRECTOR_OPERATIONAL, $expense->expense_type);
+        $this->assertSame($director->id, $expense->user_id);
+        $this->assertSame(Expense::STATUS_PENDING, $expense->status);
+        $this->assertSame(Expense::STATUS_PENDING, $finance->notifications()->sole()->data['status']);
+        $this->assertSame(0, $director->fundRequests()->count());
+    }
+
+    public function test_director_cannot_choose_an_expense_scope_from_request_data(): void
+    {
+        $director = User::factory()->create(['role' => 'owner']);
+        $category = ExpenseCategory::factory()->create();
+
+        $this->actingAs($director)
+            ->post(route('expenses.store'), [
+                'expense_category_id' => $category->id,
+                'amount' => 75000,
+                'expense_date' => today()->toDateString(),
+                'expense_type' => Expense::TYPE_MINE_OPERATIONAL,
+                'description' => 'Biaya operasional',
+                'evidence_missing_reason' => 'Bukti transaksi tidak tersedia.',
+            ])
+            ->assertSessionHasErrors('expense_type');
+
+        $this->assertDatabaseCount('expenses', 0);
+    }
+
+    public function test_field_manager_cannot_submit_backdated_operational_records(): void
+    {
+        Storage::fake('local');
+        $this->freezeTime();
+        $manager = User::factory()->create(['role' => 'operator']);
+        $category = ExpenseCategory::factory()->create();
+        $equipment = Equipment::factory()->create();
+        $order = DeliveryOrder::factory()->create();
+        $yesterday = today()->subDay()->toDateString();
+
+        $this->actingAs($manager)
+            ->post(route('expenses.store'), [
+                'expense_category_id' => $category->id,
+                'amount' => 10000,
+                'expense_date' => $yesterday,
+                'description' => 'Pengeluaran terlambat',
+                'evidence' => UploadedFile::fake()->image('nota.png'),
+            ])
+            ->assertSessionHasErrors('expense_date');
+
+        $this->post(route('work-logs.store'), [
+            'equipment_id' => $equipment->id,
+            'work_date' => $yesterday,
+            'start_time' => '07:00',
+            'end_time' => '17:00',
+            'description' => 'Aktivitas terlambat',
+            'evidence' => UploadedFile::fake()->image('aktivitas.png'),
+        ])->assertSessionHasErrors('work_date');
+
+        $this->post(route('deliveries.store'), [
+            'delivery_order_id' => $order->id,
+            'delivery_date' => $yesterday,
+            'vehicle_plate' => 'B 1234 XYZ',
+            'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
+            'driver_name' => 'Manager Lapangan',
+            'loaded_quantity' => 10,
+            'unloaded_quantity' => 10,
+            'ticket_evidence' => UploadedFile::fake()->image('tiket.png'),
+            'departure_evidence' => UploadedFile::fake()->image('muatan.png'),
+        ])->assertSessionHasErrors('delivery_date');
+
+        $this->assertDatabaseCount('expenses', 0);
+        $this->assertDatabaseCount('work_logs', 0);
+        $this->assertDatabaseCount('deliveries', 0);
+    }
+
+    public function test_finance_can_filter_the_director_expense_section(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $directorExpense = Expense::factory()->create([
+            'expense_type' => Expense::TYPE_DIRECTOR_OPERATIONAL,
+            'description' => 'Biaya Direktur',
+        ]);
+        Expense::factory()->create([
+            'expense_type' => Expense::TYPE_MINE_OPERATIONAL,
+            'description' => 'Biaya tambang',
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('expenses.index', ['expense_type' => Expense::TYPE_DIRECTOR_OPERATIONAL]))
+            ->assertOk()
+            ->assertSee('Pengeluaran operasional Direktur')
+            ->assertSee($directorExpense->description)
+            ->assertDontSee('Biaya tambang');
+    }
+
+    public function test_finance_and_administrator_dashboard_do_not_show_removed_maintenance_features(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($finance)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee(route('budgets.index'))
-            ->assertSee(route('maintenance.index'));
+            ->assertDontSee('Jadwal servis');
 
         $this->actingAs($admin)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Perhatian anggaran bulan ini')
-            ->assertSee('Jadwal servis perlu ditindaklanjuti')
-            ->assertDontSee(route('budgets.index'))
-            ->assertDontSee(route('maintenance.index'));
-
-        $this->actingAs($operator)
-            ->get(route('dashboard'))
-            ->assertOk()
-            ->assertDontSee('Perhatian anggaran bulan ini')
-            ->assertDontSee('Jadwal servis perlu ditindaklanjuti');
+            ->assertDontSee('Jadwal servis');
     }
 
     public function test_operator_cannot_review_expense_or_view_another_operators_expense(): void
@@ -323,7 +433,7 @@ class FinanceWorkflowTest extends TestCase
         $this->actingAs($operator)
             ->get(route('expenses.create'))
             ->assertOk()
-            ->assertSee('* wajib untuk Operator')
+            ->assertSee('* wajib untuk Manager Lapangan')
             ->assertSee('required', false)
             ->assertSee('capture="environment"', false);
 
@@ -332,7 +442,6 @@ class FinanceWorkflowTest extends TestCase
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 50000,
-                'expense_date' => today()->toDateString(),
                 'description' => 'Pembelian air minum',
                 'evidence_missing_reason' => 'Nota tertinggal di lokasi.',
             ]);
@@ -356,7 +465,6 @@ class FinanceWorkflowTest extends TestCase
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 50000,
-                'expense_date' => today()->toDateString(),
                 'description' => 'Pembelian dengan nota',
                 'evidence' => UploadedFile::fake()->image('nota.png'),
             ])
@@ -407,7 +515,6 @@ class FinanceWorkflowTest extends TestCase
             ->from(route('work-logs.create'))
             ->post(route('work-logs.store'), [
                 'equipment_id' => $equipment->id,
-                'work_date' => today()->toDateString(),
                 'start_time' => '07:00',
                 'end_time' => '17:00',
                 'description' => 'Pengangkutan material area utara',
@@ -420,13 +527,12 @@ class FinanceWorkflowTest extends TestCase
 
         $this->get(route('work-logs.create'))
             ->assertOk()
-            ->assertSee('* wajib untuk Operator')
+            ->assertSee('* wajib untuk Manager Lapangan')
             ->assertSee('capture="environment"', false);
 
         $this->actingAs($operator)
             ->post(route('work-logs.store'), [
                 'equipment_id' => $equipment->id,
-                'work_date' => today()->toDateString(),
                 'start_time' => '07:00',
                 'end_time' => '17:00',
                 'description' => 'Pengangkutan material area utara',
@@ -453,7 +559,6 @@ class FinanceWorkflowTest extends TestCase
         $this->actingAs($operator)
             ->post(route('work-logs.store'), [
                 'equipment_id' => $equipment->id,
-                'work_date' => today()->toDateString(),
                 'start_time' => '20:00',
                 'end_time' => '06:00',
                 'description' => 'Shift malam area utara',
@@ -481,7 +586,6 @@ class FinanceWorkflowTest extends TestCase
             ->from(route('work-logs.create'))
             ->post(route('work-logs.store'), [
                 'equipment_id' => $equipment->id,
-                'work_date' => today()->toDateString(),
                 'start_time' => '07:00',
                 'end_time' => '07:00',
                 'description' => 'Aktivitas alat',

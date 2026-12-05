@@ -37,7 +37,6 @@ class AuditLog extends Model
             'fund_request.disbursed' => 'Dana operasional dicairkan',
             'fund_request.settlement_submitted' => 'Pertanggungjawaban dana dikirim',
             'fund_request.settled' => 'Pertanggungjawaban dana diverifikasi dan ditutup',
-            'maintenance.created' => 'Catatan servis unit dibuat',
             'payout_account.updated' => 'Rekening pencairan diperbarui',
             'user.created' => 'Akun pengguna dibuat',
             'user.updated' => 'Pengaturan akun diperbarui',

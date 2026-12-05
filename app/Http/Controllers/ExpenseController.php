@@ -28,10 +28,15 @@ class ExpenseController extends Controller
         /** @var User $user */
         $user = $request->user();
         $canViewAll = $user->canViewAllOperations();
+        $expenseTypes = [
+            Expense::TYPE_MINE_OPERATIONAL => 'Operasional Tambang',
+            Expense::TYPE_DIRECTOR_OPERATIONAL => 'Operasional Direktur',
+        ];
         $statusOptions = array_keys($this->statuses());
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in($statusOptions)],
+            'expense_type' => ['nullable', Rule::in(array_keys($expenseTypes))],
             'category_id' => ['nullable', 'integer', Rule::exists('expense_categories', 'id')],
             'equipment_id' => ['nullable', 'integer', Rule::exists('equipment', 'id')],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
@@ -43,6 +48,18 @@ class ExpenseController extends Controller
             ->with(['category', 'equipment', 'submitter', 'payer'])
             ->withCount('resubmissions')
             ->when(! $canViewAll, fn (Builder $query) => $query->where('user_id', $user->id))
+            ->when(
+                $user->role === 'owner',
+                fn (Builder $query) => $query->where('expense_type', Expense::TYPE_DIRECTOR_OPERATIONAL),
+            )
+            ->when(
+                $user->role === 'operator',
+                fn (Builder $query) => $query->where('expense_type', Expense::TYPE_MINE_OPERATIONAL),
+            )
+            ->when(
+                $user->canReviewFinance() && ($filters['expense_type'] ?? null) !== null,
+                fn (Builder $query) => $query->where('expense_type', $filters['expense_type']),
+            )
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
             ->when(
                 ($filters['category_id'] ?? null) !== null,
@@ -85,6 +102,10 @@ class ExpenseController extends Controller
         return view('expenses.index', [
             'expenses' => $expenses,
             'canReview' => $user->canReviewFinance(),
+            'expenseTypes' => $expenseTypes,
+            'directorOperationalCount' => $user->canReviewFinance()
+                ? Expense::query()->where('expense_type', Expense::TYPE_DIRECTOR_OPERATIONAL)->count()
+                : null,
             'statuses' => $this->statuses(),
             'categories' => ExpenseCategory::query()->orderBy('name')->get(),
             'equipmentOptions' => Equipment::query()->orderBy('code')->get(),
@@ -134,6 +155,8 @@ class ExpenseController extends Controller
             'resubmission' => $resubmission,
             'editing' => $editing,
             'formRecord' => $formRecord,
+            'isFieldManager' => $request->user()->role === 'operator',
+            'isDirector' => $request->user()->role === 'owner',
             'requiresPhotoEvidence' => $request->user()->role === 'operator',
             'hasReusableEvidence' => $formRecord?->evidence_path !== null
                 && Storage::disk('local')->exists($formRecord->evidence_path),
@@ -166,9 +189,12 @@ class ExpenseController extends Controller
     private function saveExpense(Request $request, ?Expense $resubmission, ?Expense $editing = null): RedirectResponse
     {
         $source = $editing ?? $resubmission;
+        /** @var User $user */
+        $user = $request->user();
+        $isFieldManager = $user->role === 'operator';
         $hasReusableEvidence = $source?->evidence_path !== null
             && Storage::disk('local')->exists($source->evidence_path);
-        $requiresPhotoEvidence = $request->user()->role === 'operator';
+        $requiresPhotoEvidence = $isFieldManager;
         $validated = $request->validate([
             'expense_category_id' => [
                 'required',
@@ -193,7 +219,10 @@ class ExpenseController extends Controller
                 }),
             ],
             'amount' => ['required', 'integer', 'min:1', 'max:999999999999'],
-            'expense_date' => ['required', 'date', 'before_or_equal:today'],
+            'expense_date' => $isFieldManager
+                ? ['prohibited']
+                : ['required', 'date', 'before_or_equal:today'],
+            'expense_type' => ['prohibited'],
             'description' => ['required', 'string', 'max:2000'],
             'evidence' => [
                 Rule::requiredIf($requiresPhotoEvidence),
@@ -216,21 +245,26 @@ class ExpenseController extends Controller
         ]);
 
         unset($validated['evidence']);
+        $validated['expense_date'] = $isFieldManager
+            ? today()->toDateString()
+            : $validated['expense_date'];
 
         $attributes = [
             ...$validated,
             'user_id' => $request->user()->id,
+            'expense_type' => $user->role === 'owner'
+                ? Expense::TYPE_DIRECTOR_OPERATIONAL
+                : Expense::TYPE_MINE_OPERATIONAL,
             'status' => Expense::STATUS_PENDING,
             'resubmitted_from_id' => $resubmission?->id,
         ];
 
-        /** @var User $user */
-        $user = $request->user();
         $storedEvidencePath = null;
 
         try {
             DB::transaction(function () use ($resubmission, $editing, $request, $user, $attributes, &$storedEvidencePath): void {
                 $evidenceSource = null;
+                $this->ensureCurrentDayForFieldManager($user, $attributes['expense_date']);
 
                 if ($resubmission !== null) {
                     $source = Expense::query()->lockForUpdate()->findOrFail($resubmission->id);
@@ -484,11 +518,30 @@ class ExpenseController extends Controller
         abort_unless($user->id === $expense->user_id, 404);
         abort_if($expense->status !== Expense::STATUS_REJECTED, 409);
         abort_if($expense->resubmissions()->exists(), 409);
+        abort_if(
+            $user->role === 'operator' && $expense->expense_date->toDateString() !== today()->toDateString(),
+            409,
+            'Pengajuan hanya dapat diperbarui pada tanggal pencatatan.',
+        );
     }
 
     private function ensureCanEditPending(Expense $expense, User $user): void
     {
         abort_unless($user->id === $expense->user_id, 404);
         abort_if($expense->status !== Expense::STATUS_PENDING, 409);
+        abort_if(
+            $user->role === 'operator' && $expense->expense_date->toDateString() !== today()->toDateString(),
+            409,
+            'Pengajuan hanya dapat diperbarui pada tanggal pencatatan.',
+        );
+    }
+
+    private function ensureCurrentDayForFieldManager(User $user, string $expenseDate): void
+    {
+        abort_if(
+            $user->role === 'operator' && $expenseDate !== today()->toDateString(),
+            409,
+            'Pengeluaran hanya dapat dicatat pada tanggal hari ini.',
+        );
     }
 }

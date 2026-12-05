@@ -11,7 +11,6 @@ use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FundRequestController;
-use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperatorHistoryController;
 use App\Http\Controllers\PayoutAccountController;
@@ -47,36 +46,40 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         ->middleware('can:review-finance')
         ->name('audit-logs.index');
 
-    Route::get('/pesanan', [DeliveryOrderController::class, 'index'])->name('delivery-orders.index');
-    Route::get('/pesanan/baru', [DeliveryOrderController::class, 'create'])
-        ->middleware('can:manage-delivery-orders')
-        ->name('delivery-orders.create');
-    Route::post('/pesanan', [DeliveryOrderController::class, 'store'])
-        ->middleware('can:manage-delivery-orders')
-        ->name('delivery-orders.store');
-    Route::get('/pesanan/{deliveryOrder}', [DeliveryOrderController::class, 'show'])->name('delivery-orders.show');
-    Route::post('/pesanan/{deliveryOrder}/pembayaran', [DeliveryOrderPaymentController::class, 'store'])
-        ->middleware('can:review-finance')
-        ->name('delivery-order-payments.store');
+    Route::middleware('can:view-delivery-orders')->group(function (): void {
+        Route::get('/pesanan', [DeliveryOrderController::class, 'index'])->name('delivery-orders.index');
+        Route::get('/pesanan/baru', [DeliveryOrderController::class, 'create'])
+            ->middleware('can:manage-delivery-orders')
+            ->name('delivery-orders.create');
+        Route::post('/pesanan', [DeliveryOrderController::class, 'store'])
+            ->middleware('can:manage-delivery-orders')
+            ->name('delivery-orders.store');
+        Route::get('/pesanan/{deliveryOrder}', [DeliveryOrderController::class, 'show'])->name('delivery-orders.show');
+        Route::post('/pesanan/{deliveryOrder}/pembayaran', [DeliveryOrderPaymentController::class, 'store'])
+            ->middleware('can:review-finance')
+            ->name('delivery-order-payments.store');
+    });
 
-    Route::get('/pengiriman', [DeliveryController::class, 'index'])->name('deliveries.index');
-    Route::get('/pengiriman/baru', [DeliveryController::class, 'create'])
-        ->middleware('can:submit-deliveries')
-        ->name('deliveries.create');
-    Route::post('/pengiriman', [DeliveryController::class, 'store'])
-        ->middleware('can:submit-deliveries')
-        ->name('deliveries.store');
-    Route::post('/pengiriman/{delivery}/tiba', [DeliveryController::class, 'recordArrival'])
-        ->middleware('can:submit-deliveries')
-        ->name('deliveries.arrival');
-    Route::post('/pengiriman/{delivery}/selesai', [DeliveryController::class, 'complete'])
-        ->middleware('can:submit-deliveries')
-        ->name('deliveries.complete');
-    Route::get('/pengiriman/{delivery}/bukti/{evidenceType}', [DeliveryController::class, 'evidence'])
-        ->name('deliveries.evidence');
-    Route::post('/pengiriman/{delivery}/tinjau', [DeliveryController::class, 'review'])
-        ->middleware('can:review-finance')
-        ->name('deliveries.review');
+    Route::middleware('can:view-operational-records')->group(function (): void {
+        Route::get('/pengiriman', [DeliveryController::class, 'index'])->name('deliveries.index');
+        Route::get('/pengiriman/baru', [DeliveryController::class, 'create'])
+            ->middleware('can:submit-deliveries')
+            ->name('deliveries.create');
+        Route::post('/pengiriman', [DeliveryController::class, 'store'])
+            ->middleware('can:submit-deliveries')
+            ->name('deliveries.store');
+        Route::post('/pengiriman/{delivery}/tiba', [DeliveryController::class, 'recordArrival'])
+            ->middleware('can:submit-deliveries')
+            ->name('deliveries.arrival');
+        Route::post('/pengiriman/{delivery}/selesai', [DeliveryController::class, 'complete'])
+            ->middleware('can:submit-deliveries')
+            ->name('deliveries.complete');
+        Route::get('/pengiriman/{delivery}/bukti/{evidenceType}', [DeliveryController::class, 'evidence'])
+            ->name('deliveries.evidence');
+        Route::post('/pengiriman/{delivery}/tinjau', [DeliveryController::class, 'review'])
+            ->middleware('can:review-finance')
+            ->name('deliveries.review');
+    });
 
     Route::get('/pengeluaran', [ExpenseController::class, 'index'])->name('expenses.index');
     Route::get('/pengeluaran/baru', [ExpenseController::class, 'create'])->name('expenses.create');
@@ -139,24 +142,31 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::post('/anggaran', [BudgetController::class, 'store'])
         ->middleware('can:review-finance')
         ->name('budgets.store');
-    Route::get('/perawatan', [MaintenanceController::class, 'index'])
-        ->middleware('can:review-finance')
-        ->name('maintenance.index');
-    Route::post('/perawatan', [MaintenanceController::class, 'store'])
-        ->middleware('can:review-finance')
-        ->name('maintenance.store');
-
-    Route::get('/aktivitas-alat', [WorkLogController::class, 'index'])->name('work-logs.index');
-    Route::get('/aktivitas-alat/baru', [WorkLogController::class, 'create'])->name('work-logs.create');
-    Route::post('/aktivitas-alat', [WorkLogController::class, 'store'])->name('work-logs.store');
-    Route::get('/aktivitas-alat/{workLog}/ubah', [WorkLogController::class, 'edit'])->name('work-logs.edit');
-    Route::put('/aktivitas-alat/{workLog}', [WorkLogController::class, 'updatePending'])->name('work-logs.update');
-    Route::get('/aktivitas-alat/{workLog}/ajukan-ulang', [WorkLogController::class, 'resubmit'])->name('work-logs.resubmit');
-    Route::post('/aktivitas-alat/{workLog}/ajukan-ulang', [WorkLogController::class, 'storeResubmission'])->name('work-logs.resubmit.store');
-    Route::post('/aktivitas-alat/{workLog}/tinjau', [WorkLogController::class, 'review'])
-        ->middleware('can:review-finance')
-        ->name('work-logs.review');
-    Route::get('/aktivitas-alat/{workLog}/bukti', [WorkLogController::class, 'evidence'])->name('work-logs.evidence');
+    Route::middleware('can:view-operational-records')->group(function (): void {
+        Route::get('/aktivitas-alat', [WorkLogController::class, 'index'])->name('work-logs.index');
+        Route::get('/aktivitas-alat/baru', [WorkLogController::class, 'create'])
+            ->middleware('can:submit-work-logs')
+            ->name('work-logs.create');
+        Route::post('/aktivitas-alat', [WorkLogController::class, 'store'])
+            ->middleware('can:submit-work-logs')
+            ->name('work-logs.store');
+        Route::get('/aktivitas-alat/{workLog}/ubah', [WorkLogController::class, 'edit'])
+            ->middleware('can:submit-work-logs')
+            ->name('work-logs.edit');
+        Route::put('/aktivitas-alat/{workLog}', [WorkLogController::class, 'updatePending'])
+            ->middleware('can:submit-work-logs')
+            ->name('work-logs.update');
+        Route::get('/aktivitas-alat/{workLog}/ajukan-ulang', [WorkLogController::class, 'resubmit'])
+            ->middleware('can:submit-work-logs')
+            ->name('work-logs.resubmit');
+        Route::post('/aktivitas-alat/{workLog}/ajukan-ulang', [WorkLogController::class, 'storeResubmission'])
+            ->middleware('can:submit-work-logs')
+            ->name('work-logs.resubmit.store');
+        Route::post('/aktivitas-alat/{workLog}/tinjau', [WorkLogController::class, 'review'])
+            ->middleware('can:review-finance')
+            ->name('work-logs.review');
+        Route::get('/aktivitas-alat/{workLog}/bukti', [WorkLogController::class, 'evidence'])->name('work-logs.evidence');
+    });
 
     Route::middleware('can:review-finance')->group(function (): void {
         Route::get('/unit', [EquipmentController::class, 'index'])->name('equipment.index');

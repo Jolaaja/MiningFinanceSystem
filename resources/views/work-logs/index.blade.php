@@ -12,7 +12,7 @@
         <form method="GET" action="{{ route('work-logs.index') }}" class="filter-row" role="search" aria-label="Cari dan saring aktivitas alat">
             <div class="field filter-search">
                 <label for="work-log-search">Cari aktivitas</label>
-                <input id="work-log-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Kegiatan, unit, atau nama operator">
+                <input id="work-log-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Kegiatan, unit, atau nama Manager Lapangan">
             </div>
             <div class="field">
                 <label for="equipment-filter">Unit</label>
@@ -55,13 +55,13 @@
             <div class="empty-state">
                 <span>◷</span>
                 <strong>{{ $hasFilters ? 'Tidak ada aktivitas yang cocok' : 'Belum ada aktivitas alat' }}</strong>
-                <p>{{ $hasFilters ? 'Coba ubah kata kunci atau hapus penyaringan untuk melihat data lainnya.' : 'Catatan operator akan ditampilkan di sini.' }}</p>
+                <p>{{ $hasFilters ? 'Coba ubah kata kunci atau hapus penyaringan untuk melihat data lainnya.' : 'Catatan Manager Lapangan akan ditampilkan di sini.' }}</p>
                 @if ($hasFilters)<a class="button button-secondary button-small" href="{{ route('work-logs.index') }}">Hapus penyaringan</a>@endif
             </div>
         @else
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Tanggal mulai</th><th>Unit</th><th>Jam / durasi</th><th>Hour meter</th><th>Operator</th><th>Kegiatan</th><th>Status</th><th>Bukti / tindakan</th></tr></thead>
+                    <thead><tr><th>Tanggal mulai</th><th>Unit</th><th>Jam / durasi</th><th>Hour meter</th><th>Manager Lapangan</th><th>Kegiatan</th><th>Status</th><th>Bukti / tindakan</th></tr></thead>
                     <tbody>
                     @foreach ($workLogs as $log)
                         <tr id="work-log-{{ $log->id }}">

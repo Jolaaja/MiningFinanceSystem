@@ -43,7 +43,6 @@ class SubmissionResubmissionTest extends TestCase
             'expense_category_id' => $category->id,
             'equipment_id' => $equipment->id,
             'amount' => 275000,
-            'expense_date' => today()->toDateString(),
             'description' => 'Pembelian dengan rincian lengkap',
             'evidence_missing_reason' => 'Nota tidak tersedia di lokasi.',
         ])->assertSessionHasErrors('evidence');
@@ -52,7 +51,6 @@ class SubmissionResubmissionTest extends TestCase
             'expense_category_id' => $category->id,
             'equipment_id' => $equipment->id,
             'amount' => 275000,
-            'expense_date' => today()->toDateString(),
             'description' => 'Pembelian dengan rincian lengkap',
             'evidence' => UploadedFile::fake()->image('nota-baru.png'),
         ])->assertRedirect(route('expenses.index'));
@@ -103,7 +101,6 @@ class SubmissionResubmissionTest extends TestCase
             ->post(route('expenses.resubmit.store', $expense), [
                 'expense_category_id' => $category->id,
                 'amount' => 275000,
-                'expense_date' => today()->toDateString(),
                 'description' => 'Pengajuan dengan bukti sebelumnya',
                 'evidence_missing_reason' => 'Bukti sebelumnya sudah ada.',
             ])->assertSessionHasErrors('evidence');
@@ -111,7 +108,6 @@ class SubmissionResubmissionTest extends TestCase
         $this->post(route('expenses.resubmit.store', $expense), [
             'expense_category_id' => $category->id,
             'amount' => 275000,
-            'expense_date' => today()->toDateString(),
             'description' => 'Pengajuan dengan foto bukti baru',
             'evidence' => UploadedFile::fake()->image('receipt-updated.jpg'),
         ])
@@ -142,7 +138,6 @@ class SubmissionResubmissionTest extends TestCase
         $this->actingAs($operator)
             ->post(route('work-logs.resubmit.store', $workLog), [
                 'equipment_id' => $equipment->id,
-                'work_date' => today()->toDateString(),
                 'start_time' => '20:00',
                 'end_time' => '06:00',
                 'description' => 'Shift malam dengan unit yang benar',
@@ -151,7 +146,6 @@ class SubmissionResubmissionTest extends TestCase
 
         $this->post(route('work-logs.resubmit.store', $workLog), [
             'equipment_id' => $equipment->id,
-            'work_date' => today()->toDateString(),
             'start_time' => '20:00',
             'end_time' => '06:00',
             'description' => 'Shift malam dengan unit yang benar',

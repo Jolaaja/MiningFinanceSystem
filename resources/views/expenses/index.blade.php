@@ -1,13 +1,28 @@
 @extends('layouts.app')
 
 @section('title', 'Pengeluaran')
-@section('heading', 'Pengeluaran operasional')
+@section('heading', auth()->user()->role === 'owner' ? 'Pengeluaran operasional Direktur' : 'Pengeluaran operasional')
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Catat biaya lapangan dan pantau status persetujuannya.</p>
-        <a class="button button-primary" href="{{ route('expenses.create') }}">＋ Catat pengeluaran</a>
+        <p class="muted">
+            @if (auth()->user()->role === 'owner')
+                Catat dan pantau pengajuan pengeluaran operasional Direktur.
+            @else
+                Catat biaya lapangan dan pantau status persetujuannya.
+            @endif
+        </p>
+        <a class="button button-primary" href="{{ route('expenses.create') }}">＋ {{ auth()->user()->role === 'owner' ? 'Catat pengeluaran Direktur' : 'Catat pengeluaran' }}</a>
     </div>
+    @if ($canReview)
+        <section class="panel panel-heading">
+            <div>
+                <h2>Pengeluaran operasional Direktur</h2>
+                <p class="muted">{{ number_format($directorOperationalCount, 0, ',', '.') }} pengajuan tercatat di bagian khusus Keuangan.</p>
+            </div>
+            <a class="button button-secondary" href="{{ route('expenses.index', ['expense_type' => \App\Models\Expense::TYPE_DIRECTOR_OPERATIONAL]) }}">Tinjau pengeluaran Direktur</a>
+        </section>
+    @endif
     <section class="panel">
         <form method="GET" action="{{ route('expenses.index') }}" class="filter-row" role="search" aria-label="Cari dan saring pengeluaran">
             <div class="field filter-search">
@@ -41,6 +56,17 @@
                 @endforeach
                 </select>
             </div>
+            @if ($canReview)
+                <div class="field">
+                    <label for="expense-type-filter">Jenis pengeluaran</label>
+                    <select id="expense-type-filter" name="expense_type">
+                        <option value="">Semua jenis</option>
+                        @foreach ($expenseTypes as $value => $label)
+                            <option value="{{ $value }}" @selected(($filters['expense_type'] ?? '') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
             <div class="field">
                 <label for="date-from">Dari tanggal</label>
                 <input id="date-from" name="date_from" type="date" value="{{ $filters['date_from'] ?? '' }}">
@@ -57,7 +83,8 @@
             </div>
         </form>
         <div class="list-summary" aria-live="polite">
-            <strong>{{ number_format($expenses->total(), 0, ',', '.') }}</strong> pengeluaran ditemukan
+            <strong>{{ number_format($expenses->total(), 0, ',', '.') }}</strong>
+            {{ ($filters['expense_type'] ?? null) === \App\Models\Expense::TYPE_DIRECTOR_OPERATIONAL ? 'pengeluaran operasional Direktur ditemukan' : 'pengeluaran ditemukan' }}
             @if ($hasFilters)<span>Penyaringan aktif</span>@endif
         </div>
         @if ($expenses->isEmpty())
@@ -75,7 +102,7 @@
                     @foreach ($expenses as $expense)
                         <tr id="expense-{{ $expense->id }}">
                             <td>{{ $expense->expense_date->format('d M Y') }}</td>
-                            <td><strong>{{ $expense->category->name }}</strong><small>{{ $expense->description }}</small>@if ($expense->resubmitted_from_id)<small>Pengajuan ulang · riwayat sebelumnya tersimpan</small>@endif @if ($expense->evidence_missing_reason)<small class="evidence-note">Tanpa bukti: {{ $expense->evidence_missing_reason }}</small>@endif</td>
+                            <td><strong>{{ $expense->category->name }}</strong><small>{{ $expenseTypes[$expense->expense_type] ?? 'Pengeluaran operasional' }} · {{ $expense->description }}</small>@if ($expense->resubmitted_from_id)<small>Pengajuan ulang · riwayat sebelumnya tersimpan</small>@endif @if ($expense->evidence_missing_reason)<small class="evidence-note">Tanpa bukti: {{ $expense->evidence_missing_reason }}</small>@endif</td>
                             <td>{{ $expense->equipment?->code ?? 'Umum' }}</td>
                             <td>
                                 @can('view-operator-history')

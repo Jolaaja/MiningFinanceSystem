@@ -36,7 +36,7 @@
                             <th>Nama</th>
                             <th>Jenis alat</th>
                             <th>Nomor polisi</th>
-                            <th>Hour meter / servis</th>
+                            <th>Hour meter</th>
                             <th>Hasil</th>
                         </tr>
                     </thead>
@@ -50,9 +50,6 @@
                                 <td>{{ $row['data']['plate_number'] ?? '—' }}</td>
                                 <td>
                                     {{ ($row['data']['uses_hour_meter'] ?? '') === '1' ? 'Ya' : 'Tidak' }}
-                                    @if (($row['data']['service_interval_hours'] ?? null) !== null)
-                                        · servis tiap {{ $row['data']['service_interval_hours'] }} jam
-                                    @endif
                                 </td>
                                 <td>
                                     @if ($row['errors'] !== [])

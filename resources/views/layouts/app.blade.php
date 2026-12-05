@@ -34,23 +34,19 @@
                     <span class="nav-label">Panduan penggunaan</span>
                 </a>
 
-                <div class="nav-section-label">OPERASIONAL</div>
-                <a class="{{ request()->routeIs('work-logs.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('work-logs.*') ? 'page' : 'false' }}" href="{{ route('work-logs.index') }}">
-                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.3 2"/></svg></span>
-                    <span class="nav-label">Aktivitas alat</span>
-                </a>
-                <a class="{{ request()->routeIs('delivery-orders.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('delivery-orders.*') ? 'page' : 'false' }}" href="{{ route('delivery-orders.index') }}">
-                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="17.5" cy="18" r="1.5"/></svg></span>
-                    <span class="nav-label">Pesanan pasir</span>
-                </a>
-                <a class="{{ request()->routeIs('deliveries.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('deliveries.*') ? 'page' : 'false' }}" href="{{ route('deliveries.index') }}">
-                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h8M8 17h4"/></svg></span>
-                    <span class="nav-label">Muat &amp; bongkar</span>
-                </a>
-                @can('review-finance')
-                    <a class="{{ request()->routeIs('maintenance.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('maintenance.*') ? 'page' : 'false' }}" href="{{ route('maintenance.index') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 5a5 5 0 0 0-6 6L3 16l5 5 5-5a5 5 0 0 0 6-6l-3 3-4-4z"/></svg></span>
-                        <span class="nav-label">Perawatan</span>
+                @can('view-operational-records')
+                    <div class="nav-section-label">OPERASIONAL</div>
+                    <a class="{{ request()->routeIs('work-logs.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('work-logs.*') ? 'page' : 'false' }}" href="{{ route('work-logs.index') }}">
+                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.3 2"/></svg></span>
+                        <span class="nav-label">Aktivitas alat</span>
+                    </a>
+                    <a class="{{ request()->routeIs('delivery-orders.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('delivery-orders.*') ? 'page' : 'false' }}" href="{{ route('delivery-orders.index') }}">
+                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="17.5" cy="18" r="1.5"/></svg></span>
+                        <span class="nav-label">Pesanan pasir</span>
+                    </a>
+                    <a class="{{ request()->routeIs('deliveries.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('deliveries.*') ? 'page' : 'false' }}" href="{{ route('deliveries.index') }}">
+                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h8M8 17h4"/></svg></span>
+                        <span class="nav-label">Muat &amp; bongkar</span>
                     </a>
                 @endcan
 
@@ -113,7 +109,7 @@
             <div class="sidebar-bottom">
                 <div class="user-card">
                     <div class="avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</div>
-                    <div class="user-meta"><strong>{{ auth()->user()->name }}</strong><small>{{ ['admin' => 'Administrator', 'finance' => 'Keuangan', 'owner' => 'Pemilik', 'operator' => 'Operator'][auth()->user()->role] ?? 'Pengguna' }}</small></div>
+                    <div class="user-meta"><strong>{{ auth()->user()->name }}</strong><small>{{ ['admin' => 'Administrator', 'finance' => 'Keuangan', 'owner' => 'Direktur', 'operator' => 'Manager Lapangan'][auth()->user()->role] ?? 'Pengguna' }}</small></div>
                 </div>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
@@ -132,6 +128,11 @@
                     <h1>@yield('heading', 'Ringkasan')</h1>
                 </div>
                 <div class="topbar-actions">
+                    @can('review-finance')
+                        <button class="button button-quiet button-small" type="button" data-notification-sound-toggle aria-pressed="false">
+                            Aktifkan bunyi notifikasi
+                        </button>
+                    @endcan
                     <x-theme-toggle />
                     <div class="topbar-date">{{ now()->translatedFormat('l, d F Y') }}</div>
                 </div>
@@ -158,18 +159,20 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
             <span>Beranda</span>
         </a>
-        <a class="mobile-tabbar-item {{ request()->routeIs('work-logs.*') ? 'active' : '' }}"
-            aria-current="{{ request()->routeIs('work-logs.*') ? 'page' : 'false' }}"
-            href="{{ route('work-logs.index') }}">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.3 2"/></svg>
-            <span>Aktivitas</span>
-        </a>
-        <a class="mobile-tabbar-item {{ request()->routeIs('deliveries.*') ? 'active' : '' }}"
-            aria-current="{{ request()->routeIs('deliveries.*') ? 'page' : 'false' }}"
-            href="{{ route('deliveries.index') }}">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg>
-            <span>Perjalanan</span>
-        </a>
+        @can('view-operational-records')
+            <a class="mobile-tabbar-item {{ request()->routeIs('work-logs.*') ? 'active' : '' }}"
+                aria-current="{{ request()->routeIs('work-logs.*') ? 'page' : 'false' }}"
+                href="{{ route('work-logs.index') }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.3 2"/></svg>
+                <span>Aktivitas</span>
+            </a>
+            <a class="mobile-tabbar-item {{ request()->routeIs('deliveries.*') ? 'active' : '' }}"
+                aria-current="{{ request()->routeIs('deliveries.*') ? 'page' : 'false' }}"
+                href="{{ route('deliveries.index') }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg>
+                <span>Perjalanan</span>
+            </a>
+        @endcan
         <a class="mobile-tabbar-item {{ request()->routeIs('expenses.*') ? 'active' : '' }}"
             aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}"
             href="{{ route('expenses.index') }}">

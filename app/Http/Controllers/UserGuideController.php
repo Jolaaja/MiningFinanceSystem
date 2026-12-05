@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Expense;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -15,13 +16,13 @@ class UserGuideController extends Controller
 
         $guide = match ($user->role) {
             'operator' => [
-                'roleLabel' => 'Operator lapangan',
-                'intro' => 'Catat pekerjaan dari ponsel saat kegiatan berlangsung. Untuk perjalanan, upload foto bertahap saat berangkat, tiba, dan selesai bongkar; gunakan kamera langsung atau pilih file foto dari perangkat.',
-                'notice' => 'Koneksi internet diperlukan untuk mengirim setiap tahap. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu pada catatan adalah waktu server menerima file, bukan bukti lokasi atau waktu pengambilan foto. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang dengan bukti foto yang baru. Pengajuan servis belum tersedia untuk Operator di website; laporkan unit, angka hour meter, dan keluhan kepada Keuangan atau penanggung jawab melalui jalur komunikasi internal.',
+                'roleLabel' => 'Manager Lapangan',
+                'intro' => 'Catat kegiatan dari ponsel pada hari pelaksanaan. Tanggal aktivitas, pengeluaran, dan awal perjalanan mengikuti tanggal server sehingga tidak dapat dimundurkan.',
+                'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Tahap tiba dan bongkar boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang pada hari pencatatan dengan bukti foto baru.',
                 'steps' => [
                     [
                         'title' => 'Catat aktivitas alat',
-                        'description' => 'Pilih unit, isi tanggal, jam kerja, serta angka hour meter dengan benar, lalu ambil foto aktivitas sebelum mengirim. Setelah Keuangan menyetujui aktivitas, angka meter unit akan diperbarui.',
+                        'description' => 'Pilih unit dan isi jam kerja serta angka hour meter dengan benar. Tanggal ditetapkan otomatis dan catatan hanya dapat dibuat atau diperbarui pada hari yang sama. Shift yang selesai setelah tengah malam tetap memakai tanggal mulai.',
                         'links' => [
                             ['label' => 'Catat aktivitas', 'url' => route('work-logs.create')],
                             ['label' => 'Lihat riwayat saya', 'url' => route('work-logs.index')],
@@ -29,7 +30,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Catat pengeluaran',
-                        'description' => 'Isi kategori, jumlah, tanggal, dan keterangan. Foto nota atau bukti transaksi wajib diunggah.',
+                        'description' => 'Isi kategori, jumlah, dan keterangan untuk pengeluaran hari ini. Tanggal mengikuti server, dan foto nota atau bukti transaksi wajib diunggah.',
                         'links' => [
                             ['label' => 'Catat pengeluaran', 'url' => route('expenses.create')],
                             ['label' => 'Lihat pengeluaran saya', 'url' => route('expenses.index')],
@@ -37,7 +38,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Laporkan muat-bongkar',
-                        'description' => 'Pilih pesanan dan isi data kendaraan. Mulai perjalanan dengan mengambil atau mengupload foto tiket/surat jalan dan muatan sebelum berangkat. Setelah tiba, buka Muat & bongkar lalu kirim foto saat tiba; setelah bongkar/serah terima, kirim foto terakhir. Keuangan baru menerima catatan setelah keempat foto lengkap.',
+                        'description' => 'Pilih pesanan, jenis kendaraan Dump Truck (DT) atau Colt Diesel (CD), dan isi data kendaraan. Tanggal mulai ditetapkan otomatis. Kirim foto tiket dan muatan sebelum berangkat, foto saat tiba, lalu foto setelah bongkar/serah terima. Tahap berikutnya dapat dikirim setelah tengah malam; Keuangan menerima catatan setelah keempat foto lengkap.',
                         'links' => [
                             ['label' => 'Catat perjalanan', 'url' => route('deliveries.create')],
                             ['label' => 'Lihat perjalanan', 'url' => route('deliveries.index')],
@@ -67,12 +68,12 @@ class UserGuideController extends Controller
             ],
             'finance' => [
                 'roleLabel' => 'Keuangan',
-                'intro' => 'Gunakan daftar pengajuan untuk memeriksa bukti, memberi keputusan, mencatat pembayaran, dan menutup pertanggungjawaban dana. Catatan perjalanan baru muncul setelah Operator melengkapi empat foto.',
-                'notice' => 'Periksa foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah bongkar beserta waktu penerimaan yang dicatat server. Operator dapat mengambil foto langsung atau memilih file dari perangkat; waktu server hanya menunjukkan kapan file diterima, bukan kapan atau di mana foto diambil. Saat meminta perbaikan, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
+                'intro' => 'Gunakan daftar pengajuan untuk memeriksa bukti, memberi keputusan, mencatat pembayaran, dan menutup pertanggungjawaban dana. Catatan perjalanan baru muncul setelah Manager Lapangan melengkapi empat foto.',
+                'notice' => 'Periksa foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah bongkar beserta waktu penerimaan yang dicatat server. Pengajuan pengeluaran Direktur tersedia melalui bagian dan filter khusus pada halaman Pengeluaran. Saat meminta perbaikan, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
                 'steps' => [
                     [
                         'title' => 'Periksa pengajuan yang masuk',
-                        'description' => 'Untuk muat-bongkar, periksa empat foto dan waktu server pada setiap tahap. Perjalanan yang buktinya belum lengkap tidak ditampilkan untuk ditinjau. Saat menyetujui aktivitas alat, pastikan angka hour meter benar karena angka itu memperbarui jadwal servis. Setujui atau minta perbaikan dengan catatan yang mudah dipahami.',
+                        'description' => 'Untuk muat-bongkar, periksa jenis kendaraan, empat foto, dan waktu server pada setiap tahap. Perjalanan yang buktinya belum lengkap tidak ditampilkan untuk ditinjau. Saat menyetujui aktivitas alat, pastikan angka hour meter benar karena angka itu memperbarui meter unit. Setujui atau minta perbaikan dengan catatan yang mudah dipahami.',
                         'links' => [
                             ['label' => 'Pengeluaran', 'url' => route('expenses.index')],
                             ['label' => 'Aktivitas alat', 'url' => route('work-logs.index')],
@@ -94,13 +95,19 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'title' => 'Tinjau pengeluaran Direktur',
+                        'description' => 'Gunakan bagian Pengeluaran Operasional Direktur atau filter jenis pengeluaran untuk memisahkan pengajuan Direktur dari biaya operasional tambang.',
+                        'links' => [
+                            ['label' => 'Buka pengeluaran Direktur', 'url' => route('expenses.index', ['expense_type' => Expense::TYPE_DIRECTOR_OPERATIONAL])],
+                        ],
+                    ],
+                    [
                         'title' => 'Jaga data operasional',
-                        'description' => 'Perbarui unit, kategori biaya, anggaran bulanan, dan jadwal servis. Tindak lanjuti laporan kebutuhan servis dari Operator melalui jalur internal, lalu catat servis setelah selesai. Untuk banyak unit baru, unduh template CSV dari Data unit, unggah, periksa pratinjau, lalu konfirmasi import. Kode duplikat ditolak dan data lama tidak ditimpa.',
+                        'description' => 'Perbarui data unit, kategori biaya, dan anggaran bulanan. Untuk banyak unit baru, unduh template CSV dari Data unit, unggah, periksa pratinjau, lalu konfirmasi import. Kode duplikat ditolak dan data lama tidak ditimpa.',
                         'links' => [
                             ['label' => 'Data unit', 'url' => route('equipment.index')],
                             ['label' => 'Kategori biaya', 'url' => route('expense-categories.index')],
                             ['label' => 'Anggaran', 'url' => route('budgets.index')],
-                            ['label' => 'Perawatan', 'url' => route('maintenance.index')],
                         ],
                     ],
                     [
@@ -113,38 +120,23 @@ class UserGuideController extends Controller
                 ],
             ],
             'owner' => [
-                'roleLabel' => 'Pemilik',
-                'intro' => 'Pantau kondisi usaha dan perkembangan pekerjaan dari satu tempat tanpa perlu memeriksa catatan satu per satu.',
-                'notice' => 'Pengajuan yang menunggu pemeriksaan atau pencairan ditangani Keuangan. Anda dapat memantau statusnya di aplikasi.',
+                'roleLabel' => 'Direktur',
+                'intro' => 'Gunakan halaman Pengeluaran untuk mengajukan dan memantau pengeluaran operasional Direktur.',
+                'notice' => 'Pengeluaran yang diajukan Direktur masuk ke bagian khusus Keuangan. Periksa notifikasi untuk melihat status dan catatan pemeriksaan.',
                 'steps' => [
                     [
-                        'title' => 'Mulai dari Ringkasan',
-                        'description' => 'Lihat nilai pengeluaran disetujui, catatan yang menunggu, perjalanan hari ini, dan peringatan anggaran atau servis.',
+                        'title' => 'Ajukan pengeluaran operasional',
+                        'description' => 'Catat kategori, jumlah, tanggal transaksi, dan keterangan. Foto bukti dapat disertakan jika tersedia.',
                         'links' => [
-                            ['label' => 'Buka Ringkasan', 'url' => route('dashboard')],
+                            ['label' => 'Catat pengeluaran', 'url' => route('expenses.create')],
+                            ['label' => 'Lihat pengeluaran saya', 'url' => route('expenses.index')],
                         ],
                     ],
                     [
-                        'title' => 'Bandingkan laporan usaha',
-                        'description' => 'Pilih minggu atau bulan untuk melihat muatan yang disetujui, uang masuk, biaya, dan ringkasan Dana Operasional. Unduh CSV bila diperlukan.',
+                        'title' => 'Pantau status pengajuan',
+                        'description' => 'Lihat status persetujuan, pembayaran, dan catatan Keuangan pada daftar pengeluaran. Pengeluaran Direktur hanya ditampilkan pada akun Direktur dan bagian khusus Keuangan.',
                         'links' => [
-                            ['label' => 'Buka laporan usaha', 'url' => route('reports.index')],
-                        ],
-                    ],
-                    [
-                        'title' => 'Pantau pesanan dan perjalanan',
-                        'description' => 'Lihat pesanan pelanggan dan catatan muat-bongkar untuk mengikuti pekerjaan yang sedang berjalan.',
-                        'links' => [
-                            ['label' => 'Lihat pesanan', 'url' => route('delivery-orders.index')],
-                            ['label' => 'Buat pesanan', 'url' => route('delivery-orders.create')],
-                            ['label' => 'Lihat perjalanan', 'url' => route('deliveries.index')],
-                        ],
-                    ],
-                    [
-                        'title' => 'Ikuti status Dana Operasional',
-                        'description' => 'Lihat permintaan, pencairan, dan pertanggungjawaban dana yang masih perlu ditindaklanjuti.',
-                        'links' => [
-                            ['label' => 'Lihat Dana Operasional', 'url' => route('fund-requests.index')],
+                            ['label' => 'Buka notifikasi', 'url' => route('notifications.index')],
                         ],
                     ],
                 ],
@@ -170,7 +162,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Pantau aktivitas usaha',
-                        'description' => 'Gunakan Ringkasan dan Laporan Usaha untuk melihat data yang sudah dicatat, termasuk peringatan anggaran atau servis. Keuangan tetap menangani pemeriksaan dan tindak lanjutnya.',
+                        'description' => 'Gunakan Ringkasan dan Laporan Usaha untuk melihat data yang sudah dicatat. Keuangan tetap menangani pemeriksaan dan tindak lanjutnya.',
                         'links' => [
                             ['label' => 'Buka Ringkasan', 'url' => route('dashboard')],
                             ['label' => 'Buka laporan usaha', 'url' => route('reports.index')],

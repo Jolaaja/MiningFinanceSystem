@@ -70,7 +70,6 @@ class AuditLogTest extends TestCase
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 275000,
-                'expense_date' => today()->toDateString(),
                 'description' => 'Pembelian solar',
                 'evidence' => UploadedFile::fake()->image('nota.png'),
             ])
@@ -116,7 +115,6 @@ class AuditLogTest extends TestCase
         $this->actingAs($operator)
             ->post(route('work-logs.store'), [
                 'equipment_id' => $equipment->id,
-                'work_date' => today()->toDateString(),
                 'start_time' => '07:00',
                 'end_time' => '17:00',
                 'description' => 'Mengangkut material',

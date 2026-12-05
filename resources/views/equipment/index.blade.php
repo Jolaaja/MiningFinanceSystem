@@ -14,7 +14,7 @@
     <section class="panel form-panel compact-panel">
         <h3>Import daftar unit dari CSV</h3>
         <p class="muted">Unduh template, isi data unit baru, lalu pratinjau sebelum menyimpan. Unit yang sudah ada tidak akan ditimpa; satu file maksimal 1 MB dan 200 baris.</p>
-        <p class="form-hint">Kolom jenis memakai kode dump_truck, excavator, loader, atau other. Isi uses_hour_meter dengan 1 atau 0; jika 1, interval servis wajib diisi. Hour meter berjalan dicatat melalui aktivitas, bukan import.</p>
+        <p class="form-hint">Kolom jenis memakai kode dump_truck, excavator, loader, atau other. Isi uses_hour_meter dengan 1 atau 0. Hour meter berjalan dicatat melalui aktivitas alat yang disetujui.</p>
         <div class="action-row">
             <a class="button button-secondary button-small" href="{{ route('equipment.import-template') }}">Unduh template CSV</a>
         </div>
@@ -30,7 +30,7 @@
     </section>
     <section class="panel form-panel compact-panel">
         <h3>Tambah unit</h3>
-        <form method="POST" action="{{ route('equipment.store') }}" class="form-stack" data-meter-settings>
+        <form method="POST" action="{{ route('equipment.store') }}" class="form-stack">
             @csrf
             <div class="form-grid">
                 <div class="field"><label for="code">Kode unit <span class="required">*</span></label><input id="code" name="code" value="{{ old('code') }}" maxlength="30" placeholder="Contoh: DT-01" required></div>
@@ -39,11 +39,6 @@
                 <div class="field"><label for="plate_number">Nomor polisi <span class="optional">(opsional)</span></label><input id="plate_number" name="plate_number" value="{{ old('plate_number') }}" maxlength="30" placeholder="Contoh: KT 1234 AB"></div>
                 <div class="field">
                     <label class="checkbox-label"><input type="hidden" name="uses_hour_meter" value="0"><input type="checkbox" name="uses_hour_meter" value="1" data-meter-toggle @checked(old('uses_hour_meter'))> Unit memakai hour meter</label>
-                </div>
-                <div class="field" data-meter-interval @if (! old('uses_hour_meter')) hidden @endif>
-                    <label for="service_interval_hours">Interval servis (jam) <span class="required">*</span></label>
-                    <input id="service_interval_hours" name="service_interval_hours" type="number" min="0.1" max="999999999.9" step="0.1" value="{{ old('service_interval_hours') }}" placeholder="Contoh: 250">
-                    @error('service_interval_hours')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
             </div>
             <div class="form-actions"><button class="button button-primary" type="submit">Simpan unit <span>→</span></button></div>
@@ -56,7 +51,7 @@
             <div class="empty-state"><span>⚙</span><strong>Belum ada unit</strong><p>Tambahkan unit pertama menggunakan formulir di atas.</p></div>
         @else
             <div class="table-wrap"><table>
-                <thead><tr><th>Kode unit</th><th>Nama</th><th>Jenis</th><th>Nomor polisi</th><th>Meter / servis</th><th>Status</th><th>Ubah data</th></tr></thead>
+                <thead><tr><th>Kode unit</th><th>Nama</th><th>Jenis</th><th>Nomor polisi</th><th>Hour meter</th><th>Status</th><th>Ubah data</th></tr></thead>
                 <tbody>@foreach ($equipment as $unit)
                     <tr>
                         <td><strong>{{ $unit->code }}</strong></td>
@@ -66,7 +61,6 @@
                         <td>
                             @if ($unit->uses_hour_meter)
                                 {{ $unit->current_hour_meter ?? 'Belum dicatat' }} jam
-                                <small>Servis tiap {{ $unit->service_interval_hours }} jam</small>
                             @else
                                 <span class="muted">Tidak memakai meter</span>
                             @endif
@@ -75,7 +69,7 @@
                         <td>
                             <details>
                                 <summary>Edit unit</summary>
-                                <form method="POST" action="{{ route('equipment.update', $unit) }}" class="form-stack" data-meter-settings>
+                                <form method="POST" action="{{ route('equipment.update', $unit) }}" class="form-stack">
                                     @csrf
                                     @method('PATCH')
                                     <div class="field"><label for="code-{{ $unit->id }}">Kode unit</label><input id="code-{{ $unit->id }}" name="code" value="{{ $unit->code }}" maxlength="30" required></div>
@@ -83,10 +77,6 @@
                                     <div class="field"><label for="type-{{ $unit->id }}">Jenis</label><select id="type-{{ $unit->id }}" name="type" required>@foreach ($types as $value => $label)<option value="{{ $value }}" @selected($unit->type === $value)>{{ $label }}</option>@endforeach</select></div>
                                     <div class="field"><label for="plate-{{ $unit->id }}">Nomor polisi</label><input id="plate-{{ $unit->id }}" name="plate_number" value="{{ $unit->plate_number }}" maxlength="30"></div>
                                     <div class="field"><label class="checkbox-label"><input type="hidden" name="uses_hour_meter" value="0"><input type="checkbox" name="uses_hour_meter" value="1" data-meter-toggle @checked($unit->uses_hour_meter)> Unit memakai hour meter</label></div>
-                                    <div class="field" data-meter-interval @unless ($unit->uses_hour_meter) hidden @endunless>
-                                        <label for="service-interval-{{ $unit->id }}">Interval servis (jam)</label>
-                                        <input id="service-interval-{{ $unit->id }}" name="service_interval_hours" type="number" min="0.1" max="999999999.9" step="0.1" value="{{ $unit->service_interval_hours }}">
-                                    </div>
                                     <div class="field"><label class="checkbox-label"><input type="hidden" name="is_active" value="0"><input type="checkbox" name="is_active" value="1" @checked($unit->is_active)> Unit aktif</label></div>
                                     <button class="button button-secondary button-small" type="submit">Simpan perubahan</button>
                                 </form>

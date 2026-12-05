@@ -18,14 +18,14 @@ class DeliveryOrderWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_owner_can_create_orders_and_submit_deliveries_but_cannot_review_them(): void
+    public function test_administrator_can_create_orders_and_submit_deliveries_but_cannot_review_them(): void
     {
         $this->freezeTime();
         Storage::fake('local');
-        $owner = User::factory()->create(['role' => 'owner']);
+        $admin = User::factory()->create(['role' => 'admin']);
         $order = DeliveryOrder::factory()->create();
 
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->get(route('delivery-orders.create'))
             ->assertOk();
 
@@ -49,13 +49,14 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $this->assertDatabaseHas('delivery_orders', [
             'customer_name' => 'Pelanggan Baru',
-            'created_by' => $owner->id,
+            'created_by' => $admin->id,
         ]);
 
         $this->post(route('deliveries.store'), [
             'delivery_order_id' => $order->id,
             'delivery_date' => today()->toDateString(),
             'vehicle_plate' => 'b 1234 xyz',
+            'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
             'driver_name' => 'Sopir Lapangan',
             'loaded_quantity' => 12,
             'unloaded_quantity' => 10,
@@ -65,8 +66,10 @@ class DeliveryOrderWorkflowTest extends TestCase
         ])->assertRedirect(route('deliveries.index'));
 
         $delivery = Delivery::query()->sole();
-        $this->assertSame($owner->id, $delivery->submitted_by);
+        $this->assertSame($admin->id, $delivery->submitted_by);
         $this->assertSame('B 1234 XYZ', $delivery->vehicle_plate);
+        $this->assertSame(Delivery::VEHICLE_DUMP_TRUCK, $delivery->vehicle_type);
+        $this->assertSame('Dump Truck (DT)', $delivery->vehicleTypeLabel());
         $this->assertSame('Muatan sesuai surat jalan.', $delivery->note);
         $this->assertSame(Delivery::STATUS_IN_PROGRESS, $delivery->status);
         $this->assertNotNull($delivery->ticket_evidence_path);
@@ -83,7 +86,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Upload foto dari perangkat')
             ->assertSee('Langkah 2 · Saat tiba di tujuan');
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->post(route('deliveries.arrival', $delivery), [
                 'arrival_evidence' => UploadedFile::fake()->image('saat-tiba.jpg'),
             ])
@@ -110,7 +113,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             $delivery->arrival_evidence_path,
             $delivery->unloading_evidence_path,
         ]);
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->get(route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => 'ticket']))
             ->assertOk()
             ->assertHeader('X-Content-Type-Options', 'nosniff');
@@ -145,8 +148,8 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->from(route('deliveries.create'))
             ->post(route('deliveries.store'), [
                 'delivery_order_id' => $order->id,
-                'delivery_date' => today()->toDateString(),
                 'vehicle_plate' => 'B 1234 XYZ',
+                'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
                 'driver_name' => 'Operator Lapangan',
                 'loaded_quantity' => 12,
                 'unloaded_quantity' => 10,
@@ -169,8 +172,8 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->actingAs($operator)
             ->post(route('deliveries.store'), [
                 'delivery_order_id' => $order->id,
-                'delivery_date' => today()->toDateString(),
                 'vehicle_plate' => 'B 1234 XYZ',
+                'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
                 'driver_name' => 'Operator Lapangan',
                 'loaded_quantity' => 12,
                 'unloaded_quantity' => 10,
@@ -181,6 +184,68 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $this->assertDatabaseCount('deliveries', 0);
         Storage::disk('local')->assertEmpty();
+    }
+
+    public function test_new_deliveries_require_a_vehicle_type(): void
+    {
+        Storage::fake('local');
+        $operator = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create();
+
+        $this->actingAs($operator)
+            ->post(route('deliveries.store'), [
+                'delivery_order_id' => $order->id,
+                'vehicle_plate' => 'B 1234 XYZ',
+                'driver_name' => 'Manager Lapangan',
+                'loaded_quantity' => 12,
+                'unloaded_quantity' => 10,
+                ...$this->initialDeliveryEvidence(),
+            ])
+            ->assertSessionHasErrors('vehicle_type');
+
+        $this->assertDatabaseCount('deliveries', 0);
+        Storage::disk('local')->assertEmpty();
+    }
+
+    public function test_delivery_evidence_can_be_submitted_after_midnight(): void
+    {
+        $this->freezeTime();
+        Storage::fake('local');
+        $operator = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create();
+        $startedAt = now();
+
+        $this->actingAs($operator)
+            ->get(route('deliveries.create'))
+            ->assertOk()
+            ->assertDontSee('name="delivery_date"', false);
+
+        $this->post(route('deliveries.store'), [
+            'delivery_order_id' => $order->id,
+            'vehicle_plate' => 'B 5678 CD',
+            'vehicle_type' => Delivery::VEHICLE_COLT_DIESEL,
+            'driver_name' => 'Manager Lapangan',
+            'loaded_quantity' => 12,
+            'unloaded_quantity' => 10,
+            ...$this->initialDeliveryEvidence(),
+        ])->assertRedirect(route('deliveries.index'));
+
+        $delivery = Delivery::query()->sole();
+        $this->travelTo($startedAt->copy()->addDay());
+
+        $this->post(route('deliveries.arrival', $delivery), [
+            'arrival_evidence' => UploadedFile::fake()->image('saat-tiba.jpg'),
+        ])->assertRedirect(route('deliveries.index'));
+
+        $this->post(route('deliveries.complete', $delivery), [
+            'unloading_evidence' => UploadedFile::fake()->image('setelah-bongkar.jpg'),
+        ])->assertRedirect(route('deliveries.index'));
+
+        $delivery->refresh();
+        $this->assertSame($startedAt->toDateString(), $delivery->delivery_date->toDateString());
+        $this->assertSame($startedAt->copy()->addDay()->format('Y-m-d H:i'), $delivery->arrival_evidence_captured_at->format('Y-m-d H:i'));
+        $this->assertSame($startedAt->copy()->addDay()->format('Y-m-d H:i'), $delivery->unloading_evidence_captured_at->format('Y-m-d H:i'));
+        $this->assertSame(Delivery::STATUS_PENDING, $delivery->status);
     }
 
     public function test_delivery_evidence_is_hidden_from_other_operators_but_visible_to_finance(): void
@@ -294,6 +359,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             'delivery_order_id' => $order->id,
             'delivery_date' => today()->toDateString(),
             'vehicle_plate' => 'B 1234 XYZ',
+            'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
             'driver_name' => 'Operator',
             'loaded_quantity' => 10,
             'unloaded_quantity' => 10,
@@ -315,8 +381,8 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->actingAs($operator)
             ->post(route('deliveries.store'), [
                 'delivery_order_id' => $order->id,
-                'delivery_date' => today()->toDateString(),
                 'vehicle_plate' => 'B 1234 XYZ',
+                'vehicle_type' => Delivery::VEHICLE_COLT_DIESEL,
                 'driver_name' => 'Operator Lapangan',
                 'loaded_quantity' => 12,
                 'unloaded_quantity' => 10,
@@ -475,14 +541,14 @@ class DeliveryOrderWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_owner_dashboard_and_reports_include_companywide_operational_data(): void
+    public function test_director_dashboard_does_not_expose_companywide_operational_data(): void
     {
         $this->freezeTime();
-        $owner = User::factory()->create(['role' => 'owner']);
-        $operator = User::factory()->create(['role' => 'operator']);
+        $director = User::factory()->create(['role' => 'owner']);
+        $manager = User::factory()->create(['role' => 'operator']);
         $order = DeliveryOrder::factory()->create(['customer_name' => 'Pelanggan Dashboard']);
         Delivery::factory()->for($order, 'order')->create([
-            'submitted_by' => $operator->id,
+            'submitted_by' => $manager->id,
             'vehicle_plate' => 'B 5678 ABC',
             'delivery_date' => today()->toDateString(),
             'status' => Delivery::STATUS_APPROVED,
@@ -490,13 +556,21 @@ class DeliveryOrderWorkflowTest extends TestCase
             'revenue_amount' => 900000,
         ]);
         Expense::factory()->create([
-            'user_id' => $operator->id,
+            'user_id' => $director->id,
+            'expense_type' => Expense::TYPE_DIRECTOR_OPERATIONAL,
+            'description' => 'Pengeluaran Direktur',
+            'amount' => 125000,
+            'expense_date' => today()->toDateString(),
+            'status' => Expense::STATUS_APPROVED,
+        ]);
+        Expense::factory()->create([
+            'user_id' => $manager->id,
             'amount' => 125000,
             'expense_date' => today()->toDateString(),
             'status' => Expense::STATUS_APPROVED,
         ]);
         WorkLog::factory()->create([
-            'user_id' => $operator->id,
+            'user_id' => $manager->id,
             'work_date' => today()->toDateString(),
         ]);
         DeliveryOrderPayment::factory()->for($order, 'order')->create([
@@ -504,22 +578,17 @@ class DeliveryOrderWorkflowTest extends TestCase
             'amount' => 500000,
         ]);
 
-        $this->actingAs($owner)
+        $this->actingAs($director)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSeeText('Pelanggan Dashboard')
-            ->assertSeeText('B 5678 ABC')
-            ->assertSeeText('900.000')
-            ->assertSeeText('500.000')
-            ->assertSeeText('125.000');
+            ->assertSeeText('Pengeluaran Direktur')
+            ->assertDontSeeText('Pelanggan Dashboard')
+            ->assertDontSeeText('B 5678 ABC')
+            ->assertDontSeeText('900.000')
+            ->assertDontSeeText('500.000')
+            ->assertDontSeeText('Unit aktif');
 
-        $this->get(route('reports.index', ['month' => today()->format('Y-m')]))
-            ->assertOk()
-            ->assertSeeText('Nilai pemasukan per kendaraan')
-            ->assertSeeText('B 5678 ABC');
-
-        $this->get(route('reports.export', ['month' => today()->format('Y-m')]))
-            ->assertDownload('laporan-pengeluaran-'.today()->format('Y-m').'.csv');
+        $this->get(route('reports.index'))->assertForbidden();
     }
 
     public function test_order_and_delivery_pages_render_progress_payments_and_manual_review_fields(): void
@@ -568,7 +637,7 @@ class DeliveryOrderWorkflowTest extends TestCase
     public function test_weekly_report_excludes_revenue_expenses_and_payments_outside_the_selected_week(): void
     {
         $this->travelTo(now()->setDate(2026, 12, 10)->setTime(12, 0));
-        $owner = User::factory()->create(['role' => 'owner']);
+        $finance = User::factory()->create(['role' => 'finance']);
         $order = DeliveryOrder::factory()->create();
         Delivery::factory()->for($order, 'order')->create([
             'delivery_date' => '2026-12-10',
@@ -601,7 +670,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             'amount' => 500000,
         ]);
 
-        $this->actingAs($owner)
+        $this->actingAs($finance)
             ->get(route('reports.index', [
                 'period' => 'week',
                 'week_start' => '2026-12-07',

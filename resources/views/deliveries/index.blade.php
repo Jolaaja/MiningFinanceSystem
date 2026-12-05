@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Catat bukti perjalanan saat berangkat, tiba, lalu selesai bongkar. Di setiap tahap, gunakan kamera atau upload file foto dari perangkat. Keuangan baru menerima catatan setelah keempat foto lengkap.</p>
+        <p class="muted">Catat bukti perjalanan saat berangkat, tiba, lalu selesai bongkar. Pilih jenis kendaraan dan kirim bukti setiap tahap; Keuangan menerima catatan setelah keempat foto lengkap.</p>
         @can('submit-deliveries')
             <a class="button button-primary" href="{{ route('deliveries.create') }}">＋ Catat perjalanan</a>
         @endcan
@@ -40,7 +40,7 @@
                 <div class="record-heading">
                     <div>
                         <span class="eyebrow">{{ $delivery->delivery_date->translatedFormat('d M Y') }} · {{ $delivery->order->orderNumber() }}</span>
-                        <h2>{{ $delivery->vehicle_plate }} <span class="muted">· {{ $delivery->driver_name }}</span></h2>
+                        <h2>{{ $delivery->vehicle_plate }} <span class="muted">· {{ $delivery->vehicleTypeLabel() }} · {{ $delivery->driver_name }}</span></h2>
                         <p class="muted">{{ $delivery->order->customer_name }} · {{ $delivery->order->material_name }} · Dicatat {{ $delivery->submitter?->name ?? 'akun dihapus' }}</p>
                     </div>
                     <span class="badge badge-{{ $delivery->status }}">{{ ['in_progress' => 'Dalam perjalanan · bukti belum lengkap', 'pending' => 'Menunggu pemeriksaan Keuangan', 'approved' => 'Disetujui', 'rejected' => 'Perlu diperbaiki'][$delivery->status] }}</span>
@@ -149,7 +149,7 @@
             <div class="panel empty-state">
                 <span>▤</span>
                 <strong>{{ ! empty($filters['q']) || ! empty($filters['status']) ? 'Tidak ada catatan yang cocok' : 'Belum ada catatan perjalanan' }}</strong>
-                <p>{{ $canViewAll ? 'Catatan muat-bongkar akan tampil setelah Operator melengkapi empat foto perjalanan.' : 'Catat perjalanan pertama melalui formulir bertahap dari HP.' }}</p>
+                <p>{{ $canViewAll ? 'Catatan muat-bongkar akan tampil setelah Manager Lapangan melengkapi empat foto perjalanan.' : 'Catat perjalanan pertama melalui formulir bertahap dari HP.' }}</p>
                 @if (empty($filters['q']) && empty($filters['status']))
                     @can('submit-deliveries')
                     <a class="button button-primary" href="{{ route('deliveries.create') }}">Catat perjalanan pertama</a>

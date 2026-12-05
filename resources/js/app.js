@@ -162,25 +162,6 @@ document.querySelectorAll('[data-hour-meter-select]').forEach((equipmentSelect) 
     updateMeterFields();
 });
 
-document.querySelectorAll('form[data-meter-settings]').forEach((form) => {
-    const meterToggle = form.querySelector('[data-meter-toggle]');
-    const intervalField = form.querySelector('[data-meter-interval]');
-
-    if (!meterToggle || !intervalField) {
-        return;
-    }
-
-    const updateIntervalField = () => {
-        intervalField.hidden = !meterToggle.checked;
-        intervalField.querySelectorAll('input').forEach((input) => {
-            input.disabled = !meterToggle.checked;
-        });
-    };
-
-    meterToggle.addEventListener('change', updateIntervalField);
-    updateIntervalField();
-});
-
 document.querySelectorAll('[data-live-camera-capture]').forEach((field) => {
     const video = field.querySelector('[data-camera-video]');
     const image = field.querySelector('[data-camera-image]');
@@ -472,8 +453,69 @@ window.addEventListener('pageshow', () => {
 });
 
 const unreadNotificationCount = document.querySelector('[data-unread-notification-count]');
+const notificationSoundToggle = document.querySelector('[data-notification-sound-toggle]');
 
 if (unreadNotificationCount) {
+    let previousPendingReviewCount = null;
+    let notificationAudioContext = null;
+    let notificationSoundEnabled = false;
+
+    const updateNotificationSoundToggle = () => {
+        if (!(notificationSoundToggle instanceof HTMLButtonElement)) {
+            return;
+        }
+
+        notificationSoundToggle.setAttribute('aria-pressed', String(notificationSoundEnabled));
+        notificationSoundToggle.textContent = notificationSoundEnabled
+            ? 'Bunyi notifikasi aktif'
+            : 'Aktifkan bunyi notifikasi';
+    };
+
+    if (notificationSoundToggle instanceof HTMLButtonElement) {
+        notificationSoundToggle.addEventListener('click', async () => {
+            if (notificationSoundEnabled) {
+                notificationSoundEnabled = false;
+                updateNotificationSoundToggle();
+                return;
+            }
+
+            if (typeof window.AudioContext !== 'function') {
+                console.error('Peramban ini tidak mendukung bunyi notifikasi.');
+                return;
+            }
+
+            notificationAudioContext ??= new window.AudioContext();
+
+            try {
+                await notificationAudioContext.resume();
+                notificationSoundEnabled = true;
+                updateNotificationSoundToggle();
+            } catch (error) {
+                console.error('Bunyi notifikasi tidak dapat diaktifkan.', error);
+            }
+        });
+
+        updateNotificationSoundToggle();
+    }
+
+    const playNotificationSound = () => {
+        if (!notificationSoundEnabled || !notificationAudioContext || notificationAudioContext.state !== 'running') {
+            return;
+        }
+
+        const oscillator = notificationAudioContext.createOscillator();
+        const volume = notificationAudioContext.createGain();
+
+        oscillator.type = 'sine';
+        oscillator.frequency.value = 880;
+        volume.gain.setValueAtTime(0.08, notificationAudioContext.currentTime);
+        volume.gain.exponentialRampToValueAtTime(0.001, notificationAudioContext.currentTime + 0.25);
+        oscillator.connect(volume);
+        volume.connect(notificationAudioContext.destination);
+        oscillator.start();
+        oscillator.stop(notificationAudioContext.currentTime + 0.25);
+    };
+
     const refreshUnreadNotificationCount = async () => {
         if (document.visibilityState === 'hidden') {
             return;
@@ -490,10 +532,23 @@ if (unreadNotificationCount) {
 
         const payload = await response.json();
 
-        if (!Number.isSafeInteger(payload.count) || payload.count < 0) {
+        if (
+            !Number.isSafeInteger(payload.count)
+            || payload.count < 0
+            || !Number.isSafeInteger(payload.pending_review_count)
+            || payload.pending_review_count < 0
+        ) {
             throw new Error('Jumlah notifikasi yang diterima tidak valid.');
         }
 
+        if (
+            previousPendingReviewCount !== null
+            && payload.pending_review_count > previousPendingReviewCount
+        ) {
+            playNotificationSound();
+        }
+
+        previousPendingReviewCount = payload.pending_review_count;
         unreadNotificationCount.textContent = payload.count > 99 ? '99+' : String(payload.count);
         unreadNotificationCount.hidden = payload.count === 0;
         unreadNotificationCount.setAttribute('aria-label', `${payload.count} notifikasi belum dibaca`);
@@ -511,6 +566,7 @@ if (unreadNotificationCount) {
 
     window.setInterval(refreshWithErrorLogging, 60_000);
     document.addEventListener('visibilitychange', refreshWithErrorLogging);
+    refreshWithErrorLogging();
 }
 
 const mobileMenuToggle = document.querySelector('[data-mobile-menu-toggle]');

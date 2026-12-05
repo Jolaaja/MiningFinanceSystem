@@ -347,7 +347,7 @@ class OperationalFundWorkflowTest extends TestCase
             ->assertSeeText('0 permintaan ditemukan');
     }
 
-    public function test_owner_can_view_all_fund_requests_and_evidence_without_finance_actions_or_bank_details(): void
+    public function test_director_cannot_view_fund_requests_or_their_evidence(): void
     {
         Storage::fake('local');
         $owner = User::factory()->create(['role' => 'owner']);
@@ -386,16 +386,10 @@ class OperationalFundWorkflowTest extends TestCase
 
         $this->actingAs($owner)
             ->get(route('fund-requests.index'))
-            ->assertOk()
-            ->assertSee('Transfer untuk operator pertama')
-            ->assertSee('Permintaan operator kedua')
-            ->assertSee('Lihat screenshot bukti transfer')
-            ->assertDontSee('9876543210')
-            ->assertDontSee('Simpan pencairan')
-            ->assertDontSee('Setujui permintaan');
+            ->assertForbidden();
 
         $this->get(route('fund-requests.disbursement-evidence', $fundRequest))
-            ->assertOk();
+            ->assertForbidden();
 
         $this->post(route('fund-requests.review', $fundRequest), [
             'status' => FundRequest::STATUS_APPROVED,

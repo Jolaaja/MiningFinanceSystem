@@ -12,7 +12,7 @@
     <section class="panel form-panel" aria-labelledby="payout-account-heading">
         <div class="panel-heading">
             <div>
-                <h3 id="payout-account-heading">Data rekening Operator</h3>
+                <h3 id="payout-account-heading">Data rekening Manager Lapangan</h3>
                 <p class="muted">Nomor rekening dienkripsi saat disimpan dan hanya dapat dilihat oleh Anda dan Keuangan.</p>
             </div>
         </div>

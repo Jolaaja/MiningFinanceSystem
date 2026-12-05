@@ -19,9 +19,10 @@ class PendingSubmissionEditTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_owner_can_edit_a_pending_expense_and_finance_is_notified(): void
+    public function test_field_manager_can_edit_a_pending_expense_and_finance_is_notified(): void
     {
         Storage::fake('local');
+        $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
         $category = ExpenseCategory::factory()->create();
@@ -31,6 +32,7 @@ class PendingSubmissionEditTest extends TestCase
             'expense_category_id' => $category->id,
             'amount' => 100000,
             'description' => 'Rincian sebelumnya',
+            'expense_date' => today()->toDateString(),
             'status' => Expense::STATUS_PENDING,
             'evidence_path' => $previousEvidencePath,
             'evidence_missing_reason' => 'Bukti belum tersedia.',
@@ -47,7 +49,6 @@ class PendingSubmissionEditTest extends TestCase
             'expense_category_id' => $category->id,
             'equipment_id' => '',
             'amount' => 250000,
-            'expense_date' => today()->toDateString(),
             'description' => 'Perubahan tanpa foto baru',
         ])->assertSessionHasErrors('evidence');
 
@@ -55,7 +56,6 @@ class PendingSubmissionEditTest extends TestCase
             'expense_category_id' => $category->id,
             'equipment_id' => '',
             'amount' => 250000,
-            'expense_date' => today()->toDateString(),
             'description' => 'Rincian yang sudah diperbaiki',
             'evidence_missing_reason' => 'Bukti masih diproses.',
             'evidence' => UploadedFile::fake()->image('nota.png'),
@@ -80,9 +80,10 @@ class PendingSubmissionEditTest extends TestCase
         $this->assertSame('Pengeluaran diperbarui, perlu ditinjau', $notification->data['title']);
     }
 
-    public function test_owner_can_edit_a_pending_work_log_and_finance_is_notified(): void
+    public function test_field_manager_can_edit_a_pending_work_log_and_finance_is_notified(): void
     {
         Storage::fake('local');
+        $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
         $equipment = Equipment::factory()->create();
@@ -107,7 +108,6 @@ class PendingSubmissionEditTest extends TestCase
 
         $this->put(route('work-logs.update', $workLog), [
             'equipment_id' => $equipment->id,
-            'work_date' => today()->toDateString(),
             'start_time' => '08:00',
             'end_time' => '17:00',
             'description' => 'Perubahan tanpa foto baru',
@@ -115,7 +115,6 @@ class PendingSubmissionEditTest extends TestCase
 
         $this->put(route('work-logs.update', $workLog), [
             'equipment_id' => $equipment->id,
-            'work_date' => today()->toDateString(),
             'start_time' => '08:00',
             'end_time' => '17:00',
             'description' => 'Keterangan yang diperbarui',
@@ -143,6 +142,7 @@ class PendingSubmissionEditTest extends TestCase
     public function test_users_cannot_edit_another_operators_submission_or_any_reviewed_submission(): void
     {
         Storage::fake('local');
+        $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
         $otherOperator = User::factory()->create(['role' => 'operator']);
         $category = ExpenseCategory::factory()->create();
@@ -170,7 +170,6 @@ class PendingSubmissionEditTest extends TestCase
         $this->put(route('expenses.update', $otherExpense), [
             'expense_category_id' => $category->id,
             'amount' => 300000,
-            'expense_date' => today()->toDateString(),
             'description' => 'Tidak boleh diubah',
             'evidence_missing_reason' => 'Tidak ada bukti.',
         ])->assertNotFound();
@@ -179,7 +178,6 @@ class PendingSubmissionEditTest extends TestCase
         $this->put(route('expenses.update', $reviewedExpense), [
             'expense_category_id' => $category->id,
             'amount' => 300000,
-            'expense_date' => today()->toDateString(),
             'description' => 'Tidak boleh diubah',
             'evidence_missing_reason' => 'Tidak ada bukti.',
             'evidence' => UploadedFile::fake()->image('tidak-tersimpan.png'),
@@ -187,7 +185,6 @@ class PendingSubmissionEditTest extends TestCase
         $this->get(route('work-logs.edit', $reviewedWorkLog))->assertStatus(409);
         $this->put(route('work-logs.update', $reviewedWorkLog), [
             'equipment_id' => $equipment->id,
-            'work_date' => today()->toDateString(),
             'start_time' => '08:00',
             'end_time' => '17:00',
             'description' => 'Tidak boleh diubah',
@@ -198,14 +195,62 @@ class PendingSubmissionEditTest extends TestCase
         Storage::disk('local')->assertEmpty();
     }
 
+    public function test_field_manager_cannot_edit_or_resubmit_previous_day_records(): void
+    {
+        $this->freezeTime();
+        $manager = User::factory()->create(['role' => 'operator']);
+        $category = ExpenseCategory::factory()->create();
+        $equipment = Equipment::factory()->create();
+        $yesterday = today()->subDay()->toDateString();
+        $pendingExpense = Expense::factory()->create([
+            'user_id' => $manager->id,
+            'expense_category_id' => $category->id,
+            'expense_date' => $yesterday,
+            'status' => Expense::STATUS_PENDING,
+        ]);
+        $rejectedExpense = Expense::factory()->create([
+            'user_id' => $manager->id,
+            'expense_category_id' => $category->id,
+            'expense_date' => $yesterday,
+            'status' => Expense::STATUS_REJECTED,
+        ]);
+        $pendingWorkLog = WorkLog::factory()->create([
+            'user_id' => $manager->id,
+            'equipment_id' => $equipment->id,
+            'work_date' => $yesterday,
+            'status' => WorkLog::STATUS_PENDING,
+        ]);
+        $rejectedWorkLog = WorkLog::factory()->create([
+            'user_id' => $manager->id,
+            'equipment_id' => $equipment->id,
+            'work_date' => $yesterday,
+            'status' => WorkLog::STATUS_REJECTED,
+        ]);
+
+        $this->actingAs($manager)
+            ->get(route('expenses.edit', $pendingExpense))
+            ->assertStatus(409);
+        $this->get(route('expenses.resubmit', $rejectedExpense))->assertStatus(409);
+        $this->get(route('work-logs.edit', $pendingWorkLog))->assertStatus(409);
+        $this->get(route('work-logs.resubmit', $rejectedWorkLog))->assertStatus(409);
+
+        $this->assertSame(Expense::STATUS_PENDING, $pendingExpense->fresh()->status);
+        $this->assertSame(Expense::STATUS_REJECTED, $rejectedExpense->fresh()->status);
+        $this->assertSame(WorkLog::STATUS_PENDING, $pendingWorkLog->fresh()->status);
+        $this->assertSame(WorkLog::STATUS_REJECTED, $rejectedWorkLog->fresh()->status);
+        $this->assertDatabaseCount('audit_logs', 0);
+    }
+
     public function test_expense_edit_does_not_leave_evidence_if_finance_reviews_during_validation(): void
     {
         Storage::fake('local');
+        $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
         $category = ExpenseCategory::factory()->create();
         $expense = Expense::factory()->create([
             'user_id' => $operator->id,
             'expense_category_id' => $category->id,
+            'expense_date' => today()->toDateString(),
             'status' => Expense::STATUS_PENDING,
             'evidence_path' => null,
         ]);
@@ -222,7 +267,6 @@ class PendingSubmissionEditTest extends TestCase
             ->put(route('expenses.update', $expense), [
                 'expense_category_id' => $category->id,
                 'amount' => 250000,
-                'expense_date' => today()->toDateString(),
                 'description' => 'Perbaikan yang tidak lagi diperlukan',
                 'evidence' => UploadedFile::fake()->image('nota.png'),
             ])
@@ -237,11 +281,13 @@ class PendingSubmissionEditTest extends TestCase
     public function test_work_log_edit_does_not_leave_evidence_if_finance_reviews_during_validation(): void
     {
         Storage::fake('local');
+        $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
         $equipment = Equipment::factory()->create();
         $workLog = WorkLog::factory()->create([
             'user_id' => $operator->id,
             'equipment_id' => $equipment->id,
+            'work_date' => today()->toDateString(),
             'status' => WorkLog::STATUS_PENDING,
             'evidence_path' => null,
         ]);
@@ -257,7 +303,6 @@ class PendingSubmissionEditTest extends TestCase
         $this->actingAs($operator)
             ->put(route('work-logs.update', $workLog), [
                 'equipment_id' => $equipment->id,
-                'work_date' => today()->toDateString(),
                 'start_time' => '08:00',
                 'end_time' => '17:00',
                 'description' => 'Perbaikan yang tidak lagi diperlukan',

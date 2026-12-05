@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'submitted_by',
     'delivery_date',
     'vehicle_plate',
+    'vehicle_type',
     'driver_name',
     'loaded_quantity',
     'unloaded_quantity',
@@ -45,6 +46,10 @@ class Delivery extends Model
     public const STATUS_APPROVED = 'approved';
 
     public const STATUS_REJECTED = 'rejected';
+
+    public const VEHICLE_DUMP_TRUCK = 'dump_truck';
+
+    public const VEHICLE_COLT_DIESEL = 'colt_diesel';
 
     /** @use HasFactory<DeliveryFactory> */
     use HasFactory;
@@ -79,5 +84,14 @@ class Delivery extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function vehicleTypeLabel(): string
+    {
+        return match ($this->vehicle_type) {
+            self::VEHICLE_DUMP_TRUCK => 'Dump Truck (DT)',
+            self::VEHICLE_COLT_DIESEL => 'Colt Diesel (CD)',
+            default => 'Belum ditentukan',
+        };
     }
 }

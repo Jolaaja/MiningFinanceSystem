@@ -19,7 +19,6 @@ class EquipmentCsvImportService
         'type',
         'plate_number',
         'uses_hour_meter',
-        'service_interval_hours',
     ];
 
     private const MAX_ROWS = 200;
@@ -31,7 +30,7 @@ class EquipmentCsvImportService
      * @return array{
      *     rows: list<array{line: int, data: array<string, string|null>, errors: list<string>}>,
      *     errors: list<string>,
-     *     valid_rows: list<array{code: string, name: string, type: string, plate_number: string|null, uses_hour_meter: bool, service_interval_hours: string|null}>,
+     *     valid_rows: list<array{code: string, name: string, type: string, plate_number: string|null, uses_hour_meter: bool}>,
      *     can_import: bool
      * }
      */
@@ -137,7 +136,7 @@ class EquipmentCsvImportService
 
                 foreach (self::HEADERS as $header) {
                     $value = trim((string) $values[$headerIndexes[$header]]);
-                    $data[$header] = in_array($header, ['plate_number', 'service_interval_hours'], true) && $value === ''
+                    $data[$header] = $header === 'plate_number' && $value === ''
                         ? null
                         : $value;
                 }
@@ -148,14 +147,6 @@ class EquipmentCsvImportService
                     'type' => ['required', 'string', Rule::in(array_keys($types))],
                     'plate_number' => ['nullable', 'string', 'max:30'],
                     'uses_hour_meter' => ['required', Rule::in(['0', '1'])],
-                    'service_interval_hours' => [
-                        Rule::requiredIf(($data['uses_hour_meter'] ?? null) === '1'),
-                        'nullable',
-                        'numeric',
-                        'decimal:0,1',
-                        'min:0.1',
-                        'max:999999999.9',
-                    ],
                 ], [
                     'code.required' => 'Kode unit wajib diisi.',
                     'code.max' => 'Kode unit maksimal 30 karakter.',
@@ -165,17 +156,8 @@ class EquipmentCsvImportService
                     'plate_number.max' => 'Nomor polisi maksimal 30 karakter.',
                     'uses_hour_meter.required' => 'Kolom uses_hour_meter wajib diisi dengan 0 atau 1.',
                     'uses_hour_meter.in' => 'Kolom uses_hour_meter hanya boleh berisi 0 atau 1.',
-                    'service_interval_hours.required' => 'Isi interval servis jika unit memakai hour meter.',
-                    'service_interval_hours.numeric' => 'Interval servis harus berupa angka.',
-                    'service_interval_hours.decimal' => 'Interval servis maksimal memakai satu angka desimal.',
-                    'service_interval_hours.min' => 'Interval servis minimal 0,1 jam.',
-                    'service_interval_hours.max' => 'Interval servis melebihi batas.',
                 ]);
                 $rowErrors = $validator->errors()->all();
-
-                if (($data['uses_hour_meter'] ?? null) === '0' && filled($data['service_interval_hours'] ?? null)) {
-                    $rowErrors[] = 'Kosongkan interval servis jika unit tidak memakai hour meter.';
-                }
 
                 $previewRows[] = [
                     'line' => $lineNumber,
@@ -246,7 +228,6 @@ class EquipmentCsvImportService
                     'type' => $row['data']['type'],
                     'plate_number' => $row['data']['plate_number'],
                     'uses_hour_meter' => $row['data']['uses_hour_meter'] === '1',
-                    'service_interval_hours' => $row['data']['service_interval_hours'],
                 ];
             }
 
@@ -264,7 +245,7 @@ class EquipmentCsvImportService
     }
 
     /**
-     * @param  list<array{code: string, name: string, type: string, plate_number: string|null, uses_hour_meter: bool, service_interval_hours: string|null}>  $rows
+     * @param  list<array{code: string, name: string, type: string, plate_number: string|null, uses_hour_meter: bool}>  $rows
      */
     public function import(array $rows, User $actor): int
     {
@@ -303,10 +284,6 @@ class EquipmentCsvImportService
                         'plate_number' => ['old' => null, 'new' => $equipment->plate_number],
                         'is_active' => ['old' => null, 'new' => $equipment->is_active],
                         'uses_hour_meter' => ['old' => null, 'new' => $equipment->uses_hour_meter],
-                        'service_interval_hours' => [
-                            'old' => null,
-                            'new' => $equipment->service_interval_hours,
-                        ],
                     ],
                 );
             }
@@ -319,7 +296,7 @@ class EquipmentCsvImportService
      * @return array{
      *     rows: list<array{line: int, data: array<string, string|null>, errors: list<string>}>,
      *     errors: list<string>,
-     *     valid_rows: list<array{code: string, name: string, type: string, plate_number: string|null, uses_hour_meter: bool, service_interval_hours: string|null}>,
+     *     valid_rows: list<array{code: string, name: string, type: string, plate_number: string|null, uses_hour_meter: bool}>,
      *     can_import: bool
      * }
      */

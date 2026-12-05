@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'expense_category_id',
     'equipment_id',
     'user_id',
+    'expense_type',
     'amount',
     'expense_date',
     'description',
@@ -37,6 +38,10 @@ class Expense extends Model
     public const STATUS_APPROVED = 'approved';
 
     public const STATUS_REJECTED = 'rejected';
+
+    public const TYPE_MINE_OPERATIONAL = 'mine_operational';
+
+    public const TYPE_DIRECTOR_OPERATIONAL = 'director_operational';
 
     protected function casts(): array
     {

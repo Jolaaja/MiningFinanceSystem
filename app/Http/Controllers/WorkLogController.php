@@ -130,6 +130,7 @@ class WorkLogController extends Controller
             'resubmission' => $resubmission,
             'editing' => $editing,
             'formRecord' => $formRecord,
+            'isFieldManager' => $request->user()->role === 'operator',
             'requiresPhotoEvidence' => $request->user()->role === 'operator',
             'hasReusableEvidence' => $formRecord?->evidence_path !== null
                 && Storage::disk('local')->exists($formRecord->evidence_path),
@@ -161,6 +162,7 @@ class WorkLogController extends Controller
 
     private function saveWorkLog(Request $request, ?WorkLog $resubmission, ?WorkLog $editing = null): RedirectResponse
     {
+        $isFieldManager = $request->user()->role === 'operator';
         $equipmentId = $request->input('equipment_id');
         $selectedEquipment = is_numeric($equipmentId)
             ? Equipment::query()->find((int) $equipmentId)
@@ -181,7 +183,9 @@ class WorkLogController extends Controller
                     }
                 }),
             ],
-            'work_date' => ['required', 'date', 'before_or_equal:today'],
+            'work_date' => $isFieldManager
+                ? ['prohibited']
+                : ['required', 'date', 'before_or_equal:today'],
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'different:start_time'],
             'description' => ['required', 'string', 'max:2000'],
@@ -196,6 +200,10 @@ class WorkLogController extends Controller
         ], [
             'evidence.required' => 'Foto aktivitas wajib diunggah untuk setiap pengajuan.',
         ]);
+
+        $validated['work_date'] = $isFieldManager
+            ? today()->toDateString()
+            : $validated['work_date'];
 
         if (
             $usesHourMeter
@@ -223,6 +231,7 @@ class WorkLogController extends Controller
         try {
             DB::transaction(function () use ($resubmission, $editing, $request, $user, $attributes, &$storedEvidencePath): void {
                 $evidenceSource = null;
+                $this->ensureCurrentDayForFieldManager($user, $attributes['work_date']);
 
                 if ($resubmission !== null) {
                     $source = WorkLog::query()->lockForUpdate()->findOrFail($resubmission->id);
@@ -459,11 +468,30 @@ class WorkLogController extends Controller
         abort_unless($user->id === $workLog->user_id, 404);
         abort_if($workLog->status !== WorkLog::STATUS_REJECTED, 409);
         abort_if($workLog->resubmissions()->exists(), 409);
+        abort_if(
+            $user->role === 'operator' && $workLog->work_date->toDateString() !== today()->toDateString(),
+            409,
+            'Aktivitas hanya dapat diperbarui pada tanggal pencatatan.',
+        );
     }
 
     private function ensureCanEditPending(WorkLog $workLog, User $user): void
     {
         abort_unless($user->id === $workLog->user_id, 404);
         abort_if($workLog->status !== WorkLog::STATUS_PENDING, 409);
+        abort_if(
+            $user->role === 'operator' && $workLog->work_date->toDateString() !== today()->toDateString(),
+            409,
+            'Aktivitas hanya dapat diperbarui pada tanggal pencatatan.',
+        );
+    }
+
+    private function ensureCurrentDayForFieldManager(User $user, string $workDate): void
+    {
+        abort_if(
+            $user->role === 'operator' && $workDate !== today()->toDateString(),
+            409,
+            'Aktivitas alat hanya dapat dicatat pada tanggal hari ini.',
+        );
     }
 }

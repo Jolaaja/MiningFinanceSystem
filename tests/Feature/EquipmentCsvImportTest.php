@@ -16,9 +16,9 @@ class EquipmentCsvImportTest extends TestCase
     public function test_finance_can_preview_and_import_new_equipment_from_csv(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);
-        $csv = "\xEF\xBB\xBFcode,name,type,plate_number,uses_hour_meter,service_interval_hours\r\n"
-            ."DT-CSV-01,\"Dump Truck, Unit 1\",dump_truck,KT 1111 AB,1,250.0\r\n"
-            ."EX-CSV-02,Excavator,excavator,,0,\r\n";
+        $csv = "\xEF\xBB\xBFcode,name,type,plate_number,uses_hour_meter\r\n"
+            ."DT-CSV-01,\"Dump Truck, Unit 1\",dump_truck,KT 1111 AB,1\r\n"
+            ."EX-CSV-02,Excavator,excavator,,0\r\n";
 
         $this->actingAs($finance)
             ->get(route('equipment.import-template'))
@@ -43,7 +43,6 @@ class EquipmentCsvImportTest extends TestCase
         $dumpTruck = Equipment::query()->where('code', 'DT-CSV-01')->sole();
         $excavator = Equipment::query()->where('code', 'EX-CSV-02')->sole();
         $this->assertSame('Dump Truck, Unit 1', $dumpTruck->name);
-        $this->assertSame('250.0', $dumpTruck->service_interval_hours);
         $this->assertTrue((bool) $dumpTruck->uses_hour_meter);
         $this->assertNull($dumpTruck->current_hour_meter);
         $this->assertFalse((bool) $excavator->uses_hour_meter);
@@ -55,10 +54,10 @@ class EquipmentCsvImportTest extends TestCase
     {
         $finance = User::factory()->create(['role' => 'finance']);
         Equipment::factory()->create(['code' => 'DT-EXIST']);
-        $csv = "code,name,type,plate_number,uses_hour_meter,service_interval_hours\n"
-            ."DT-EXIST,Existing unit,dump_truck,,0,\n"
-            ."DT-NEW,New unit,excavator,,0,\n"
-            ."DT-NEW,Repeated unit,loader,,0,\n";
+        $csv = "code,name,type,plate_number,uses_hour_meter\n"
+            ."DT-EXIST,Existing unit,dump_truck,,0\n"
+            ."DT-NEW,New unit,excavator,,0\n"
+            ."DT-NEW,Repeated unit,loader,,0\n";
 
         $response = $this->actingAs($finance)
             ->post(route('equipment.import.preview'), [
@@ -74,18 +73,18 @@ class EquipmentCsvImportTest extends TestCase
         $this->assertDatabaseCount('audit_logs', 0);
     }
 
-    public function test_preview_requires_a_service_interval_for_hour_meter_units(): void
+    public function test_preview_rejects_the_removed_service_interval_column(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);
         $csv = "code,name,type,plate_number,uses_hour_meter,service_interval_hours\n"
-            ."EX-METER,Excavator,excavator,KT 9876 AB,1,\n";
+            ."EX-METER,Excavator,excavator,KT 9876 AB,1,250\n";
 
         $this->actingAs($finance)
             ->post(route('equipment.import.preview'), [
                 'equipment_csv' => UploadedFile::fake()->createWithContent('equipment.csv', $csv),
             ])
             ->assertOk()
-            ->assertSee('Isi interval servis jika unit memakai hour meter.');
+            ->assertSee('Kolom tidak dikenal: service_interval_hours.');
 
         $this->assertDatabaseCount('equipment', 0);
         $this->assertSame(false, session()->has('equipment_import_preview'));
@@ -94,8 +93,8 @@ class EquipmentCsvImportTest extends TestCase
     public function test_preview_accepts_semicolon_delimited_csv(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);
-        $csv = "code;name;type;plate_number;uses_hour_meter;service_interval_hours\n"
-            ."DT-SEMICOLON;Dump Truck;dump_truck;KT 1234 AB;0;\n";
+        $csv = "code;name;type;plate_number;uses_hour_meter\n"
+            ."DT-SEMICOLON;Dump Truck;dump_truck;KT 1234 AB;0\n";
 
         $this->actingAs($finance)
             ->post(route('equipment.import.preview'), [
@@ -112,10 +111,10 @@ class EquipmentCsvImportTest extends TestCase
     public function test_preview_rejects_files_with_more_than_two_hundred_units(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);
-        $rows = ['code,name,type,plate_number,uses_hour_meter,service_interval_hours'];
+        $rows = ['code,name,type,plate_number,uses_hour_meter'];
 
         for ($row = 1; $row <= 201; $row++) {
-            $rows[] = "DT-{$row},Dump Truck {$row},dump_truck,,0,";
+            $rows[] = "DT-{$row},Dump Truck {$row},dump_truck,,0";
         }
 
         $this->actingAs($finance)
@@ -133,8 +132,8 @@ class EquipmentCsvImportTest extends TestCase
     {
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
-        $csv = "code,name,type,plate_number,uses_hour_meter,service_interval_hours\n"
-            ."DT-CSV-01,Dump Truck,dump_truck,,0,\n";
+        $csv = "code,name,type,plate_number,uses_hour_meter\n"
+            ."DT-CSV-01,Dump Truck,dump_truck,,0\n";
 
         $this->actingAs($operator)
             ->get(route('equipment.import-template'))

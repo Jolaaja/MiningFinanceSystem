@@ -30,11 +30,14 @@ class AppServiceProvider extends ServiceProvider
     {
         Gate::define('review-finance', fn (User $user): bool => $user->canReviewFinance());
         Gate::define('view-business-reports', fn (User $user): bool => $user->canViewBusinessReports());
-        Gate::define('manage-delivery-orders', fn (User $user): bool => in_array($user->role, ['admin', 'finance', 'owner'], true));
-        Gate::define('submit-deliveries', fn (User $user): bool => in_array($user->role, ['admin', 'owner', 'operator'], true));
+        Gate::define('manage-delivery-orders', fn (User $user): bool => in_array($user->role, ['admin', 'finance'], true));
+        Gate::define('view-delivery-orders', fn (User $user): bool => $user->canViewDeliveryOrders());
+        Gate::define('view-operational-records', fn (User $user): bool => $user->canViewOperationalRecords());
+        Gate::define('submit-work-logs', fn (User $user): bool => $user->canSubmitWorkLogs());
+        Gate::define('submit-deliveries', fn (User $user): bool => in_array($user->role, ['admin', 'operator'], true));
         Gate::define('manage-users', fn (User $user): bool => $user->role === 'admin');
         Gate::define('request-operational-funds', fn (User $user): bool => $user->role === 'operator');
-        Gate::define('view-fund-requests', fn (User $user): bool => in_array($user->role, ['admin', 'finance', 'owner', 'operator'], true));
+        Gate::define('view-fund-requests', fn (User $user): bool => in_array($user->role, ['admin', 'finance', 'operator'], true));
         Gate::define('view-operator-history', fn (User $user): bool => in_array($user->role, ['admin', 'finance'], true));
 
         View::composer('layouts.app', function (ViewContract $view): void {

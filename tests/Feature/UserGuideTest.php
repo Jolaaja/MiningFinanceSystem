@@ -13,9 +13,9 @@ class UserGuideTest extends TestCase
     public function test_authenticated_users_see_instructions_for_their_role(): void
     {
         $roleGuides = [
-            'operator' => ['Operator lapangan', 'Catat aktivitas alat', route('work-logs.create')],
+            'operator' => ['Manager Lapangan', 'Catat aktivitas alat', route('work-logs.create')],
             'finance' => ['Keuangan', 'Kelola Dana Operasional', route('fund-requests.index')],
-            'owner' => ['Pemilik', 'Bandingkan laporan usaha', route('reports.index')],
+            'owner' => ['Direktur', 'Ajukan pengeluaran operasional', route('expenses.create')],
             'admin' => ['Administrator', 'Buat akun staf', route('users.index')],
         ];
 
@@ -38,17 +38,33 @@ class UserGuideTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
-    public function test_operator_guide_explains_maintenance_reporting_and_links_to_all_submission_statuses(): void
+    public function test_field_manager_guide_explains_server_dates_and_submission_statuses(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);
 
         $this->actingAs($operator)
             ->get(route('user-guide.index'))
             ->assertOk()
-            ->assertSee('Pengajuan servis belum tersedia untuk Operator di website')
+            ->assertSee('tanggal server')
+            ->assertSee('Tahap tiba dan bongkar boleh dikirim setelah tengah malam')
             ->assertSee(route('work-logs.index'))
             ->assertSee(route('deliveries.index'))
             ->assertSee(route('expenses.index'))
             ->assertSee(route('fund-requests.index'));
+    }
+
+    public function test_director_guide_only_links_to_director_expenses_and_notifications(): void
+    {
+        $director = User::factory()->create(['role' => 'owner']);
+
+        $this->actingAs($director)
+            ->get(route('user-guide.index'))
+            ->assertOk()
+            ->assertSee(route('expenses.create'))
+            ->assertSee(route('expenses.index'))
+            ->assertSee(route('notifications.index'))
+            ->assertDontSee(route('reports.index'))
+            ->assertDontSee(route('deliveries.index'))
+            ->assertDontSee(route('fund-requests.index'));
     }
 }

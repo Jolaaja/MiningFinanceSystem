@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Riwayat Operator')
-@section('heading', 'Riwayat Operator')
+@section('title', 'Riwayat Manager Lapangan')
+@section('heading', 'Riwayat Manager Lapangan')
 
 @section('content')
     <div class="page-intro page-intro-between">

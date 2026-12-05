@@ -23,8 +23,8 @@ class UserController extends Controller
             'roles' => [
                 'admin' => 'Administrator',
                 'finance' => 'Keuangan',
-                'owner' => 'Pemilik',
-                'operator' => 'Operator',
+                'owner' => 'Direktur',
+                'operator' => 'Manager Lapangan',
             ],
         ]);
     }
