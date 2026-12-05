@@ -157,10 +157,14 @@ class AuditLogTest extends TestCase
 
     public function test_user_changes_are_audited_without_storing_passwords(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $operator = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $operator = User::factory()->create([
+            'name' => 'Operator Lama',
+            'email' => 'operator-lama@example.com',
+            'role' => 'operator',
+        ]);
 
-        $this->actingAs($admin)
+        $this->actingAs($finance)
             ->post(route('users.store'), [
                 'name' => 'Operator Baru',
                 'email' => 'operator-baru@example.com',
@@ -173,6 +177,8 @@ class AuditLogTest extends TestCase
         $createdUser = User::query()->where('email', 'operator-baru@example.com')->sole();
 
         $this->patch(route('users.update', $operator), [
+            'name' => 'Operator Diperbarui',
+            'email' => 'operator-diperbarui@example.com',
             'role' => 'finance',
             'is_active' => '1',
             'password' => 'replacement-password-123',
@@ -186,6 +192,10 @@ class AuditLogTest extends TestCase
         $this->assertSame('user.updated', $logs[1]->event);
         $this->assertSame($createdUser->id, $logs[0]->auditable_id);
         $this->assertTrue($logs[1]->changes['password_changed']);
+        $this->assertSame('Operator Lama', $logs[1]->changes['name']['old']);
+        $this->assertSame('Operator Diperbarui', $logs[1]->changes['name']['new']);
+        $this->assertSame('operator-lama@example.com', $logs[1]->changes['email']['old']);
+        $this->assertSame('operator-diperbarui@example.com', $logs[1]->changes['email']['new']);
         $this->assertSame('operator', $logs[1]->changes['role']['old']);
         $this->assertSame('finance', $logs[1]->changes['role']['new']);
 
@@ -220,7 +230,7 @@ class AuditLogTest extends TestCase
 
     public function test_sensitive_values_are_removed_from_audit_changes(): void
     {
-        $actor = User::factory()->create(['role' => 'admin']);
+        $actor = User::factory()->create(['role' => 'finance']);
         $subject = User::factory()->create(['role' => 'operator']);
 
         $log = app(AuditTrail::class)->record(
@@ -248,7 +258,7 @@ class AuditLogTest extends TestCase
 
     public function test_audit_records_cannot_be_updated_or_deleted(): void
     {
-        $actor = User::factory()->create(['role' => 'admin']);
+        $actor = User::factory()->create(['role' => 'finance']);
         $log = AuditLog::query()->create([
             'actor_id' => $actor->id,
             'event' => 'user.created',

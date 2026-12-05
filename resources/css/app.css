@@ -1774,6 +1774,12 @@ input[type=file] {
     align-items: end;
 }
 
+.user-delete-action {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
+}
+
 .user-record > .form-hint {
     margin-top: 12px;
 }
@@ -3118,6 +3124,12 @@ textarea:focus-visible {
     }
 
     .user-update-action .button {
+        width: 100%;
+    }
+
+    .user-delete-action,
+    .user-delete-action form,
+    .user-delete-action .button {
         width: 100%;
     }
 

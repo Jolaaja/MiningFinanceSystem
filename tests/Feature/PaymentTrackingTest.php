@@ -52,7 +52,7 @@ class PaymentTrackingTest extends TestCase
 
     public function test_only_finance_can_pay_approved_expenses_and_payment_cannot_be_recorded_twice(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $director = User::factory()->create(['role' => 'owner']);
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
         $approvedExpense = Expense::factory()->create(['status' => Expense::STATUS_APPROVED]);
@@ -66,7 +66,7 @@ class PaymentTrackingTest extends TestCase
             ->post(route('expenses.payment.store', $approvedExpense), $payload)
             ->assertForbidden();
 
-        $this->actingAs($admin)
+        $this->actingAs($director)
             ->post(route('expenses.payment.store', $approvedExpense), $payload)
             ->assertForbidden();
 
@@ -89,7 +89,7 @@ class PaymentTrackingTest extends TestCase
     {
         $this->freezeTime();
         $finance = User::factory()->create(['role' => 'finance']);
-        $payer = User::factory()->create(['role' => 'admin']);
+        $payer = User::factory()->create(['role' => 'finance']);
         Expense::factory()->create([
             'amount' => 350000,
             'expense_date' => today()->toDateString(),

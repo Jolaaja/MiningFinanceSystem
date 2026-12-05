@@ -81,7 +81,7 @@
                 @endcan
 
                 @canany(['review-finance', 'manage-users'])
-                    <div class="nav-section-label">ADMINISTRASI</div>
+                    <div class="nav-section-label">PENGELOLAAN</div>
                     @can('review-finance')
                         <a class="{{ request()->routeIs('audit-logs.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('audit-logs.*') ? 'page' : 'false' }}" href="{{ route('audit-logs.index') }}">
                             <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4.5h14v15H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>
@@ -109,7 +109,7 @@
             <div class="sidebar-bottom">
                 <div class="user-card">
                     <div class="avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</div>
-                    <div class="user-meta"><strong>{{ auth()->user()->name }}</strong><small>{{ ['admin' => 'Administrator', 'finance' => 'Keuangan', 'owner' => 'Direktur', 'operator' => 'Manager Lapangan'][auth()->user()->role] ?? 'Pengguna' }}</small></div>
+                    <div class="user-meta"><strong>{{ auth()->user()->name }}</strong><small>{{ ['finance' => 'Keuangan', 'owner' => 'Direktur', 'operator' => 'Manager Lapangan'][auth()->user()->role] ?? 'Pengguna' }}</small></div>
                 </div>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf

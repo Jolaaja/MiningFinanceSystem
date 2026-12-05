@@ -232,7 +232,7 @@ document.querySelectorAll('[data-live-camera-capture]').forEach((field) => {
         }
 
         if (!window.isSecureContext) {
-            showError('Kamera hanya dapat digunakan melalui HTTPS. Hubungi administrator untuk mengaktifkan koneksi aman.');
+            showError('Kamera hanya dapat digunakan melalui HTTPS. Hubungi pengelola aplikasi untuk mengaktifkan koneksi aman.');
             return;
         }
 

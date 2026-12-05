@@ -39,6 +39,7 @@ class AuditLog extends Model
             'fund_request.settled' => 'Pertanggungjawaban dana diverifikasi dan ditutup',
             'payout_account.updated' => 'Rekening pencairan diperbarui',
             'user.created' => 'Akun pengguna dibuat',
+            'user.deleted' => 'Akun pengguna dihapus',
             'user.updated' => 'Pengaturan akun diperbarui',
             'work_log.updated' => 'Pengajuan aktivitas alat diperbarui',
             'work_log.submitted' => 'Aktivitas alat diajukan',

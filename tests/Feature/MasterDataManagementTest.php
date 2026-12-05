@@ -113,12 +113,12 @@ class MasterDataManagementTest extends TestCase
 
     public function test_only_finance_can_manage_master_data(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $director = User::factory()->create(['role' => 'owner']);
         $operator = User::factory()->create(['role' => 'operator']);
         $equipment = Equipment::factory()->create();
         $category = ExpenseCategory::factory()->create();
 
-        $this->actingAs($admin)
+        $this->actingAs($director)
             ->get(route('equipment.index'))
             ->assertForbidden();
 

@@ -57,7 +57,7 @@ class User extends Authenticatable
 
     public function canViewBusinessReports(): bool
     {
-        return in_array($this->role, ['admin', 'finance'], true);
+        return $this->role === 'finance';
     }
 
     public function canViewAllOperations(): bool
@@ -67,12 +67,12 @@ class User extends Authenticatable
 
     public function canViewOperationalRecords(): bool
     {
-        return in_array($this->role, ['admin', 'finance', 'operator'], true);
+        return in_array($this->role, ['finance', 'operator'], true);
     }
 
     public function canSubmitWorkLogs(): bool
     {
-        return in_array($this->role, ['admin', 'operator'], true);
+        return $this->role === 'operator';
     }
 
     public function canViewDeliveryOrders(): bool

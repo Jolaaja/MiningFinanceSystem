@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro">
-        <p class="muted">Buat akun staf dan atur aksesnya. Setiap orang sebaiknya menggunakan akun sendiri.</p>
+        <p class="muted">Keuangan dapat membuat akun dan mengatur aksesnya. Nama/email hanya dapat diubah jika akun belum memiliki riwayat; untuk personel pengganti, nonaktifkan akun lama lalu buat akun baru agar riwayat tetap akurat. Akun dengan riwayat tidak dapat dihapus.</p>
     </div>
 
     <section class="panel form-panel account-create-panel" aria-labelledby="create-user-heading">
@@ -82,6 +82,16 @@
                 <form method="POST" action="{{ route('users.update', $managedUser) }}" class="user-update-form">
                     @csrf
                     @method('PATCH')
+                    <input type="hidden" name="_managed_user_id" value="{{ $managedUser->id }}">
+                    @php($isSubmittedUser = (int) old('_managed_user_id') === $managedUser->id)
+                    <div class="field">
+                        <label for="name-{{ $managedUser->id }}">Nama pengguna</label>
+                        <input id="name-{{ $managedUser->id }}" name="name" value="{{ $isSubmittedUser ? old('name', $managedUser->name) : $managedUser->name }}" autocomplete="name" maxlength="255" required>
+                    </div>
+                    <div class="field">
+                        <label for="email-{{ $managedUser->id }}">Email login</label>
+                        <input id="email-{{ $managedUser->id }}" name="email" type="email" value="{{ $isSubmittedUser ? old('email', $managedUser->email) : $managedUser->email }}" autocomplete="email" maxlength="255" required>
+                    </div>
                     <div class="field">
                         <label for="role-{{ $managedUser->id }}">Peran</label>
                         <select id="role-{{ $managedUser->id }}" name="role">
@@ -117,8 +127,18 @@
                     </div>
                 </form>
 
+                @if ($managedUser->id !== auth()->id())
+                    <div class="user-delete-action">
+                        <form method="POST" action="{{ route('users.destroy', $managedUser) }}" onsubmit="return confirm('Yakin menghapus akun ini? Akun dengan riwayat keuangan atau operasional tidak dapat dihapus.')">
+                            @csrf
+                            @method('DELETE')
+                            <button class="button button-danger" type="submit">Hapus akun</button>
+                        </form>
+                    </div>
+                @endif
+
                 @if ($managedUser->id === auth()->id())
-                    <p class="form-hint">Akun yang sedang digunakan tidak dapat dinonaktifkan atau diturunkan perannya.</p>
+                    <p class="form-hint">Akun yang sedang digunakan tidak dapat dihapus, dinonaktifkan, atau diturunkan perannya.</p>
                 @endif
             </article>
         @empty

@@ -68,7 +68,7 @@ class UserGuideController extends Controller
             ],
             'finance' => [
                 'roleLabel' => 'Keuangan',
-                'intro' => 'Gunakan daftar pengajuan untuk memeriksa bukti, memberi keputusan, mencatat pembayaran, dan menutup pertanggungjawaban dana. Catatan perjalanan baru muncul setelah Manager Lapangan melengkapi empat foto.',
+                'intro' => 'Kelola akun pengguna dan gunakan daftar pengajuan untuk memeriksa bukti, memberi keputusan, mencatat pembayaran, serta menutup pertanggungjawaban dana. Catatan perjalanan baru muncul setelah Manager Lapangan melengkapi empat foto.',
                 'notice' => 'Periksa foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah bongkar beserta waktu penerimaan yang dicatat server. Pengajuan pengeluaran Direktur tersedia melalui bagian dan filter khusus pada halaman Pengeluaran. Saat meminta perbaikan, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
                 'steps' => [
                     [
@@ -117,6 +117,13 @@ class UserGuideController extends Controller
                             ['label' => 'Buka laporan usaha', 'url' => route('reports.index')],
                         ],
                     ],
+                    [
+                        'title' => 'Kelola akun pengguna',
+                        'description' => 'Buat akun, ubah peran atau status, dan atur ulang kata sandi. Nama/email hanya dapat diubah jika akun belum memiliki riwayat. Jika personel berganti pada akun yang sudah memiliki aktivitas, nonaktifkan akun lama dan buat akun baru agar riwayat tetap akurat. Hapus hanya akun tanpa riwayat keuangan atau operasional. Jangan bagikan kata sandi sementara melalui kanal publik.',
+                        'links' => [
+                            ['label' => 'Buka pengelolaan pengguna', 'url' => route('users.index')],
+                        ],
+                    ],
                 ],
             ],
             'owner' => [
@@ -137,43 +144,6 @@ class UserGuideController extends Controller
                         'description' => 'Lihat status persetujuan, pembayaran, dan catatan Keuangan pada daftar pengeluaran. Pengeluaran Direktur hanya ditampilkan pada akun Direktur dan bagian khusus Keuangan.',
                         'links' => [
                             ['label' => 'Buka notifikasi', 'url' => route('notifications.index')],
-                        ],
-                    ],
-                ],
-            ],
-            'admin' => [
-                'roleLabel' => 'Administrator',
-                'intro' => 'Fokus pada akses pengguna dan dukungan operasional. Menu yang terlihat menyesuaikan tugas akun Anda.',
-                'notice' => 'Persetujuan pengeluaran, pemeriksaan aktivitas, pencairan dana, serta pengelolaan unit dan anggaran dilakukan oleh Keuangan.',
-                'steps' => [
-                    [
-                        'title' => 'Buat akun staf',
-                        'description' => 'Tambahkan nama, email, dan peran yang tepat. Sampaikan kata sandi awal secara pribadi. Jika lupa, admin dapat mengatur ulang dari halaman Pengguna.',
-                        'links' => [
-                            ['label' => 'Kelola pengguna', 'url' => route('users.index')],
-                        ],
-                    ],
-                    [
-                        'title' => 'Bantu staf masuk',
-                        'description' => 'Pastikan akun berstatus aktif dan perannya sesuai pekerjaan. Jika perlu, perbarui peran atau atur ulang kata sandi dari halaman Pengguna.',
-                        'links' => [
-                            ['label' => 'Periksa daftar pengguna', 'url' => route('users.index')],
-                        ],
-                    ],
-                    [
-                        'title' => 'Pantau aktivitas usaha',
-                        'description' => 'Gunakan Ringkasan dan Laporan Usaha untuk melihat data yang sudah dicatat. Keuangan tetap menangani pemeriksaan dan tindak lanjutnya.',
-                        'links' => [
-                            ['label' => 'Buka Ringkasan', 'url' => route('dashboard')],
-                            ['label' => 'Buka laporan usaha', 'url' => route('reports.index')],
-                        ],
-                    ],
-                    [
-                        'title' => 'Bantu pencatatan pesanan',
-                        'description' => 'Jika mendapat tugas operasional, buat pesanan pelanggan dan pantau catatan perjalanannya.',
-                        'links' => [
-                            ['label' => 'Lihat pesanan', 'url' => route('delivery-orders.index')],
-                            ['label' => 'Buat pesanan', 'url' => route('delivery-orders.create')],
                         ],
                     ],
                 ],

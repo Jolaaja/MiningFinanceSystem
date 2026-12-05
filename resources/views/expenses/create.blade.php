@@ -27,7 +27,7 @@
     @endif
     @if ($categories->isEmpty())
         <div class="alert alert-error" role="alert">
-            Belum ada kategori pengeluaran aktif. Minta administrator mengisi data kategori sebelum mengajukan transaksi.
+            Belum ada kategori pengeluaran aktif. Minta tim Keuangan mengisi data kategori sebelum mengajukan transaksi.
         </div>
     @endif
     <section class="panel form-panel">

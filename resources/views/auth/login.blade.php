@@ -67,7 +67,7 @@
             </form>
             <p class="login-footnote">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-2.9 8-7 10-4.1-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
-                <span>Akses akun dikelola oleh administrator perusahaan.</span>
+                <span>Akses akun dikelola oleh tim Keuangan.</span>
             </p>
         </section>
     </main>

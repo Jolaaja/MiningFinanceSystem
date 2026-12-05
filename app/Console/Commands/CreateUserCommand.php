@@ -16,14 +16,14 @@ class CreateUserCommand extends Command
     {
         $name = $this->option('name') ?: $this->ask('Nama pengguna');
         $email = strtolower(trim($this->option('email') ?: $this->ask('Email pengguna')));
-        $role = $this->option('role') ?: $this->choice('Peran pengguna', ['admin', 'finance', 'owner', 'operator'], 'operator');
+        $role = $this->option('role') ?: $this->choice('Peran pengguna', ['finance', 'owner', 'operator'], 'operator');
 
         $validator = Validator::make(
             compact('name', 'email', 'role'),
             [
                 'name' => ['required', 'string', 'max:255'],
                 'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-                'role' => ['required', 'in:admin,finance,owner,operator'],
+                'role' => ['required', 'in:finance,owner,operator'],
             ],
         );
 

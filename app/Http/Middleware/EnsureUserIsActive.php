@@ -21,7 +21,7 @@ class EnsureUserIsActive
             $request->session()->regenerateToken();
 
             return redirect()->route('login')->withErrors([
-                'email' => 'Akun ini sudah dinonaktifkan. Hubungi administrator.',
+                'email' => 'Akun ini sudah dinonaktifkan. Hubungi tim Keuangan.',
             ]);
         }
 

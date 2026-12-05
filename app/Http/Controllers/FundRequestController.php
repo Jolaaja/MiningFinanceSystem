@@ -38,7 +38,7 @@ class FundRequestController extends Controller
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
         ]);
         $search = trim($filters['q'] ?? '');
-        $canViewAll = in_array($user->role, ['admin', 'finance'], true);
+        $canViewAll = $user->role === 'finance';
 
         $fundRequests = FundRequest::query()
             ->with(['requester', 'category', 'equipment', 'reviewer', 'disburser', 'settlementVerifier'])
@@ -527,7 +527,7 @@ class FundRequestController extends Controller
         /** @var User $user */
         $user = $request->user();
         abort_unless(
-            in_array($user->role, ['admin', 'finance'], true) || $user->id === $fundRequest->user_id,
+            $user->role === 'finance' || $user->id === $fundRequest->user_id,
             404,
         );
         abort_unless(str_starts_with($evidencePath, 'fund-requests/'.$fundRequest->id.'/'), 404);

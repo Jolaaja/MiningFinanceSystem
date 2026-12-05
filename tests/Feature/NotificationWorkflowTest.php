@@ -23,7 +23,7 @@ class NotificationWorkflowTest extends TestCase
         $this->freezeTime();
         $operator = User::factory()->create(['name' => 'Operator Lapangan', 'role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
-        $admin = User::factory()->create(['role' => 'admin']);
+        $director = User::factory()->create(['role' => 'owner']);
         $inactiveFinance = User::factory()->create(['role' => 'finance', 'is_active' => false]);
         $category = ExpenseCategory::factory()->create();
 
@@ -39,7 +39,7 @@ class NotificationWorkflowTest extends TestCase
         $expense = Expense::query()->sole();
         $financeNotification = $finance->notifications()->sole();
 
-        $this->assertSame(0, $admin->notifications()->count());
+        $this->assertSame(0, $director->notifications()->count());
         $this->assertSame(0, $inactiveFinance->notifications()->count());
         $this->assertSame(0, $operator->notifications()->count());
         $this->assertSame('expense', $financeNotification->data['subject']);
@@ -62,7 +62,7 @@ class NotificationWorkflowTest extends TestCase
         $this->travelTo('2026-12-05 07:00:00');
         $operator = User::factory()->create(['name' => 'Operator Lapangan', 'role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
-        $admin = User::factory()->create(['role' => 'admin']);
+        $director = User::factory()->create(['role' => 'owner']);
         $equipment = Equipment::factory()->create(['code' => 'DT-14']);
 
         $this->actingAs($operator)
@@ -88,7 +88,7 @@ class NotificationWorkflowTest extends TestCase
         $this->assertSame($workLog->id, $notification->data['subject_id']);
         $this->assertSame(WorkLog::STATUS_PENDING, $notification->data['status']);
         $this->assertStringContainsString('DT-14', $notification->data['message']);
-        $this->assertSame(0, $admin->notifications()->count());
+        $this->assertSame(0, $director->notifications()->count());
         $this->assertDatabaseCount('notifications', 1);
     }
 

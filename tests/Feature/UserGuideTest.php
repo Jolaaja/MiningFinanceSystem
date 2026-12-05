@@ -16,7 +16,6 @@ class UserGuideTest extends TestCase
             'operator' => ['Manager Lapangan', 'Catat aktivitas alat', route('work-logs.create')],
             'finance' => ['Keuangan', 'Kelola Dana Operasional', route('fund-requests.index')],
             'owner' => ['Direktur', 'Ajukan pengeluaran operasional', route('expenses.create')],
-            'admin' => ['Administrator', 'Buat akun staf', route('users.index')],
         ];
 
         foreach ($roleGuides as $role => [$roleLabel, $stepTitle, $destination]) {
@@ -71,5 +70,18 @@ class UserGuideTest extends TestCase
             ->assertDontSee(route('reports.index'))
             ->assertDontSee(route('deliveries.index'))
             ->assertDontSee(route('fund-requests.index'));
+    }
+
+    public function test_finance_guide_explains_user_management(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->get(route('user-guide.index'))
+            ->assertOk()
+            ->assertSee('Kelola akun pengguna')
+            ->assertSee('Nama/email hanya dapat diubah jika akun belum memiliki riwayat')
+            ->assertSee('nonaktifkan akun lama dan buat akun baru')
+            ->assertSee(route('users.index'));
     }
 }

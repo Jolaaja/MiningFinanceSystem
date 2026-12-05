@@ -5,11 +5,10 @@ Web app internal CV Nadia Karya Mandiri untuk pencatatan aktivitas alat berat, p
 ## Fitur saat ini
 
 - Login internal tanpa pendaftaran publik.
-- Peran `admin`, `finance`, `owner`, dan `operator`, dengan akses berbeda untuk administrasi, keuangan, pemantauan, dan input lapangan.
-- Admin mengelola akun pengguna, dapat melihat laporan usaha, membuat pesanan, dan mengirim catatan muat-bongkar; admin tidak menyetujui pengajuan, mencatat pembayaran, mengelola anggaran, data unit/kategori, perawatan, atau riwayat audit.
-- Keuangan menjadi satu-satunya role yang meninjau pengeluaran, aktivitas alat, dan muat-bongkar; mencatat pembayaran; serta mengelola anggaran, data unit/kategori, perawatan, dan riwayat audit. Keuangan juga dapat melihat laporan dan membuat pesanan.
-- Owner dapat melihat laporan usaha dan seluruh permintaan dana beserta buktinya secara read-only, membuat pesanan, dan mengirim catatan muat-bongkar; Owner tidak melihat rekening payout dan tidak dapat meninjau atau mencairkan dana maupun mengelola akun.
-- Operator berfokus pada input aktivitas alat, pengeluaran, dan catatan muat-bongkar. Formulir pengeluaran dan aktivitas alat juga tersedia bagi role lain; data aktivitas dan pengeluaran operator dibatasi pada pengajuannya sendiri.
+- Peran `finance`, `owner`, dan `operator`, dengan akses berbeda untuk keuangan, pemantauan, dan input lapangan.
+- Keuangan mengelola akun pengguna (membuat akun, mengubah peran/status, dan mengatur ulang kata sandi); meninjau pengeluaran, aktivitas alat, dan muat-bongkar; mencatat pembayaran; mengelola anggaran, data unit/kategori, serta riwayat audit; dan melihat laporan serta membuat pesanan.
+- Direktur mengajukan dan memantau pengeluaran operasionalnya sendiri. Direktur tidak mengelola akun, melihat laporan perusahaan atau permintaan dana, maupun meninjau dan mencairkan dana.
+- Manager Lapangan (`operator`) berfokus pada input aktivitas alat, pengeluaran, perjalanan muat-bongkar, dan permintaan dana. Sopir/operator menghubungi Manager Lapangan untuk kebutuhan mendadak; Manager mengajukan dana dan mencatat pelapor serta kendaraan terkait.
 - Perjalanan muat-bongkar dicatat tiga tahap: tiket dan muatan sebelum berangkat, foto saat tiba, lalu foto setelah bongkar/serah terima. Operator dapat menggunakan kamera langsung atau upload file foto JPG/PNG/WebP (maksimal 5 MB); koneksi internet diperlukan untuk mengirim setiap tahap. Catatan baru muncul untuk Keuangan setelah keempat foto lengkap.
 - Input aktivitas unit dan pengeluaran dengan foto bukti. Jika bukti pengeluaran tidak tersedia, pengaju wajib menulis alasannya.
 - Pengajuan baru berstatus menunggu; keuangan dapat menyetujui atau menolak dengan catatan.
@@ -18,14 +17,14 @@ Web app internal CV Nadia Karya Mandiri untuk pencatatan aktivitas alat berat, p
 - Pengaju dapat memperbaiki pengajuan yang masih menunggu; perubahan tercatat dan Keuangan diberi notifikasi untuk meninjau ulang.
 - Pengajuan yang ditolak dapat diperbaiki dan diajukan ulang sebagai catatan baru; riwayat penolakan lama tetap tersimpan.
 - Aktivitas lintas tengah malam menggunakan tanggal mulai sebagai tanggal laporan dan menampilkan durasi serta tanggal selesai.
-- Data pengeluaran, aktivitas alat, dan muat-bongkar dibatasi untuk operator yang mengajukannya; Admin, Keuangan, dan Owner dapat melihat seluruh data operasional.
+- Data pengeluaran, aktivitas alat, dan muat-bongkar dibatasi untuk Manager Lapangan yang mengajukannya; Keuangan dapat melihat seluruh data operasional sesuai tugasnya.
 - Data unit dan kategori dapat dinonaktifkan tanpa menghapus transaksi historis.
 - Keuangan dapat mengimpor daftar unit baru melalui CSV kompatibel Excel setelah memeriksa pratinjau; kode duplikat ditolak dan data unit lama tidak ditimpa.
 - Anggaran bulanan per kategori dibandingkan dengan pengeluaran yang disetujui; dashboard memberi peringatan saat realisasi mendekati atau melewati batas.
 - Pembayaran pengeluaran yang disetujui dicatat terpisah dari keputusan persetujuan, termasuk tanggal dan referensi pembayaran.
-- Operator dapat meminta dana sebelum berbelanja; hanya Keuangan yang menyetujui, mencatat pencairan transfer/tunai, dan memverifikasi pertanggungjawaban. Screenshot transfer dapat dilampirkan sebagai bukti pencairan. Bukti foto atau alasan tanpa foto wajib disertakan untuk pertanggungjawaban; sisa dana harus direkonsiliasi, sedangkan kelebihan biaya diajukan melalui penggantian biaya terpisah.
-- Operator dapat mengelola rekening pencairannya sendiri. Nomor rekening disimpan terenkripsi dan hanya ditampilkan kepada Operator terkait serta Keuangan.
-- Admin dan Keuangan dapat membuka riwayat transaksi per Operator, termasuk pengeluaran, permintaan dana, bukti, dan keterangan jika foto tidak tersedia.
+- Manager Lapangan dapat meminta dana sebelum berbelanja; hanya Keuangan yang menyetujui, mencatat pencairan transfer/tunai, dan memverifikasi pertanggungjawaban. Screenshot transfer dapat dilampirkan sebagai bukti pencairan. Bukti foto atau alasan tanpa foto wajib disertakan untuk pertanggungjawaban; sisa dana harus direkonsiliasi, sedangkan kelebihan biaya diajukan melalui penggantian biaya terpisah.
+- Manager Lapangan dapat mengelola rekening pencairannya sendiri. Nomor rekening disimpan terenkripsi dan hanya ditampilkan kepada Manager Lapangan terkait serta Keuangan.
+- Keuangan dapat membuka riwayat transaksi per Manager Lapangan, termasuk pengeluaran, permintaan dana, bukti, dan keterangan jika foto tidak tersedia.
 - Unit dengan hour meter dapat dipantau berdasarkan jam operasi; catatan servis memperbarui jadwal perawatan berikutnya.
 - Riwayat audit mencatat perubahan penting dan hanya dapat dilihat oleh Keuangan.
 - Ringkasan biaya bulanan per kategori/unit/hari dan unduhan CSV untuk tim keuangan.
@@ -51,15 +50,15 @@ Persyaratan: PHP 8.3+, Composer, Node.js/npm, dan MySQL atau MariaDB.
    npm.cmd run build
    ```
 
-4. Buat akun administrator pertama:
+4. Buat akun Keuangan pertama:
 
    ```sh
-   php artisan app:create-user --name="Nama Admin" --email="admin@example.com" --role=admin
+   php artisan app:create-user --name="Nama Keuangan" --email="finance@example.com" --role=finance
    ```
 
    Perintah akan meminta password secara tersembunyi dan meminta konfirmasi. Jangan menaruh password di argumen command.
 
-5. Masuk sebagai administrator dan buka menu **Pengguna** untuk membuat akun finance, owner, dan operator. Masuk sebagai Keuangan untuk mengatur **Data unit**, kategori biaya, anggaran, serta perawatan. Seeder hanya menambahkan kategori pengeluaran awal; tidak membuat unit contoh.
+5. Masuk sebagai Keuangan dan buka menu **Pengguna** untuk membuat akun Keuangan, Direktur, dan Manager Lapangan. Keuangan juga mengatur **Data unit**, kategori biaya, dan anggaran. Migrasi mengubah akun Admin lama menjadi Keuangan tanpa menghapus akun atau riwayatnya; perubahan ini tidak dapat dibatalkan otomatis karena sistem tidak dapat membedakan akun Keuangan lama dari akun hasil konversi. Seeder hanya menambahkan kategori pengeluaran awal; tidak membuat unit contoh.
 
 6. Jalankan server lokal:
 

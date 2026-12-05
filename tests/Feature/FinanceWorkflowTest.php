@@ -259,18 +259,12 @@ class FinanceWorkflowTest extends TestCase
             ->assertDontSee('Biaya tambang');
     }
 
-    public function test_finance_and_administrator_dashboard_do_not_show_removed_maintenance_features(): void
+    public function test_finance_dashboard_does_not_show_removed_maintenance_features(): void
     {
         $this->freezeTime();
         $finance = User::factory()->create(['role' => 'finance']);
-        $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($finance)
-            ->get(route('dashboard'))
-            ->assertOk()
-            ->assertDontSee('Jadwal servis');
-
-        $this->actingAs($admin)
             ->get(route('dashboard'))
             ->assertOk()
             ->assertDontSee('Jadwal servis');
@@ -299,16 +293,16 @@ class FinanceWorkflowTest extends TestCase
         $this->assertSame(Expense::STATUS_PENDING, $expense->fresh()->status);
     }
 
-    public function test_admin_cannot_review_expenses_but_can_manage_user_accounts(): void
+    public function test_finance_can_review_expenses_and_manage_user_accounts(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $finance = User::factory()->create(['role' => 'finance']);
         $expense = Expense::factory()->create(['status' => Expense::STATUS_PENDING]);
 
-        $this->actingAs($admin)
+        $this->actingAs($finance)
             ->post(route('expenses.review', $expense), ['status' => Expense::STATUS_APPROVED])
-            ->assertForbidden();
+            ->assertRedirect(route('expenses.index'));
 
-        $this->assertSame(Expense::STATUS_PENDING, $expense->fresh()->status);
+        $this->assertSame(Expense::STATUS_APPROVED, $expense->fresh()->status);
         $this->get(route('users.index'))->assertOk();
     }
 

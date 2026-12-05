@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\AuditTrail;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,6 @@ class UserController extends Controller
         return view('users.index', [
             'users' => User::query()->orderBy('name')->paginate(20),
             'roles' => [
-                'admin' => 'Administrator',
                 'finance' => 'Keuangan',
                 'owner' => 'Direktur',
                 'operator' => 'Manager Lapangan',
@@ -38,7 +38,7 @@ class UserController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
-            'role' => ['required', Rule::in(['admin', 'finance', 'owner', 'operator'])],
+            'role' => ['required', Rule::in(['finance', 'owner', 'operator'])],
             'password' => ['required', 'string', 'min:12', 'confirmed'],
         ]);
 
@@ -68,38 +68,61 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => Str::lower(trim($request->input('email')))]);
+        }
+
         $validated = $request->validate([
-            'role' => ['required', Rule::in(['admin', 'finance', 'owner', 'operator'])],
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'role' => ['required', Rule::in(['finance', 'owner', 'operator'])],
             'is_active' => ['required', 'boolean'],
             'password' => ['nullable', 'string', 'min:12', 'confirmed'],
         ]);
 
         DB::transaction(function () use ($request, $user, $validated): void {
             $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
+            $previousName = $lockedUser->name;
+            $previousEmail = $lockedUser->email;
             $previousRole = $lockedUser->role;
             $previousActiveStatus = $lockedUser->is_active;
             $isActive = (bool) $validated['is_active'];
             $errors = [];
 
-            if ($lockedUser->id === $request->user()->id && ($validated['role'] !== 'admin' || ! $isActive)) {
+            if ($lockedUser->id === $request->user()->id && ($validated['role'] !== 'finance' || ! $isActive)) {
                 $errors['role'][] = 'Anda tidak dapat menurunkan peran atau menonaktifkan akun sendiri.';
             }
 
             if (
-                $lockedUser->role === 'admin'
+                $lockedUser->role === 'finance'
                 && $lockedUser->is_active
-                && ($validated['role'] !== 'admin' || ! $isActive)
+                && ($validated['role'] !== 'finance' || ! $isActive)
             ) {
-                $otherActiveAdmins = User::query()
+                $otherActiveFinanceUsers = User::query()
                     ->where('id', '<>', $lockedUser->id)
-                    ->where('role', 'admin')
+                    ->where('role', 'finance')
                     ->where('is_active', true)
                     ->lockForUpdate()
                     ->get(['id'])
                     ->count();
 
-                if ($otherActiveAdmins === 0) {
-                    $errors['role'][] = 'Sistem harus memiliki minimal satu administrator aktif.';
+                if ($otherActiveFinanceUsers === 0) {
+                    $errors['role'][] = 'Sistem harus memiliki minimal satu akun Keuangan aktif.';
+                }
+            }
+
+            if (
+                ($validated['name'] !== $previousName || $validated['email'] !== $previousEmail)
+                && $this->hasActivityHistory($lockedUser)
+            ) {
+                $message = 'Nama atau email akun yang sudah memiliki riwayat tidak dapat diubah. Nonaktifkan akun lama dan buat akun baru agar riwayat tetap akurat.';
+
+                if ($validated['name'] !== $previousName) {
+                    $errors['name'][] = $message;
+                }
+
+                if ($validated['email'] !== $previousEmail) {
+                    $errors['email'][] = $message;
                 }
             }
 
@@ -107,6 +130,8 @@ class UserController extends Controller
                 throw ValidationException::withMessages($errors);
             }
 
+            $lockedUser->name = $validated['name'];
+            $lockedUser->email = $validated['email'];
             $lockedUser->role = $validated['role'];
             $lockedUser->is_active = $isActive;
 
@@ -121,6 +146,8 @@ class UserController extends Controller
                 $lockedUser,
                 'Pengaturan akun diperbarui: '.$lockedUser->name,
                 [
+                    'name' => ['old' => $previousName, 'new' => $lockedUser->name],
+                    'email' => ['old' => $previousEmail, 'new' => $lockedUser->email],
                     'role' => ['old' => $previousRole, 'new' => $lockedUser->role],
                     'is_active' => ['old' => $previousActiveStatus, 'new' => $lockedUser->is_active],
                     'password_changed' => filled($validated['password'] ?? null),
@@ -129,5 +156,90 @@ class UserController extends Controller
         });
 
         return redirect()->route('users.index')->with('success', 'Pengaturan akun berhasil diperbarui.');
+    }
+
+    public function destroy(Request $request, User $user): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $user): void {
+            $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
+
+            if ($lockedUser->id === $request->user()->id) {
+                throw ValidationException::withMessages([
+                    'user' => 'Anda tidak dapat menghapus akun yang sedang digunakan.',
+                ]);
+            }
+
+            if ($lockedUser->role === 'finance' && $lockedUser->is_active) {
+                $otherActiveFinanceUsers = User::query()
+                    ->where('id', '<>', $lockedUser->id)
+                    ->where('role', 'finance')
+                    ->where('is_active', true)
+                    ->lockForUpdate()
+                    ->get(['id'])
+                    ->count();
+
+                if ($otherActiveFinanceUsers === 0) {
+                    throw ValidationException::withMessages([
+                        'user' => 'Sistem harus memiliki minimal satu akun Keuangan aktif.',
+                    ]);
+                }
+            }
+
+            if ($this->hasActivityHistory($lockedUser)) {
+                throw ValidationException::withMessages([
+                    'user' => 'Akun dengan riwayat keuangan atau operasional tidak dapat dihapus. Nonaktifkan akun agar riwayat tetap tersimpan.',
+                ]);
+            }
+
+            $this->auditTrail->record(
+                $request->user(),
+                'user.deleted',
+                $lockedUser,
+                'Akun pengguna dihapus: '.$lockedUser->name.' ('.$lockedUser->email.')',
+                [
+                    'name' => ['old' => $lockedUser->name, 'new' => null],
+                    'email' => ['old' => $lockedUser->email, 'new' => null],
+                    'role' => ['old' => $lockedUser->role, 'new' => null],
+                    'is_active' => ['old' => $lockedUser->is_active, 'new' => null],
+                ],
+            );
+
+            $lockedUser->notifications()->delete();
+            DB::table('sessions')->where('user_id', $lockedUser->id)->delete();
+            DB::table('password_reset_tokens')->where('email', $lockedUser->email)->delete();
+            $lockedUser->delete();
+        });
+
+        return redirect()->route('users.index')->with('success', 'Akun pengguna berhasil dihapus.');
+    }
+
+    private function hasActivityHistory(User $user): bool
+    {
+        $activityReferences = [
+            'audit_logs' => ['actor_id'],
+            'delivery_order_payments' => ['recorded_by'],
+            'delivery_orders' => ['created_by'],
+            'deliveries' => ['submitted_by', 'reviewed_by'],
+            'expenses' => ['user_id', 'reviewed_by', 'paid_by'],
+            'fund_requests' => ['user_id', 'reviewed_by', 'disbursed_by', 'settlement_verified_by'],
+            'monthly_budgets' => ['created_by'],
+            'work_logs' => ['user_id', 'reviewed_by'],
+        ];
+
+        foreach ($activityReferences as $table => $columns) {
+            $hasHistory = DB::table($table)
+                ->where(function (QueryBuilder $query) use ($columns, $user): void {
+                    foreach ($columns as $column) {
+                        $query->orWhere($column, $user->id);
+                    }
+                })
+                ->exists();
+
+            if ($hasHistory) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

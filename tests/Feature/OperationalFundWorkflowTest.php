@@ -18,13 +18,13 @@ class OperationalFundWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_operator_submits_a_fund_request_to_finance_and_admin_cannot_review_it(): void
+    public function test_manager_submits_a_fund_request_and_finance_can_view_reporter_details(): void
     {
         $this->freezeTime();
         $operator = User::factory()->create(['name' => 'Azka', 'role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
         $inactiveFinance = User::factory()->create(['role' => 'finance', 'is_active' => false]);
-        $admin = User::factory()->create(['role' => 'admin']);
+        $director = User::factory()->create(['role' => 'owner']);
         $category = ExpenseCategory::factory()->create(['name' => 'BBM']);
 
         $this->actingAs($operator)
@@ -55,9 +55,9 @@ class OperationalFundWorkflowTest extends TestCase
         $this->assertStringContainsString('Budi Santoso', $financeNotification->data['message']);
         $this->assertStringContainsString('Dump Truck (DT)', $financeNotification->data['message']);
         $this->assertSame(0, $inactiveFinance->notifications()->count());
-        $this->assertSame(0, $admin->notifications()->count());
+        $this->assertSame(0, $director->notifications()->count());
 
-        $this->actingAs($admin)
+        $this->actingAs($finance)
             ->get(route('fund-requests.index'))
             ->assertOk()
             ->assertSee('Azka')
@@ -69,17 +69,18 @@ class OperationalFundWorkflowTest extends TestCase
             ->assertSee('B 1234 XYZ')
             ->assertSee('Dari tanggal')
             ->assertSee('Sampai tanggal')
-            ->assertSee('Rincian');
+            ->assertSee('Tinjau');
 
         $this->get(route('fund-requests.index', ['q' => 'Budi Santoso']))
             ->assertOk()
             ->assertSee('Budi Santoso')
             ->assertSee('B 1234 XYZ');
 
-        $this->post(route('fund-requests.review', $fundRequest), [
-            'status' => FundRequest::STATUS_APPROVED,
-            'approved_amount' => 450000,
-        ])->assertForbidden();
+        $this->actingAs($operator)
+            ->post(route('fund-requests.review', $fundRequest), [
+                'status' => FundRequest::STATUS_APPROVED,
+                'approved_amount' => 450000,
+            ])->assertForbidden();
 
         $this->assertSame(FundRequest::STATUS_PENDING, $fundRequest->fresh()->status);
 
@@ -358,7 +359,6 @@ class OperationalFundWorkflowTest extends TestCase
     {
         $operator = User::factory()->create(['name' => 'Nail', 'role' => 'operator']);
         $otherOperator = User::factory()->create(['role' => 'operator']);
-        $admin = User::factory()->create(['role' => 'admin']);
         $finance = User::factory()->create(['role' => 'finance']);
         $category = ExpenseCategory::factory()->create();
         Expense::factory()->create([
@@ -386,19 +386,14 @@ class OperationalFundWorkflowTest extends TestCase
             ])
             ->assertRedirect(route('payout-account.edit'));
 
-        $this->actingAs($admin)
+        $this->actingAs($finance)
             ->get(route('operator-history.show', $operator))
             ->assertOk()
             ->assertSee('Servis unit Nail')
             ->assertSee('BBM untuk unit Nail')
             ->assertSee('Nota tertinggal di lokasi servis.')
-            ->assertDontSee('9876543210')
+            ->assertSee('9876543210')
             ->assertDontSee('Catatan rahasia operator lain');
-
-        $this->actingAs($finance)
-            ->get(route('operator-history.show', $operator))
-            ->assertOk()
-            ->assertSee('9876543210');
 
         $this->actingAs($otherOperator)
             ->get(route('operator-history.show', $operator))
