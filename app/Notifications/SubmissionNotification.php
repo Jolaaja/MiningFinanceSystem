@@ -127,7 +127,7 @@ class SubmissionNotification extends Notification
 
     public static function fundRequestSubmitted(FundRequest $fundRequest, string $submitterName): self
     {
-        $message = $submitterName.' mengajukan dana Rp '.number_format($fundRequest->requested_amount, 0, ',', '.');
+        $message = $submitterName.' mengajukan '.$fundRequest->requestNumber().' sebesar Rp '.number_format($fundRequest->requested_amount, 0, ',', '.');
 
         if (filled($fundRequest->driver_name)) {
             $message .= ' atas laporan '.$fundRequest->driver_name;
@@ -150,8 +150,8 @@ class SubmissionNotification extends Notification
     {
         $statusLabel = $fundRequest->status === FundRequest::STATUS_APPROVED ? 'disetujui' : 'ditolak';
         $message = $fundRequest->status === FundRequest::STATUS_APPROVED
-            ? 'Permintaan dana Anda '.$statusLabel.' dengan jumlah Rp '.number_format($fundRequest->approved_amount, 0, ',', '.').'.'
-            : 'Permintaan dana Anda '.$statusLabel.'.';
+            ? 'Pengajuan '.$fundRequest->requestNumber().' '.$statusLabel.' dengan jumlah Rp '.number_format($fundRequest->approved_amount, 0, ',', '.').'.'
+            : 'Pengajuan '.$fundRequest->requestNumber().' '.$statusLabel.'.';
 
         if (filled($fundRequest->review_note)) {
             $message .= ' Catatan Keuangan: '.$fundRequest->review_note;
@@ -173,7 +173,7 @@ class SubmissionNotification extends Notification
             $fundRequest->id,
             FundRequest::STATUS_DISBURSED,
             'Dana operasional dicairkan',
-            'Dana Rp '.number_format($fundRequest->disbursed_amount, 0, ',', '.').' telah dicairkan. Kirim pertanggungjawaban setelah digunakan.',
+            'Pengajuan '.$fundRequest->requestNumber().' sebesar Rp '.number_format($fundRequest->disbursed_amount, 0, ',', '.').' telah dicairkan. Kirim LPJ setelah digunakan.',
         );
     }
 
@@ -184,7 +184,7 @@ class SubmissionNotification extends Notification
             $fundRequest->id,
             FundRequest::STATUS_SETTLEMENT_SUBMITTED,
             'Pertanggungjawaban dana perlu diverifikasi',
-            $fundRequest->requester->name.' mengirim pertanggungjawaban dana operasional.',
+            $fundRequest->requester->name.' mengirim LPJ '.$fundRequest->requestNumber().'.',
         );
     }
 
@@ -195,7 +195,7 @@ class SubmissionNotification extends Notification
             $fundRequest->id,
             FundRequest::STATUS_SETTLED,
             'Pertanggungjawaban dana selesai',
-            'Pertanggungjawaban dana operasional Anda telah diverifikasi dan ditutup.',
+            'LPJ '.$fundRequest->requestNumber().' telah diverifikasi dan ditutup.',
         );
     }
 }

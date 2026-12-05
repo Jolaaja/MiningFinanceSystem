@@ -6,6 +6,7 @@ use App\Models\Delivery;
 use App\Models\DeliveryOrderPayment;
 use App\Models\Equipment;
 use App\Models\Expense;
+use App\Models\FundRequest;
 use App\Models\WorkLog;
 use App\Services\BudgetMonitor;
 use Carbon\CarbonImmutable;
@@ -26,7 +27,7 @@ class DashboardController extends Controller
         $canViewBusinessReports = $user->canViewBusinessReports();
 
         $expenses = Expense::query()
-            ->when(! $canViewAll, fn (Builder $query) => $query->where('user_id', $user->id));
+            ->when(! $user->canViewAllExpenses(), fn (Builder $query) => $query->where('user_id', $user->id));
         $workLogs = WorkLog::query()
             ->when(! $canViewAll, fn (Builder $query) => $query->where('user_id', $user->id))
             ->when(
@@ -50,6 +51,10 @@ class DashboardController extends Controller
             now()->startOfMonth()->toDateString(),
             now()->endOfMonth()->toDateString(),
         ]);
+        $monthReturnedFunds = FundRequest::query()
+            ->where('status', FundRequest::STATUS_SETTLED)
+            ->whereBetween('settlement_verified_at', [now()->startOfMonth(), now()->endOfMonth()])
+            ->sum('returned_amount');
 
         return view('dashboard', [
             'canReview' => $canReview,
@@ -65,7 +70,10 @@ class DashboardController extends Controller
             'approvedRevenueTotal' => $canViewBusinessReports
                 ? (clone $monthDeliveries)->sum('revenue_amount')
                 : 0,
-            'cashReceivedTotal' => $canViewBusinessReports ? $monthPayments->sum('amount') : 0,
+            'cashReceivedTotal' => $canViewBusinessReports
+                ? $monthPayments->sum('amount') + $monthReturnedFunds
+                : 0,
+            'fundReturnedTotal' => $canViewBusinessReports ? $monthReturnedFunds : 0,
             'approvedExpenseTotal' => (clone $monthExpenses)
                 ->where('status', Expense::STATUS_APPROVED)
                 ->sum('amount'),

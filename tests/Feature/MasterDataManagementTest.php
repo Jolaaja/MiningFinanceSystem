@@ -60,7 +60,7 @@ class MasterDataManagementTest extends TestCase
             ->post(route('expense-categories.store'), ['name' => 'Bahan Bakar'])
             ->assertRedirect(route('expense-categories.index'));
 
-        $category = ExpenseCategory::query()->sole();
+        $category = ExpenseCategory::query()->where('slug', 'bahan-bakar')->sole();
         $expense = Expense::factory()->create(['expense_category_id' => $category->id]);
 
         $this->patch(route('expense-categories.update', $category), [

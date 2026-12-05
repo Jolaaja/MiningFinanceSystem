@@ -46,7 +46,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Ajukan dan pertanggungjawabkan dana',
-                        'description' => 'Untuk kebutuhan mendadak, sopir/operator terlebih dahulu menghubungi Manager Lapangan. Manager membuat permintaan ke Keuangan melalui akun ini, mengisi nama sopir/operator pelapor dan jenis serta nomor kendaraan bila terkait. Setelah dana dicairkan, kirim jumlah pemakaian, foto bukti, dan sisa dana untuk diverifikasi.',
+                        'description' => 'Untuk kebutuhan mendadak, sopir/operator menghubungi Manager Lapangan. Pilih jenis pengeluaran, isi keterangan dan data pelapor/kendaraan bila perlu. Nomor PG dibuat otomatis; setelah dana dicairkan, kirim jumlah pemakaian dan foto nota sebagai LPJ.',
                         'links' => [
                             ['label' => 'Ajukan dana', 'url' => route('fund-requests.create')],
                             ['label' => 'Isi rekening pencairan', 'url' => route('payout-account.edit')],
@@ -81,8 +81,8 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
-                        'title' => 'Kelola Dana Operasional',
-                        'description' => 'Bedakan Manager Lapangan sebagai pengaju dari sopir/operator sebagai pelapor kebutuhan. Untuk permintaan terkait kendaraan, periksa nama pelapor, jenis dan nomor kendaraan, serta rincian kebutuhan. Tinjau permintaan, catat pencairan setelah disetujui, lalu verifikasi bukti pemakaian dan pengembalian sisa dana.',
+                        'title' => 'Setujui pengajuan dan periksa LPJ',
+                        'description' => 'Setujui atau tolak pengajuan dari Direktur/Manager Lapangan, lalu catat satu kali pencairan. Untuk audit bulanan, pilih bulan pada Monitoring LPJ. Periksa foto nota, cocokkan pemakaian dan sisa dana, catat pengembalian sebagai uang masuk, lalu tutup LPJ yang valid.',
                         'links' => [
                             ['label' => 'Buka permintaan dana', 'url' => route('fund-requests.index')],
                         ],
@@ -112,7 +112,7 @@ class UserGuideController extends Controller
                     ],
                     [
                         'title' => 'Pantau dan unduh laporan',
-                        'description' => 'Pilih periode mingguan atau bulanan untuk membandingkan pemasukan, biaya, pembayaran, dan aktivitas Dana Operasional.',
+                        'description' => 'Pilih periode mingguan atau bulanan untuk melihat pemasukan, biaya, pembayaran, pencairan, pemakaian LPJ, dan pengembalian sisa dana. Pengembalian yang diverifikasi masuk ke total uang masuk.',
                         'links' => [
                             ['label' => 'Buka laporan usaha', 'url' => route('reports.index')],
                         ],
@@ -128,20 +128,36 @@ class UserGuideController extends Controller
             ],
             'owner' => [
                 'roleLabel' => 'Direktur',
-                'intro' => 'Gunakan halaman Pengeluaran untuk mengajukan dan memantau pengeluaran operasional Direktur.',
-                'notice' => 'Pengeluaran yang diajukan Direktur masuk ke bagian khusus Keuangan. Periksa notifikasi untuk melihat status dan catatan pemeriksaan.',
+                'intro' => 'Lihat ringkasan pemasukan dan pengeluaran usaha, serta ajukan pengeluaran dan kirim LPJ melalui akun Direktur.',
+                'notice' => 'Laporan bersifat baca-saja. Persetujuan, transfer, dan penutupan LPJ ditangani Keuangan. Setiap pengajuan memiliki nomor PG otomatis untuk memudahkan pelacakan.',
                 'steps' => [
                     [
-                        'title' => 'Ajukan pengeluaran operasional',
-                        'description' => 'Catat kategori, jumlah, tanggal transaksi, dan keterangan. Foto bukti dapat disertakan jika tersedia.',
+                        'title' => 'Lihat laporan usaha',
+                        'description' => 'Pantau seluruh pemasukan dan pengeluaran melalui laporan mingguan atau bulanan. Direktur dapat melihat data, tetapi tidak menyetujui transaksi atau mengelola akun.',
                         'links' => [
-                            ['label' => 'Catat pengeluaran', 'url' => route('expenses.create')],
-                            ['label' => 'Lihat pengeluaran saya', 'url' => route('expenses.index')],
+                            ['label' => 'Buka laporan usaha', 'url' => route('reports.index')],
+                            ['label' => 'Lihat pengeluaran', 'url' => route('expenses.index')],
+                        ],
+                    ],
+                    [
+                        'title' => 'Ajukan pengeluaran',
+                        'description' => 'Pilih Operasional Lapangan atau Pengeluaran Lainnya. Isi keterangan yang jelas; sistem memberikan nomor PG berurutan.',
+                        'links' => [
+                            ['label' => 'Buat pengajuan', 'url' => route('fund-requests.create')],
+                            ['label' => 'Lihat pengajuan dan LPJ', 'url' => route('fund-requests.index')],
+                            ['label' => 'Atur rekening pencairan', 'url' => route('payout-account.edit')],
+                        ],
+                    ],
+                    [
+                        'title' => 'Kirim LPJ',
+                        'description' => 'Setelah dana dicairkan, unggah foto nota/bukti dan isi jumlah yang benar-benar dipakai pada pengajuan bernomor sama. Jika ada sisa, Keuangan mencatat pengembaliannya.',
+                        'links' => [
+                            ['label' => 'Buka pengajuan dan LPJ', 'url' => route('fund-requests.index')],
                         ],
                     ],
                     [
                         'title' => 'Pantau status pengajuan',
-                        'description' => 'Lihat status persetujuan, pembayaran, dan catatan Keuangan pada daftar pengeluaran. Pengeluaran Direktur hanya ditampilkan pada akun Direktur dan bagian khusus Keuangan.',
+                        'description' => 'Lihat status persetujuan dan verifikasi LPJ melalui nomor PG atau notifikasi.',
                         'links' => [
                             ['label' => 'Buka notifikasi', 'url' => route('notifications.index')],
                         ],

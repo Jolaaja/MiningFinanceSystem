@@ -61,6 +61,16 @@ class FundRequest extends Model
 
     public const DISBURSEMENT_CASH = 'cash';
 
+    public const REQUEST_CATEGORY_SLUGS = [
+        'operasional-lapangan',
+        'pengeluaran-lainnya',
+    ];
+
+    public function requestNumber(): string
+    {
+        return 'PG-'.str_pad((string) $this->getKey(), 3, '0', STR_PAD_LEFT);
+    }
+
     protected function casts(): array
     {
         return [

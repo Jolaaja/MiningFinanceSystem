@@ -25,7 +25,7 @@ class OperationalFundWorkflowTest extends TestCase
         $finance = User::factory()->create(['role' => 'finance']);
         $inactiveFinance = User::factory()->create(['role' => 'finance', 'is_active' => false]);
         $director = User::factory()->create(['role' => 'owner']);
-        $category = ExpenseCategory::factory()->create(['name' => 'BBM']);
+        $category = ExpenseCategory::query()->where('slug', 'operasional-lapangan')->firstOrFail();
 
         $this->actingAs($operator)
             ->post(route('fund-requests.store'), [
@@ -40,6 +40,7 @@ class OperationalFundWorkflowTest extends TestCase
             ->assertRedirect(route('fund-requests.index'));
 
         $fundRequest = FundRequest::query()->sole();
+        $this->assertSame('PG-001', $fundRequest->requestNumber());
         $this->assertDatabaseHas('fund_requests', [
             'id' => $fundRequest->id,
             'user_id' => $operator->id,
@@ -54,12 +55,14 @@ class OperationalFundWorkflowTest extends TestCase
         $this->assertSame($fundRequest->id, $financeNotification->data['subject_id']);
         $this->assertStringContainsString('Budi Santoso', $financeNotification->data['message']);
         $this->assertStringContainsString('Dump Truck (DT)', $financeNotification->data['message']);
+        $this->assertStringContainsString('PG-001', $financeNotification->data['message']);
         $this->assertSame(0, $inactiveFinance->notifications()->count());
         $this->assertSame(0, $director->notifications()->count());
 
         $this->actingAs($finance)
             ->get(route('fund-requests.index'))
             ->assertOk()
+            ->assertSee('PG-001')
             ->assertSee('Azka')
             ->assertSee('Solar untuk unit DT-01')
             ->assertSee('Tanggal pengajuan')
@@ -75,6 +78,9 @@ class OperationalFundWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Budi Santoso')
             ->assertSee('B 1234 XYZ');
+        $this->get(route('fund-requests.index', ['q' => 'PG-001']))
+            ->assertOk()
+            ->assertSee('PG-001');
 
         $this->actingAs($operator)
             ->post(route('fund-requests.review', $fundRequest), [
@@ -94,7 +100,7 @@ class OperationalFundWorkflowTest extends TestCase
 
         $this->get(route('fund-requests.index', ['q' => 'Budi Santoso']))
             ->assertOk()
-            ->assertSee('Manager Lapangan pengaju')
+            ->assertSee('Pengaju')
             ->assertSee('Budi Santoso')
             ->assertSee('Dump Truck (DT)')
             ->assertSee('B 1234 XYZ');
@@ -103,7 +109,7 @@ class OperationalFundWorkflowTest extends TestCase
     public function test_vehicle_related_fund_requests_require_a_reporter_and_valid_vehicle_details(): void
     {
         $manager = User::factory()->create(['role' => 'operator']);
-        $category = ExpenseCategory::factory()->create();
+        $category = ExpenseCategory::query()->where('slug', 'operasional-lapangan')->firstOrFail();
         $payload = [
             'expense_category_id' => $category->id,
             'needed_by' => today()->toDateString(),
@@ -137,10 +143,133 @@ class OperationalFundWorkflowTest extends TestCase
         $this->assertDatabaseCount('fund_requests', 0);
     }
 
+    public function test_fund_requests_only_accept_the_two_configured_categories_and_require_details(): void
+    {
+        $manager = User::factory()->create(['role' => 'operator']);
+        $otherCategory = ExpenseCategory::factory()->create(['name' => 'BBM']);
+        $otherExpenseCategory = ExpenseCategory::query()->where('slug', 'pengeluaran-lainnya')->firstOrFail();
+        $payload = [
+            'needed_by' => today()->toDateString(),
+            'requested_amount' => 100000,
+            'purpose' => 'Kebutuhan lapangan',
+        ];
+
+        $this->actingAs($manager)
+            ->post(route('fund-requests.store'), [
+                ...$payload,
+                'expense_category_id' => $otherCategory->id,
+            ])
+            ->assertSessionHasErrors('expense_category_id');
+
+        $this->post(route('fund-requests.store'), [
+            ...$payload,
+            'expense_category_id' => $otherExpenseCategory->id,
+            'purpose' => '',
+        ])->assertSessionHasErrors('purpose');
+
+        $this->assertDatabaseCount('fund_requests', 0);
+    }
+
+    public function test_director_can_submit_a_numbered_request_and_only_sees_their_own_requests(): void
+    {
+        Storage::fake('local');
+        $director = User::factory()->create(['role' => 'owner']);
+        $manager = User::factory()->create(['role' => 'operator']);
+        $category = ExpenseCategory::query()->where('slug', 'pengeluaran-lainnya')->firstOrFail();
+        FundRequest::factory()->create([
+            'user_id' => $manager->id,
+            'expense_category_id' => $category->id,
+            'purpose' => 'Pengajuan milik Manager',
+        ]);
+
+        $this->actingAs($director)
+            ->get(route('fund-requests.create'))
+            ->assertOk()
+            ->assertSee('Operasional Lapangan')
+            ->assertSee('Pengeluaran Lainnya');
+
+        $this->post(route('fund-requests.store'), [
+            'expense_category_id' => $category->id,
+            'needed_by' => today()->toDateString(),
+            'requested_amount' => 250000,
+            'purpose' => 'Biaya operasional mendadak',
+        ])->assertRedirect(route('fund-requests.index'));
+
+        $directorRequest = FundRequest::query()->where('user_id', $director->id)->sole();
+        $this->assertSame('PG-002', $directorRequest->requestNumber());
+
+        $this->get(route('fund-requests.index'))
+            ->assertOk()
+            ->assertSee('PG-002')
+            ->assertSee('Biaya operasional mendadak')
+            ->assertDontSee('Pengajuan milik Manager');
+
+        $this->post(route('fund-requests.review', $directorRequest), [
+            'status' => FundRequest::STATUS_APPROVED,
+            'approved_amount' => 250000,
+        ])->assertForbidden();
+
+        $directorRequest->update([
+            'status' => FundRequest::STATUS_DISBURSED,
+            'disbursed_amount' => 250000,
+            'disbursed_at' => now(),
+        ]);
+
+        $this->post(route('fund-requests.settlement.store', $directorRequest), [
+            'spent_amount' => 200000,
+            'evidence' => UploadedFile::fake()->image('nota-direktur.jpg'),
+        ])->assertRedirect(route('fund-requests.index'));
+
+        $this->assertDatabaseHas('fund_requests', [
+            'id' => $directorRequest->id,
+            'status' => FundRequest::STATUS_SETTLEMENT_SUBMITTED,
+            'spent_amount' => 200000,
+        ]);
+        $this->assertTrue(Storage::disk('local')->exists($directorRequest->fresh()->evidence_path));
+    }
+
+    public function test_finance_monthly_lpj_monitor_shows_active_obligations_and_settlements_from_that_month(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $manager = User::factory()->create(['role' => 'operator']);
+        $category = ExpenseCategory::factory()->create();
+
+        FundRequest::factory()->create([
+            'user_id' => $manager->id,
+            'expense_category_id' => $category->id,
+            'purpose' => 'LPJ April selesai',
+            'status' => FundRequest::STATUS_SETTLED,
+            'settlement_submitted_at' => '2026-04-10 10:00:00',
+            'settlement_verified_at' => '2026-04-12 10:00:00',
+        ]);
+        FundRequest::factory()->create([
+            'user_id' => $manager->id,
+            'expense_category_id' => $category->id,
+            'purpose' => 'LPJ Maret selesai',
+            'status' => FundRequest::STATUS_SETTLED,
+            'settlement_submitted_at' => '2026-03-10 10:00:00',
+            'settlement_verified_at' => '2026-03-12 10:00:00',
+        ]);
+        FundRequest::factory()->create([
+            'user_id' => $manager->id,
+            'expense_category_id' => $category->id,
+            'purpose' => 'LPJ belum dikirim',
+            'status' => FundRequest::STATUS_DISBURSED,
+            'disbursed_amount' => 100000,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('fund-requests.index', ['lpj_month' => '2026-04']))
+            ->assertOk()
+            ->assertSee('LPJ April selesai')
+            ->assertSee('LPJ belum dikirim')
+            ->assertDontSee('LPJ Maret selesai');
+    }
+
     public function test_fund_requests_can_be_filtered_by_submission_date_range(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);
-        $category = ExpenseCategory::factory()->create();
+        $category = ExpenseCategory::query()->where('slug', 'operasional-lapangan')->firstOrFail();
         $finance = User::factory()->create(['role' => 'finance']);
 
         FundRequest::factory()->create([
@@ -198,7 +327,7 @@ class OperationalFundWorkflowTest extends TestCase
         $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
-        $category = ExpenseCategory::factory()->create();
+        $category = ExpenseCategory::query()->where('slug', 'operasional-lapangan')->firstOrFail();
 
         $this->actingAs($operator)
             ->put(route('payout-account.update'), [
@@ -318,7 +447,8 @@ class OperationalFundWorkflowTest extends TestCase
 
         $this->get(route('fund-requests.index'))
             ->assertOk()
-            ->assertSee('Lihat screenshot bukti transfer');
+            ->assertSee('Lihat screenshot bukti transfer')
+            ->assertSee('Lihat foto nota LPJ');
         $this->get(route('operator-history.show', $operator))
             ->assertOk()
             ->assertSee('Lihat screenshot bukti transfer');
@@ -404,7 +534,7 @@ class OperationalFundWorkflowTest extends TestCase
             ->assertSeeText('0 permintaan ditemukan');
     }
 
-    public function test_director_cannot_view_fund_requests_or_their_evidence(): void
+    public function test_director_can_view_only_their_own_fund_requests_and_cannot_review_others(): void
     {
         Storage::fake('local');
         $owner = User::factory()->create(['role' => 'owner']);
@@ -428,6 +558,11 @@ class OperationalFundWorkflowTest extends TestCase
             'expense_category_id' => $category->id,
             'purpose' => 'Permintaan operator kedua',
         ]);
+        $directorRequest = FundRequest::factory()->create([
+            'user_id' => $owner->id,
+            'expense_category_id' => $category->id,
+            'purpose' => 'Pengajuan khusus Direktur',
+        ]);
         $evidencePath = UploadedFile::fake()
             ->image('ss-transfer.png')
             ->store('fund-requests/'.$fundRequest->id.'/disbursement', 'local');
@@ -443,10 +578,14 @@ class OperationalFundWorkflowTest extends TestCase
 
         $this->actingAs($owner)
             ->get(route('fund-requests.index'))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertSee($directorRequest->requestNumber())
+            ->assertSee('Pengajuan khusus Direktur')
+            ->assertDontSee('Transfer untuk operator pertama')
+            ->assertDontSee('Permintaan operator kedua');
 
         $this->get(route('fund-requests.disbursement-evidence', $fundRequest))
-            ->assertForbidden();
+            ->assertNotFound();
 
         $this->post(route('fund-requests.review', $fundRequest), [
             'status' => FundRequest::STATUS_APPROVED,

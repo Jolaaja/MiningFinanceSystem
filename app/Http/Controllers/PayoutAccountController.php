@@ -42,7 +42,7 @@ class PayoutAccountController extends Controller
                 $user,
                 'payout_account.updated',
                 $user,
-                'Rekening pencairan Manager Lapangan diperbarui',
+                'Rekening pencairan pemohon diperbarui',
                 [
                     'payout_account_configured' => ['old' => $wasConfigured, 'new' => true],
                 ],

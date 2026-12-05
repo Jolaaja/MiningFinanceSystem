@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Dana operasional')
-@section('heading', 'Dana operasional')
+@section('title', 'Pengajuan pengeluaran & LPJ')
+@section('heading', 'Pengajuan pengeluaran & LPJ')
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Pantau permintaan dana, pencairan, dan pertanggungjawaban Manager Lapangan.</p>
+        <p class="muted">Pantau nomor pengajuan, pencairan, bukti nota, dan status LPJ.</p>
         <div class="action-row">
             @if ($canRequestFunds)
                 <a class="button button-secondary" href="{{ route('payout-account.edit') }}">Rekening pencairan</a>
@@ -15,11 +15,14 @@
     </div>
 
     <section class="panel">
-        <form method="GET" action="{{ route('fund-requests.index') }}" class="filter-row" role="search" aria-label="Cari dan saring permintaan dana">
+        <form method="GET" action="{{ route('fund-requests.index') }}" class="filter-row" role="search" aria-label="Cari dan saring pengajuan pengeluaran">
             <div class="field filter-search">
                 <label for="fund-request-search">Cari permintaan</label>
-                <input id="fund-request-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Nama Manager Lapangan, tujuan, atau kategori">
+                <input id="fund-request-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Nomor PG-001, nama pengaju, tujuan, atau jenis">
             </div>
+            @if (($filters['lpj_month'] ?? '') !== '')
+                <input type="hidden" name="lpj_month" value="{{ $filters['lpj_month'] }}">
+            @endif
             <div class="field">
                 <label for="fund-request-status">Status</label>
                 <select id="fund-request-status" name="status">
@@ -53,7 +56,7 @@
         <div class="fund-request-list">
             <div class="fund-request-list-heading" aria-hidden="true">
                 <span>Tanggal pengajuan</span>
-                <span>Manager Lapangan · kebutuhan</span>
+                <span>Pengaju · kebutuhan</span>
                 <span>Jumlah diminta</span>
                 <span>Status</span>
                 <span></span>
@@ -68,7 +71,7 @@
                     <summary class="fund-request-summary">
                         <span class="fund-request-date">{{ $fundRequest->created_at->translatedFormat('d M Y, H:i') }}</span>
                         <span class="fund-request-identity">
-                            <strong>{{ $fundRequest->category->name }} · {{ $fundRequest->requester->name }}</strong>
+                            <strong>{{ $fundRequest->requestNumber() }} · {{ $fundRequest->category->name }} · {{ $fundRequest->requester->name }}</strong>
                             <small title="{{ $fundRequest->purpose }}">{{ $fundRequest->purpose }}</small>
                             @if ($fundRequest->driver_name)
                                 <small>Sopir/operator pelapor: {{ $fundRequest->driver_name }}</small>
@@ -97,8 +100,9 @@
                         </span>
                     </summary>
                     <div class="fund-request-expanded">
+                        <p><strong>Nomor pengajuan:</strong> {{ $fundRequest->requestNumber() }}</p>
                         <p><strong>{{ $fundRequest->category->name }}</strong> · {{ $fundRequest->equipment?->code ?? 'Umum' }}</p>
-                        <p><strong>Manager Lapangan pengaju:</strong> {{ $fundRequest->requester->name }}</p>
+                        <p><strong>Pengaju:</strong> {{ $fundRequest->requester->name }}</p>
                         @if ($fundRequest->driver_name)
                             <p><strong>Sopir/operator pelapor:</strong> {{ $fundRequest->driver_name }}</p>
                         @endif
@@ -160,12 +164,12 @@
                                 <h3>Catat pencairan</h3>
                                 @if ($fundRequest->requester->hasPayoutBankAccount())
                                     <p class="muted">
-                                        Rekening Manager Lapangan: {{ $fundRequest->requester->bank_name }} ·
+                                        Rekening pemohon: {{ $fundRequest->requester->bank_name }} ·
                                         {{ $fundRequest->requester->bank_account_name }} ·
                                         {{ $fundRequest->requester->bank_account_number }}
                                     </p>
                                 @else
-                                    <p class="form-hint">Rekening Manager Lapangan belum tersedia. Pilih pencairan tunai atau minta Manager Lapangan melengkapi rekeningnya.</p>
+                                    <p class="form-hint">Rekening pemohon belum tersedia. Pilih pencairan tunai atau minta pemohon melengkapi rekeningnya.</p>
                                 @endif
                                 <form method="POST" action="{{ route('fund-requests.disburse', $fundRequest) }}" enctype="multipart/form-data" class="form-stack">
                                     @csrf
@@ -255,7 +259,11 @@
                         @endif
 
                         @if ($fundRequest->status === 'settled')
+                            @if ($fundRequest->evidence_path)
+                                <p><a class="text-link" href="{{ route('fund-requests.evidence', $fundRequest) }}" target="_blank" rel="noopener">Lihat foto nota LPJ</a></p>
+                            @endif
                             <p class="muted">Pertanggungjawaban diverifikasi {{ $fundRequest->settlement_verified_at?->translatedFormat('d M Y, H:i') }} oleh {{ $fundRequest->settlementVerifier?->name ?? 'staf Keuangan' }}.</p>
+                            @if ($fundRequest->return_reference)<p class="muted">Referensi pengembalian: {{ $fundRequest->return_reference }}</p>@endif
                             @if ($fundRequest->settlement_note)<p>{{ $fundRequest->settlement_note }}</p>@endif
                         @endif
                     </div>
@@ -269,4 +277,24 @@
         </div>
         <div class="pagination-wrap">{{ $fundRequests->links() }}</div>
     </section>
+
+    @if ($canReview)
+        <section class="panel">
+            <form method="GET" action="{{ route('fund-requests.index') }}" class="filter-row">
+                <div class="field">
+                    <label for="lpj-month">Monitoring LPJ per bulan</label>
+                    <input id="lpj-month" name="lpj_month" type="month" value="{{ $filters['lpj_month'] ?? '' }}">
+                </div>
+                <div class="filter-actions">
+                    <button class="button button-secondary" type="submit">Tampilkan LPJ bulan ini</button>
+                    @if (($filters['lpj_month'] ?? '') !== '')
+                        <a class="button button-quiet" href="{{ route('fund-requests.index') }}">Hapus periode LPJ</a>
+                    @endif
+                </div>
+            </form>
+            @if (($filters['lpj_month'] ?? '') !== '')
+                <p class="form-hint">Daftar mencakup LPJ yang dikirim atau ditutup pada bulan terpilih, beserta LPJ aktif yang masih menunggu pertanggungjawaban atau pemeriksaan.</p>
+            @endif
+        </section>
+    @endif
 @endsection

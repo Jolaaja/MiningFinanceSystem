@@ -74,7 +74,7 @@ class ReportController extends Controller
                 ->whereBetween('delivery_date', [$startDate, $endDate])
                 ->where('status', Delivery::STATUS_PENDING)
                 ->count(),
-            'cashReceivedTotal' => $receivedPayments->sum('amount'),
+            'cashReceivedTotal' => $receivedPayments->sum('amount') + (int) $fundSettlementVerificationSummary->returned_total,
             'netOperatingResult' => $approvedRevenueTotal - $approvedExpenseTotal,
             'fundDisbursedTotal' => (int) $fundDisbursementSummary->total,
             'fundDisbursementCount' => (int) $fundDisbursementSummary->request_count,
@@ -188,8 +188,10 @@ class ReportController extends Controller
     public function exportIncome(Request $request): StreamedResponse
     {
         [$period, $month, $weekStart, $startDate, $endDate] = $this->periodRange($request);
+        $periodStart = CarbonImmutable::parse($startDate)->startOfDay();
+        $periodEnd = CarbonImmutable::parse($endDate)->endOfDay();
 
-        return response()->streamDownload(function () use ($startDate, $endDate): void {
+        return response()->streamDownload(function () use ($startDate, $endDate, $periodStart, $periodEnd): void {
             $stream = fopen('php://output', 'wb');
 
             if ($stream === false) {
@@ -201,7 +203,7 @@ class ReportController extends Controller
                 fputcsv($stream, [
                     'Jenis transaksi',
                     'Tanggal',
-                    'Nomor pesanan',
+                    'Nomor transaksi terkait',
                     'Pelanggan',
                     'Material',
                     'Kendaraan',
@@ -263,6 +265,33 @@ class ReportController extends Controller
                             ], ',', '"', '\\');
                         }
                     });
+
+                $returnedFunds = FundRequest::query()
+                    ->where('status', FundRequest::STATUS_SETTLED)
+                    ->whereBetween('settlement_verified_at', [$periodStart, $periodEnd]);
+                $maximumReturnedFundId = (clone $returnedFunds)->max('id');
+
+                $returnedFunds
+                    ->where('id', '<=', $maximumReturnedFundId ?? 0)
+                    ->with(['requester', 'category'])
+                    ->orderBy('settlement_verified_at')
+                    ->orderBy('id')
+                    ->chunk(250, function ($returnedFunds) use ($stream): void {
+                        foreach ($returnedFunds as $fundRequest) {
+                            fputcsv($stream, [
+                                'Pengembalian sisa dana LPJ',
+                                $fundRequest->settlement_verified_at?->format('Y-m-d') ?? '',
+                                $fundRequest->requestNumber(),
+                                $this->safeCell($fundRequest->requester->name),
+                                $this->safeCell($fundRequest->category->name),
+                                '',
+                                '',
+                                $fundRequest->returned_amount,
+                                $this->safeCell($fundRequest->return_reference ?? ''),
+                                'Diverifikasi',
+                            ], ',', '"', '\\');
+                        }
+                    });
             } finally {
                 fclose($stream);
             }
@@ -287,6 +316,7 @@ class ReportController extends Controller
             try {
                 fwrite($stream, "\xEF\xBB\xBF");
                 fputcsv($stream, [
+                    'Nomor pengajuan',
                     'Tanggal pengajuan',
                     'Tanggal dibutuhkan',
                     'Pemohon',
@@ -328,6 +358,7 @@ class ReportController extends Controller
                     ->chunk(250, function ($fundRequests) use ($stream): void {
                         foreach ($fundRequests as $fundRequest) {
                             fputcsv($stream, [
+                                $fundRequest->requestNumber(),
                                 $fundRequest->created_at?->format('Y-m-d H:i:s') ?? '',
                                 $fundRequest->needed_by->format('Y-m-d'),
                                 $this->safeCell($fundRequest->requester->name),

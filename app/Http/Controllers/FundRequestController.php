@@ -11,6 +11,7 @@ use App\Notifications\SubmissionNotification;
 use App\Services\AuditTrail;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as DatabaseQueryBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,7 @@ class FundRequestController extends Controller
             'status' => ['nullable', Rule::in(array_keys($this->statuses()))],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
+            'lpj_month' => ['nullable', 'date_format:Y-m'],
         ]);
         $search = trim($filters['q'] ?? '');
         $canViewAll = $user->role === 'finance';
@@ -55,9 +57,30 @@ class FundRequestController extends Controller
                 ($filters['date_to'] ?? null) !== null,
                 fn (Builder $query) => $query->whereDate('created_at', '<=', $filters['date_to']),
             )
+            ->when(($filters['lpj_month'] ?? null) !== null, function (Builder $query) use ($filters): void {
+                $monthStart = CarbonImmutable::parse($filters['lpj_month'].'-01')->startOfMonth();
+                $monthEnd = $monthStart->endOfMonth();
+
+                $query->where(function (Builder $lpjQuery) use ($monthStart, $monthEnd): void {
+                    $lpjQuery
+                        ->whereIn('status', [
+                            FundRequest::STATUS_DISBURSED,
+                            FundRequest::STATUS_SETTLEMENT_SUBMITTED,
+                        ])
+                        ->orWhere(function (Builder $settledQuery) use ($monthStart, $monthEnd): void {
+                            $settledQuery
+                                ->where('status', FundRequest::STATUS_SETTLED)
+                                ->where(function (Builder $dateQuery) use ($monthStart, $monthEnd): void {
+                                    $dateQuery
+                                        ->whereBetween('settlement_submitted_at', [$monthStart, $monthEnd])
+                                        ->orWhereBetween('settlement_verified_at', [$monthStart, $monthEnd]);
+                                });
+                        });
+                });
+            })
             ->when($search !== '', function (Builder $query) use ($search, $canViewAll): void {
                 $pattern = '%'.$search.'%';
-                $query->where(function (Builder $searchQuery) use ($pattern, $canViewAll): void {
+                $query->where(function (Builder $searchQuery) use ($pattern, $search, $canViewAll): void {
                     $searchQuery
                         ->where('purpose', 'like', $pattern)
                         ->orWhereHas('category', fn (Builder $categoryQuery) => $categoryQuery->where('name', 'like', $pattern));
@@ -68,6 +91,10 @@ class FundRequestController extends Controller
 
                     if ($canViewAll) {
                         $searchQuery->orWhereHas('requester', fn (Builder $requesterQuery) => $requesterQuery->where('name', 'like', $pattern));
+                    }
+
+                    if (preg_match('/^PG-(\d+)$/i', $search, $matches) === 1) {
+                        $searchQuery->orWhere('id', (int) $matches[1]);
                     }
                 });
             })
@@ -80,7 +107,11 @@ class FundRequestController extends Controller
             'fundRequests' => $fundRequests,
             'filters' => $filters,
             'statuses' => $this->statuses(),
-            'categories' => ExpenseCategory::query()->where('is_active', true)->orderBy('name')->get(),
+            'categories' => ExpenseCategory::query()
+                ->where('is_active', true)
+                ->whereIn('slug', FundRequest::REQUEST_CATEGORY_SLUGS)
+                ->orderBy('name')
+                ->get(),
             'equipmentOptions' => Equipment::query()->where('is_active', true)->orderBy('code')->get(),
             'canReview' => $user->canReviewFinance(),
             'canViewHistory' => $user->can('view-operator-history'),
@@ -92,7 +123,11 @@ class FundRequestController extends Controller
     public function create(Request $request): View
     {
         return view('fund-requests.create', [
-            'categories' => ExpenseCategory::query()->where('is_active', true)->orderBy('name')->get(),
+            'categories' => ExpenseCategory::query()
+                ->where('is_active', true)
+                ->whereIn('slug', FundRequest::REQUEST_CATEGORY_SLUGS)
+                ->orderBy('name')
+                ->get(),
             'equipmentOptions' => Equipment::query()->where('is_active', true)->orderBy('code')->get(),
             'hasPayoutBankAccount' => $request->user()->hasPayoutBankAccount(),
             'vehicleTypes' => Delivery::vehicleTypes(),
@@ -105,7 +140,11 @@ class FundRequestController extends Controller
             'expense_category_id' => [
                 'required',
                 'integer',
-                Rule::exists('expense_categories', 'id')->where('is_active', true),
+                Rule::exists('expense_categories', 'id')->where(
+                    fn (DatabaseQueryBuilder $query) => $query
+                        ->where('is_active', true)
+                        ->whereIn('slug', FundRequest::REQUEST_CATEGORY_SLUGS),
+                ),
             ],
             'equipment_id' => [
                 'nullable',
@@ -170,7 +209,7 @@ class FundRequestController extends Controller
         );
 
         return redirect()->route('fund-requests.index')
-            ->with('success', 'Permintaan dana dikirim ke Keuangan untuk ditinjau.');
+            ->with('success', 'Pengajuan '.$fundRequest->requestNumber().' dikirim ke Keuangan untuk ditinjau.');
     }
 
     public function review(Request $request, FundRequest $fundRequest): RedirectResponse
@@ -295,7 +334,7 @@ class FundRequestController extends Controller
                     && ! $lockedRequest->requester->hasPayoutBankAccount()
                 ) {
                     throw ValidationException::withMessages([
-                        'disbursement_method' => 'Manager Lapangan belum melengkapi rekening. Minta Manager Lapangan mengisi rekening atau pilih pencairan tunai.',
+                        'disbursement_method' => 'Pemohon belum melengkapi rekening. Minta pemohon mengisi rekening atau pilih pencairan tunai.',
                     ]);
                 }
 

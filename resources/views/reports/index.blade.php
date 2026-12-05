@@ -65,7 +65,7 @@
             <div class="stat-icon icon-blue">↓</div>
             <div class="stat-label">Uang masuk</div>
             <div class="stat-value">Rp {{ number_format($cashReceivedTotal, 0, ',', '.') }}</div>
-            <div class="stat-note">Pembayaran pelanggan yang diterima pada periode ini</div>
+            <div class="stat-note">Pembayaran pelanggan dan pengembalian sisa LPJ yang diverifikasi</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon {{ $netOperatingResult >= 0 ? 'icon-green' : 'icon-amber' }}">±</div>
@@ -85,8 +85,11 @@
         <div class="panel-heading">
             <div>
                 <h3>Dana Operasional</h3>
-                <p class="muted">Ringkasan terpisah agar pemakaian dana tidak terhitung ganda sebagai pengeluaran.</p>
+                <p class="muted">Pencairan dicatat satu kali di sini. Pengembalian yang diverifikasi juga masuk ke total uang masuk.</p>
             </div>
+            @can('review-finance')
+                <a class="button button-secondary" href="{{ route('fund-requests.index', ['lpj_month' => $month]) }}">Monitoring LPJ bulanan</a>
+            @endcan
         </div>
         <div class="report-grid">
             <div class="report-line">
@@ -114,7 +117,7 @@
                 <strong>Rp {{ number_format($fundAwaitingVerificationSpentTotal, 0, ',', '.') }}</strong>
             </div>
         </div>
-        <p class="form-hint">Ringkasan periode mengikuti tanggal pencairan, pengiriman pertanggungjawaban, atau verifikasi. Status terbuka menunjukkan posisi saat ini. Nilai pemakaian dan pengembalian tidak ditambahkan ke total pengeluaran atau selisih usaha di atas.</p>
+        <p class="form-hint">Ringkasan periode mengikuti tanggal pencairan, pengiriman pertanggungjawaban, atau verifikasi. Status terbuka menunjukkan posisi saat ini. Pemakaian LPJ tidak ditambahkan lagi ke pengeluaran; dana yang dicairkan telah tercatat di bagian ini.</p>
     </section>
 
     <section class="report-grid">

@@ -15,6 +15,8 @@ class ExpenseCategorySeeder extends Seeder
             ['name' => 'Uang jalan', 'slug' => 'uang-jalan'],
             ['name' => 'Sparepart', 'slug' => 'sparepart'],
             ['name' => 'Operasional lainnya', 'slug' => 'operasional-lainnya'],
+            ['name' => 'Operasional Lapangan', 'slug' => 'operasional-lapangan'],
+            ['name' => 'Pengeluaran Lainnya', 'slug' => 'pengeluaran-lainnya'],
         ] as $category) {
             ExpenseCategory::firstOrCreate(['slug' => $category['slug']], $category);
         }

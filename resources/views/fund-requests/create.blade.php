@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Ajukan dana operasional')
-@section('heading', 'Ajukan dana operasional')
+@section('title', 'Ajukan pengeluaran')
+@section('heading', 'Ajukan pengeluaran')
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Sopir/operator menyampaikan kebutuhan kepada Manager Lapangan. Manager mengajukan dana ke Keuangan melalui akun ini.</p>
+        <p class="muted">Manager Lapangan atau Direktur mengajukan kebutuhan dana ke Keuangan melalui akun ini.</p>
         <a class="button button-secondary" href="{{ route('fund-requests.index') }}">Kembali ke permintaan dana</a>
     </div>
 
@@ -20,8 +20,8 @@
     <section class="panel form-panel" aria-labelledby="fund-request-heading">
         <div class="panel-heading">
             <div>
-                <h3 id="fund-request-heading">Rincian kebutuhan dana</h3>
-                <p class="muted">Permintaan akan dikirim ke Keuangan. Ini bukan penggantian biaya yang sudah Anda keluarkan sendiri.</p>
+                <h3 id="fund-request-heading">Rincian pengajuan pengeluaran</h3>
+                <p class="muted">Pengajuan dikirim ke Keuangan untuk disetujui sebelum dana dicairkan.</p>
             </div>
         </div>
 
@@ -29,13 +29,14 @@
             @csrf
             <div class="form-grid">
                 <div class="field">
-                    <label for="expense_category_id">Kategori kebutuhan <span class="required">*</span></label>
+                    <label for="expense_category_id">Jenis pengeluaran <span class="required">*</span></label>
                     <select id="expense_category_id" name="expense_category_id" required>
                         <option value="">Pilih kategori</option>
                         @foreach ($categories as $category)
                             <option value="{{ $category->id }}" @selected(old('expense_category_id') == $category->id)>{{ $category->name }}</option>
                         @endforeach
                     </select>
+                    @error('expense_category_id')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
                     <label for="equipment_id">Unit terkait <span class="optional">(opsional)</span></label>
@@ -76,14 +77,14 @@
                     <input id="needed_by" name="needed_by" type="date" min="{{ today()->toDateString() }}" value="{{ old('needed_by') }}" required>
                 </div>
                 <div class="field field-full">
-                    <label for="purpose">Tujuan dan rincian pemakaian <span class="required">*</span></label>
+                    <label for="purpose">Keterangan pengajuan <span class="required">*</span></label>
                     <textarea id="purpose" name="purpose" rows="4" maxlength="2000" required>{{ old('purpose') }}</textarea>
-                    <small class="form-hint">Contoh: ban bocor, lokasi kendaraan, dan kebutuhan yang harus segera ditangani. Isi data sopir dan kendaraan bila permintaan terkait kendaraan.</small>
+                    <small class="form-hint">Wajib jelaskan kebutuhan, terutama jika memilih Pengeluaran Lainnya. Isi data sopir dan kendaraan bila pengajuan terkait kendaraan.</small>
                     @error('purpose')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
             </div>
             <div class="form-actions">
-                <button class="button button-primary" type="submit">Kirim permintaan dana</button>
+                <button class="button button-primary" type="submit">Kirim pengajuan pengeluaran</button>
             </div>
         </form>
     </section>

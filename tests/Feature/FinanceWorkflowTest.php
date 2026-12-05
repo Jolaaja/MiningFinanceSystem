@@ -111,7 +111,7 @@ class FinanceWorkflowTest extends TestCase
             ->assertSeeText('1 pengeluaran · 1 aktivitas alat');
     }
 
-    public function test_director_does_not_see_business_reports_or_maintenance_features(): void
+    public function test_director_can_view_business_reports_without_operational_management_access(): void
     {
         $this->freezeTime();
         $owner = User::factory()->create(['role' => 'owner']);
@@ -131,7 +131,7 @@ class FinanceWorkflowTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee($ownerExpense->description)
-            ->assertDontSee('Biaya operasional tambang')
+            ->assertSee('Biaya operasional tambang')
             ->assertDontSee('Unit aktif')
             ->assertDontSee('Perjalanan hari ini')
             ->assertDontSee('Jadwal servis');
@@ -139,13 +139,17 @@ class FinanceWorkflowTest extends TestCase
         $this->get(route('expenses.index'))
             ->assertOk()
             ->assertSee($ownerExpense->description)
-            ->assertDontSee('Biaya operasional tambang');
+            ->assertSee('Biaya operasional tambang');
 
-        $this->get(route('reports.index'))->assertForbidden();
+        $this->get(route('reports.index'))->assertOk()->assertSee('Laporan usaha');
+        $this->post(route('expenses.review', $ownerExpense), [
+            'status' => Expense::STATUS_APPROVED,
+        ])->assertForbidden();
+        $this->get(route('users.index'))->assertForbidden();
         $this->get(route('work-logs.index'))->assertForbidden();
         $this->get(route('delivery-orders.index'))->assertForbidden();
         $this->get(route('deliveries.index'))->assertForbidden();
-        $this->get(route('fund-requests.index'))->assertForbidden();
+        $this->get(route('fund-requests.index'))->assertOk();
     }
 
     public function test_director_can_submit_only_director_scoped_expenses(): void
@@ -784,6 +788,7 @@ class FinanceWorkflowTest extends TestCase
             ->get(route('reports.index', ['month' => today()->format('Y-m')]))
             ->assertOk()
             ->assertSeeText('Dana Operasional')
+            ->assertSeeText('Monitoring LPJ bulanan')
             ->assertViewHas('approvedTotal', 430000)
             ->assertViewHas('netOperatingResult', -430000)
             ->assertViewHas('fundDisbursedTotal', 780000)
@@ -791,6 +796,7 @@ class FinanceWorkflowTest extends TestCase
             ->assertViewHas('fundSettlementSubmittedSpentTotal', 450000)
             ->assertViewHas('fundSettlementVerifiedSpentTotal', 350000)
             ->assertViewHas('fundSettlementVerifiedReturnedTotal', 50000)
+            ->assertViewHas('cashReceivedTotal', 50000)
             ->assertViewHas('fundAwaitingSettlementTotal', 200000)
             ->assertViewHas('fundAwaitingSettlementCount', 1)
             ->assertViewHas('fundAwaitingVerificationSpentTotal', 100000)
@@ -833,6 +839,19 @@ class FinanceWorkflowTest extends TestCase
             'disbursed_at' => now(),
             'created_at' => now()->subMonth(),
         ]);
+        FundRequest::factory()->create([
+            'user_id' => $operator->id,
+            'status' => FundRequest::STATUS_SETTLED,
+            'approved_amount' => 100000,
+            'disbursed_amount' => 100000,
+            'spent_amount' => 75000,
+            'returned_amount' => 25000,
+            'return_reference' => 'RET-REPORT-002',
+            'disbursement_method' => FundRequest::DISBURSEMENT_TRANSFER,
+            'disbursed_at' => now()->subDay(),
+            'settlement_submitted_at' => now()->subHour(),
+            'settlement_verified_at' => now(),
+        ]);
 
         $period = ['month' => today()->format('Y-m')];
         $incomeResponse = $this->actingAs($finance)
@@ -842,6 +861,9 @@ class FinanceWorkflowTest extends TestCase
 
         $this->assertStringContainsString('Nilai perjalanan selesai', $incomeCsv);
         $this->assertStringContainsString('Pembayaran pelanggan diterima', $incomeCsv);
+        $this->assertStringContainsString('Pengembalian sisa dana LPJ', $incomeCsv);
+        $this->assertStringContainsString('PG-002', $incomeCsv);
+        $this->assertStringContainsString('RET-REPORT-002', $incomeCsv);
         $this->assertStringContainsString("'=HYPERLINK", $incomeCsv);
 
         $fundResponse = $this->get(route('reports.fund-requests.export', $period))
@@ -849,6 +871,7 @@ class FinanceWorkflowTest extends TestCase
         $fundCsv = $fundResponse->streamedContent();
         $this->assertStringContainsString("'=HYPERLINK", $fundCsv);
         $this->assertStringContainsString('TRF-REPORT-001', $fundCsv);
+        $this->assertStringContainsString('PG-002', $fundCsv);
 
         $this->actingAs($operator)
             ->get(route('reports.income.export'))

@@ -691,11 +691,11 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertSeeText('Pengeluaran Direktur')
             ->assertDontSeeText('Pelanggan Dashboard')
             ->assertDontSeeText('B 5678 ABC')
-            ->assertDontSeeText('900.000')
-            ->assertDontSeeText('500.000')
+            ->assertSeeText('900.000')
+            ->assertSeeText('500.000')
             ->assertDontSeeText('Unit aktif');
 
-        $this->get(route('reports.index'))->assertForbidden();
+        $this->get(route('reports.index'))->assertOk();
     }
 
     public function test_manager_order_pages_render_financials_and_manual_completion_fields(): void

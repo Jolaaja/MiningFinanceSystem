@@ -27,7 +27,7 @@ class ExpenseController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $canViewAll = $user->canViewAllOperations();
+        $canViewAll = $user->canViewAllExpenses();
         $expenseTypes = [
             Expense::TYPE_MINE_OPERATIONAL => 'Operasional Tambang',
             Expense::TYPE_DIRECTOR_OPERATIONAL => 'Operasional Direktur',
@@ -48,10 +48,6 @@ class ExpenseController extends Controller
             ->with(['category', 'equipment', 'submitter', 'payer'])
             ->withCount('resubmissions')
             ->when(! $canViewAll, fn (Builder $query) => $query->where('user_id', $user->id))
-            ->when(
-                $user->role === 'owner',
-                fn (Builder $query) => $query->where('expense_type', Expense::TYPE_DIRECTOR_OPERATIONAL),
-            )
             ->when(
                 $user->role === 'operator',
                 fn (Builder $query) => $query->where('expense_type', Expense::TYPE_MINE_OPERATIONAL),
@@ -490,7 +486,7 @@ class ExpenseController extends Controller
         abort_if($expense->evidence_path === null, 404);
         /** @var User $user */
         $user = $request->user();
-        abort_unless($user->canViewAllOperations() || $user->id === $expense->user_id, 404);
+        abort_unless($user->canViewAllExpenses() || $user->id === $expense->user_id, 404);
         abort_unless(str_starts_with($expense->evidence_path, 'expenses/'), 404);
 
         $disk = Storage::disk('local');

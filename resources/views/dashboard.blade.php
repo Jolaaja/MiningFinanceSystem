@@ -12,7 +12,7 @@
             </div>
             <p class="muted">
                 @if (auth()->user()->role === 'owner')
-                    Catat pengeluaran operasional Direktur dan pantau status pemeriksaan Keuangan.
+                    Pantau pemasukan dan pengeluaran usaha, ajukan dana, dan kirim pertanggungjawaban melalui nomor pengajuan.
                 @elseif ($canViewBusinessReports && ! $canReview)
                     Pantau catatan lapangan dan perkembangan usaha tanpa perlu memeriksa langsung.
                 @elseif ($canReview)
@@ -34,6 +34,9 @@
                 <a class="button button-secondary" href="{{ route('work-logs.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>Catat aktivitas</a>
             @endcan
             <a class="button button-primary" href="{{ route('expenses.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6"/></svg>{{ auth()->user()->role === 'owner' ? 'Catat pengeluaran Direktur' : 'Catat pengeluaran' }}</a>
+            @can('request-operational-funds')
+                <a class="button button-secondary" href="{{ route('fund-requests.create') }}">Ajukan pengeluaran</a>
+            @endcan
         </div>
     </section>
 
@@ -49,7 +52,7 @@
                 <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12v12"/><path d="m19 7-9 9-4-4-4 4"/><path d="M3 20h18"/></svg></div>
                 <div class="stat-label">Uang masuk · bulan ini</div>
                 <div class="stat-value">Rp {{ number_format($cashReceivedTotal, 0, ',', '.') }}</div>
-                <div class="stat-note">Pembayaran pelanggan yang sudah dicatat</div>
+                <div class="stat-note">Pembayaran pelanggan dan pengembalian sisa LPJ (Rp {{ number_format($fundReturnedTotal, 0, ',', '.') }})</div>
             </article>
         @endif
         <article class="stat-card">
@@ -64,7 +67,7 @@
             <div class="stat-value">{{ number_format($pendingExpenseCount + ($canViewOperationalRecords ? $pendingWorkLogCount + $pendingDeliveryCount : 0), 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
             <div class="stat-note">
                 @if (auth()->user()->role === 'owner')
-                    {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran Direktur
+                    {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran menunggu
                 @elseif ($canReview)
                     {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat
                 @elseif ($canManageOrders)

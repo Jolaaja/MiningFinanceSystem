@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
 @section('title', 'Pengeluaran')
-@section('heading', auth()->user()->role === 'owner' ? 'Pengeluaran operasional Direktur' : 'Pengeluaran operasional')
+@section('heading', 'Pengeluaran operasional')
 
 @section('content')
     <div class="page-intro page-intro-between">
         <p class="muted">
             @if (auth()->user()->role === 'owner')
-                Catat dan pantau pengajuan pengeluaran operasional Direktur.
+                Lihat seluruh pengeluaran usaha dan catat pengeluaran Direktur.
             @else
                 Catat biaya lapangan dan pantau status persetujuannya.
             @endif

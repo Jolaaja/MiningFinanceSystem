@@ -14,8 +14,8 @@ class UserGuideTest extends TestCase
     {
         $roleGuides = [
             'operator' => ['Manager Lapangan', 'Catat aktivitas alat', route('work-logs.create')],
-            'finance' => ['Keuangan', 'Kelola Dana Operasional', route('fund-requests.index')],
-            'owner' => ['Direktur', 'Ajukan pengeluaran operasional', route('expenses.create')],
+            'finance' => ['Keuangan', 'Setujui pengajuan dan periksa LPJ', route('fund-requests.index')],
+            'owner' => ['Direktur', 'Lihat laporan usaha', route('reports.index')],
         ];
 
         foreach ($roleGuides as $role => [$roleLabel, $stepTitle, $destination]) {
@@ -50,27 +50,27 @@ class UserGuideTest extends TestCase
             ->assertSee('tekan Selesaikan shift')
             ->assertSee('satu catatan untuk setiap kendaraan/perjalanan')
             ->assertSee('unggah foto saat tiba dan setelah serah-terima dalam satu formulir')
-            ->assertSee('sopir/operator terlebih dahulu menghubungi Manager Lapangan')
-            ->assertSee('nama sopir/operator pelapor')
+            ->assertSee('sopir/operator menghubungi Manager Lapangan')
+            ->assertSee('data pelapor/kendaraan')
             ->assertSee(route('work-logs.index'))
             ->assertSee(route('deliveries.index'))
             ->assertSee(route('expenses.index'))
             ->assertSee(route('fund-requests.index'));
     }
 
-    public function test_director_guide_only_links_to_director_expenses_and_notifications(): void
+    public function test_director_guide_links_to_reports_and_personal_fund_requests(): void
     {
         $director = User::factory()->create(['role' => 'owner']);
 
         $this->actingAs($director)
             ->get(route('user-guide.index'))
             ->assertOk()
-            ->assertSee(route('expenses.create'))
             ->assertSee(route('expenses.index'))
+            ->assertSee(route('reports.index'))
+            ->assertSee(route('fund-requests.index'))
             ->assertSee(route('notifications.index'))
-            ->assertDontSee(route('reports.index'))
             ->assertDontSee(route('deliveries.index'))
-            ->assertDontSee(route('fund-requests.index'));
+            ->assertDontSee(route('users.index'));
     }
 
     public function test_finance_guide_explains_user_management(): void
