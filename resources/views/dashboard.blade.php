@@ -185,8 +185,19 @@
                 @foreach ($recentWorkLogs as $log)
                     <div class="activity-item">
                         <span class="activity-dot"></span>
-                        <div><strong>{{ $log->equipment->code }} · {{ $log->equipment->name }}</strong><small>{{ $log->work_date->format('d M Y') }} {{ substr($log->start_time, 0, 5) }}–{{ $log->endDate()->format('d M Y') }} {{ substr($log->end_time, 0, 5) }} · {{ $log->durationLabel() }} · {{ $log->operator->name }}</small></div>
-                        <span class="badge badge-{{ $log->status }}">{{ ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'][$log->status] }}</span>
+                        <div>
+                            <strong>{{ $log->equipment->code }} · {{ $log->equipment->name }}</strong>
+                            <small>
+                                {{ $log->work_date->format('d M Y') }} · Mulai {{ substr($log->start_time, 0, 5) }}
+                                @if ($log->end_time !== null)
+                                    – {{ $log->endDate()->format('d M Y') }} {{ substr($log->end_time, 0, 5) }} · {{ $log->durationLabel() }}
+                                @else
+                                    · aktivitas sedang berjalan
+                                @endif
+                                · {{ $log->operator->name }}
+                            </small>
+                        </div>
+                        <span class="badge badge-{{ $log->status }}">{{ ['in_progress' => 'Sedang berjalan', 'pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'][$log->status] }}</span>
                     </div>
                 @endforeach
                 </div>

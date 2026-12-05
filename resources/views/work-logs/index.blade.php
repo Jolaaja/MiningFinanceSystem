@@ -5,8 +5,14 @@
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Riwayat jam operasi, operator, dan dokumentasi unit.</p>
-        <a class="button button-primary" href="{{ route('work-logs.create') }}">＋ Catat aktivitas</a>
+        <p class="muted">
+            @if (auth()->user()->role === 'operator')
+                Waktu mulai dan selesai aktivitas dicatat otomatis dari server.
+            @else
+                Riwayat jam operasi, Manager Lapangan, dan dokumentasi unit.
+            @endif
+        </p>
+        <a class="button button-primary" href="{{ route('work-logs.create') }}">＋ {{ auth()->user()->role === 'operator' ? 'Mulai aktivitas' : 'Catat aktivitas' }}</a>
     </div>
     <section class="panel">
         <form method="GET" action="{{ route('work-logs.index') }}" class="filter-row" role="search" aria-label="Cari dan saring aktivitas alat">
@@ -67,7 +73,15 @@
                         <tr id="work-log-{{ $log->id }}">
                             <td>{{ $log->work_date->format('d M Y') }}</td>
                             <td><strong>{{ $log->equipment->code }}</strong><small>{{ $log->equipment->name }}</small></td>
-                            <td>{{ substr($log->start_time, 0, 5) }}–{{ $log->endDate()->format('d M') }} {{ substr($log->end_time, 0, 5) }}<small>{{ $log->durationLabel() }}@if ($log->endsNextDay()) · selesai esok hari @endif</small></td>
+                            <td>
+                                @if ($log->end_time !== null)
+                                    {{ substr($log->start_time, 0, 5) }}–{{ $log->endDate()->format('d M') }} {{ substr($log->end_time, 0, 5) }}
+                                    <small>{{ $log->durationLabel() }}@if ($log->endsNextDay()) · selesai esok hari @endif</small>
+                                @else
+                                    {{ substr($log->start_time, 0, 5) }} · sedang berjalan
+                                    <small>Jam selesai dicatat saat shift diakhiri.</small>
+                                @endif
+                            </td>
                             <td>@if ($log->meter_start !== null && $log->meter_end !== null){{ $log->meter_start }}–{{ $log->meter_end }} jam<small>Perubahan {{ number_format((float) $log->meter_end - (float) $log->meter_start, 1, ',', '.') }} jam</small>@else<span class="muted">-</span>@endif</td>
                             <td>{{ $log->operator->name }}</td>
                             <td>{{ $log->description }}@if ($log->resubmitted_from_id)<small>Pengajuan ulang · riwayat sebelumnya tersimpan</small>@endif</td>
@@ -75,6 +89,9 @@
                             <td>
                                 <div class="table-actions">
                                     @if ($log->evidence_path)<a class="text-link" href="{{ route('work-logs.evidence', $log) }}" target="_blank" rel="noopener">Lihat foto</a>@endif
+                                    @if ($log->status === \App\Models\WorkLog::STATUS_IN_PROGRESS && $log->user_id === auth()->id())
+                                        <a class="button button-small button-primary" href="{{ route('work-logs.finish', $log) }}">Selesaikan shift</a>
+                                    @endif
                                     @if ($log->status === 'pending' && $log->user_id === auth()->id())
                                         <a class="button button-small button-secondary" href="{{ route('work-logs.edit', $log) }}">Ubah aktivitas</a>
                                     @endif

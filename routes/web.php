@@ -150,6 +150,12 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         Route::post('/aktivitas-alat', [WorkLogController::class, 'store'])
             ->middleware('can:submit-work-logs')
             ->name('work-logs.store');
+        Route::get('/aktivitas-alat/{workLog}/selesai', [WorkLogController::class, 'finish'])
+            ->middleware('can:submit-work-logs')
+            ->name('work-logs.finish');
+        Route::post('/aktivitas-alat/{workLog}/selesai', [WorkLogController::class, 'finishStore'])
+            ->middleware('can:submit-work-logs')
+            ->name('work-logs.finish.store');
         Route::get('/aktivitas-alat/{workLog}/ubah', [WorkLogController::class, 'edit'])
             ->middleware('can:submit-work-logs')
             ->name('work-logs.edit');

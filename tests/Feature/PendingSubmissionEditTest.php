@@ -104,6 +104,8 @@ class PendingSubmissionEditTest extends TestCase
             ->assertOk()
             ->assertSee('Keterangan awal')
             ->assertSee('Ubah aktivitas alat')
+            ->assertDontSee('name="start_time"', false)
+            ->assertDontSee('name="end_time"', false)
             ->assertSee('Foto sebelumnya hanya untuk referensi');
 
         $this->put(route('work-logs.update', $workLog), [
@@ -111,18 +113,22 @@ class PendingSubmissionEditTest extends TestCase
             'start_time' => '08:00',
             'end_time' => '17:00',
             'description' => 'Perubahan tanpa foto baru',
+        ])->assertSessionHasErrors(['start_time', 'end_time']);
+
+        $this->put(route('work-logs.update', $workLog), [
+            'equipment_id' => $equipment->id,
+            'description' => 'Perubahan tanpa foto baru',
         ])->assertSessionHasErrors('evidence');
 
         $this->put(route('work-logs.update', $workLog), [
             'equipment_id' => $equipment->id,
-            'start_time' => '08:00',
-            'end_time' => '17:00',
             'description' => 'Keterangan yang diperbarui',
             'evidence' => UploadedFile::fake()->image('aktivitas.png'),
         ])->assertRedirect(route('work-logs.index'));
 
         $workLog->refresh();
-        $this->assertSame('08:00', $workLog->start_time);
+        $this->assertSame('07:00', $workLog->start_time);
+        $this->assertSame('12:00', $workLog->end_time);
         $this->assertSame('Keterangan yang diperbarui', $workLog->description);
         $this->assertSame(WorkLog::STATUS_PENDING, $workLog->status);
         $this->assertNotSame($previousEvidencePath, $workLog->evidence_path);
@@ -131,7 +137,9 @@ class PendingSubmissionEditTest extends TestCase
 
         $audit = AuditLog::query()->where('event', 'work_log.updated')->sole();
         $this->assertSame('07:00', $audit->changes['start_time']['old']);
-        $this->assertSame('08:00', $audit->changes['start_time']['new']);
+        $this->assertSame('07:00', $audit->changes['start_time']['new']);
+        $this->assertSame('12:00', $audit->changes['end_time']['old']);
+        $this->assertSame('12:00', $audit->changes['end_time']['new']);
         $this->assertSame('Keterangan yang diperbarui', $audit->changes['description']['new']);
 
         $notification = $finance->notifications()->sole();
@@ -303,8 +311,6 @@ class PendingSubmissionEditTest extends TestCase
         $this->actingAs($operator)
             ->put(route('work-logs.update', $workLog), [
                 'equipment_id' => $equipment->id,
-                'start_time' => '08:00',
-                'end_time' => '17:00',
                 'description' => 'Perbaikan yang tidak lagi diperlukan',
                 'evidence' => UploadedFile::fake()->image('aktivitas.png'),
             ])

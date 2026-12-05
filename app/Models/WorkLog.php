@@ -33,6 +33,8 @@ class WorkLog extends Model
 
     public const STATUS_PENDING = 'pending';
 
+    public const STATUS_IN_PROGRESS = 'in_progress';
+
     public const STATUS_APPROVED = 'approved';
 
     public const STATUS_REJECTED = 'rejected';
@@ -69,7 +71,8 @@ class WorkLog extends Model
 
     public function endsNextDay(): bool
     {
-        return substr($this->end_time, 0, 5) < substr($this->start_time, 0, 5);
+        return $this->end_time !== null
+            && substr($this->end_time, 0, 5) < substr($this->start_time, 0, 5);
     }
 
     public function endDate(): CarbonImmutable
@@ -79,8 +82,12 @@ class WorkLog extends Model
         return $this->endsNextDay() ? $date->addDay() : $date;
     }
 
-    public function durationMinutes(): int
+    public function durationMinutes(): ?int
     {
+        if ($this->end_time === null) {
+            return null;
+        }
+
         $start = CarbonImmutable::parse($this->work_date->toDateString().' '.$this->start_time);
         $end = CarbonImmutable::parse($this->endDate()->toDateString().' '.$this->end_time);
 
@@ -90,6 +97,11 @@ class WorkLog extends Model
     public function durationLabel(): string
     {
         $minutes = $this->durationMinutes();
+
+        if ($minutes === null) {
+            return 'Sedang berjalan';
+        }
+
         $hours = intdiv($minutes, 60);
         $remainingMinutes = $minutes % 60;
 

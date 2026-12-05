@@ -504,68 +504,96 @@ class FinanceWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_operator_can_submit_work_log_with_valid_times(): void
+    public function test_operator_starts_activity_and_submits_it_after_the_shift_ends(): void
     {
         Storage::fake('local');
-        $this->freezeTime();
+        $this->travelTo('2026-12-05 07:00:00');
         $operator = User::factory()->create(['role' => 'operator']);
-        $equipment = Equipment::factory()->create();
-
-        $response = $this->actingAs($operator)
-            ->from(route('work-logs.create'))
-            ->post(route('work-logs.store'), [
-                'equipment_id' => $equipment->id,
-                'start_time' => '07:00',
-                'end_time' => '17:00',
-                'description' => 'Pengangkutan material area utara',
-            ]);
-        $response->assertSessionHasErrors('evidence');
-        $this->assertSame(
-            'Foto aktivitas wajib diunggah untuk setiap pengajuan.',
-            session('errors')->first('evidence'),
-        );
-
-        $this->get(route('work-logs.create'))
-            ->assertOk()
-            ->assertSee('* wajib untuk Manager Lapangan')
-            ->assertSee('capture="environment"', false);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $equipment = Equipment::factory()->create(['code' => 'DT-OPEN-01']);
 
         $this->actingAs($operator)
-            ->post(route('work-logs.store'), [
-                'equipment_id' => $equipment->id,
-                'start_time' => '07:00',
-                'end_time' => '17:00',
-                'description' => 'Pengangkutan material area utara',
-                'evidence' => UploadedFile::fake()->image('aktivitas.png'),
-            ])
-            ->assertRedirect(route('work-logs.index'));
+            ->get(route('work-logs.create'))
+            ->assertOk()
+            ->assertSee('Mulai aktivitas')
+            ->assertDontSee('Jam selesai');
 
-        $this->assertDatabaseHas('work_logs', [
+        $this->post(route('work-logs.store'), [
             'equipment_id' => $equipment->id,
-            'user_id' => $operator->id,
-            'status' => WorkLog::STATUS_PENDING,
             'description' => 'Pengangkutan material area utara',
-        ]);
-        $this->assertTrue(Storage::disk('local')->exists(WorkLog::query()->sole()->evidence_path));
+        ])->assertRedirect(route('work-logs.index'));
+
+        $workLog = WorkLog::query()->sole();
+        $this->assertSame(WorkLog::STATUS_IN_PROGRESS, $workLog->status);
+        $this->assertSame('07:00:00', $workLog->start_time);
+        $this->assertNull($workLog->end_time);
+        $this->assertNull($workLog->evidence_path);
+        $this->assertSame(0, $finance->notifications()->count());
+
+        $this->actingAs($operator)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('DT-OPEN-01')
+            ->assertSee('aktivitas sedang berjalan');
+
+        $this->actingAs($finance)
+            ->get(route('work-logs.index'))
+            ->assertOk()
+            ->assertDontSee('Pengangkutan material area utara');
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('DT-OPEN-01');
+
+        $this->actingAs($operator)
+            ->get(route('work-logs.finish', $workLog))
+            ->assertOk()
+            ->assertSee('Foto dokumentasi aktivitas')
+            ->assertSee('wajib');
+
+        $this->post(route('work-logs.finish.store', $workLog), ['end_time' => '19:00'])
+            ->assertSessionHasErrors(['evidence', 'end_time']);
+
+        $this->travelTo('2026-12-05 17:00:00');
+        $this->post(route('work-logs.finish.store', $workLog), [
+            'evidence' => UploadedFile::fake()->image('aktivitas.png'),
+        ])->assertRedirect(route('work-logs.index'));
+
+        $workLog->refresh();
+        $this->assertSame('17:00:00', $workLog->end_time);
+        $this->assertSame(WorkLog::STATUS_PENDING, $workLog->status);
+        $this->assertTrue(Storage::disk('local')->exists($workLog->evidence_path));
+        $this->assertSame(1, $finance->notifications()->count());
+
+        $this->post(route('work-logs.finish.store', $workLog), [
+            'evidence' => UploadedFile::fake()->image('duplicate.png'),
+        ])->assertConflict();
+        Storage::disk('local')->assertExists($workLog->evidence_path);
     }
 
-    public function test_operator_can_submit_overnight_work_log_and_see_its_duration(): void
+    public function test_operator_can_finish_an_overnight_shift_using_the_server_time(): void
     {
         Storage::fake('local');
-        $this->freezeTime();
+        $this->travelTo('2026-12-05 20:00:00');
         $operator = User::factory()->create(['role' => 'operator']);
         $equipment = Equipment::factory()->create();
 
         $this->actingAs($operator)
             ->post(route('work-logs.store'), [
                 'equipment_id' => $equipment->id,
-                'start_time' => '20:00',
-                'end_time' => '06:00',
                 'description' => 'Shift malam area utara',
-                'evidence' => UploadedFile::fake()->image('shift-malam.png'),
             ])->assertRedirect(route('work-logs.index'));
 
         $workLog = WorkLog::query()->sole();
+        $this->travelTo('2026-12-06 06:00:00');
+
+        $this->post(route('work-logs.finish.store', $workLog), [
+            'evidence' => UploadedFile::fake()->image('shift-malam.png'),
+        ])->assertRedirect(route('work-logs.index'));
+
+        $workLog->refresh();
+        $this->assertSame('2026-12-05', $workLog->work_date->toDateString());
+        $this->assertSame('06:00:00', $workLog->end_time);
         $this->assertTrue($workLog->endsNextDay());
         $this->assertSame(600, $workLog->durationMinutes());
         $this->assertSame('10 jam', $workLog->durationLabel());
@@ -576,7 +604,36 @@ class FinanceWorkflowTest extends TestCase
             ->assertSee('selesai esok hari');
     }
 
-    public function test_operator_cannot_submit_work_log_with_identical_start_and_end_times(): void
+    public function test_only_the_manager_who_started_a_shift_can_finish_it(): void
+    {
+        Storage::fake('local');
+        $this->travelTo('2026-12-05 07:00:00');
+        $manager = User::factory()->create(['role' => 'operator']);
+        $otherManager = User::factory()->create(['role' => 'operator']);
+        $equipment = Equipment::factory()->create();
+
+        $this->actingAs($manager)
+            ->post(route('work-logs.store'), [
+                'equipment_id' => $equipment->id,
+                'description' => 'Mengerjakan unit',
+            ])->assertRedirect(route('work-logs.index'));
+
+        $workLog = WorkLog::query()->sole();
+
+        $this->actingAs($otherManager)
+            ->get(route('work-logs.finish', $workLog))
+            ->assertNotFound();
+
+        $this->post(route('work-logs.finish.store', $workLog), [
+            'evidence' => UploadedFile::fake()->image('other-manager.png'),
+        ])->assertNotFound();
+
+        $this->assertSame(WorkLog::STATUS_IN_PROGRESS, $workLog->fresh()->status);
+        $this->assertNull($workLog->fresh()->evidence_path);
+        Storage::disk('local')->assertEmpty();
+    }
+
+    public function test_operator_cannot_choose_activity_start_or_end_times(): void
     {
         $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
@@ -589,9 +646,8 @@ class FinanceWorkflowTest extends TestCase
                 'start_time' => '07:00',
                 'end_time' => '07:00',
                 'description' => 'Aktivitas alat',
-                'evidence' => UploadedFile::fake()->image('aktivitas.png'),
             ])
-            ->assertSessionHasErrors('end_time');
+            ->assertSessionHasErrors(['start_time', 'end_time']);
 
         $this->assertDatabaseCount('work_logs', 0);
     }

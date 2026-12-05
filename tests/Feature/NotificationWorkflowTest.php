@@ -59,7 +59,7 @@ class NotificationWorkflowTest extends TestCase
     public function test_new_work_logs_notify_finance_with_the_equipment_code(): void
     {
         Storage::fake('local');
-        $this->freezeTime();
+        $this->travelTo('2026-12-05 07:00:00');
         $operator = User::factory()->create(['name' => 'Operator Lapangan', 'role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
         $admin = User::factory()->create(['role' => 'admin']);
@@ -68,14 +68,20 @@ class NotificationWorkflowTest extends TestCase
         $this->actingAs($operator)
             ->post(route('work-logs.store'), [
                 'equipment_id' => $equipment->id,
-                'start_time' => '07:00',
-                'end_time' => '17:00',
                 'description' => 'Mengangkut material',
-                'evidence' => UploadedFile::fake()->image('aktivitas.png'),
             ])
             ->assertRedirect(route('work-logs.index'));
 
         $workLog = WorkLog::query()->sole();
+        $this->assertSame(WorkLog::STATUS_IN_PROGRESS, $workLog->status);
+        $this->assertSame(0, $finance->notifications()->count());
+
+        $this->travelTo('2026-12-05 17:00:00');
+        $this->post(route('work-logs.finish.store', $workLog), [
+            'evidence' => UploadedFile::fake()->image('aktivitas.png'),
+        ])->assertRedirect(route('work-logs.index'));
+
+        $workLog->refresh();
         $notification = $finance->notifications()->sole();
 
         $this->assertSame('work_log', $notification->data['subject']);

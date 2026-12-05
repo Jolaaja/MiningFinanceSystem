@@ -10,6 +10,8 @@
                 Perbarui aktivitas yang masih menunggu pemeriksaan. Setelah dikirim, tim keuangan akan menerima pemberitahuan.
             @elseif ($resubmission)
                 Perbaiki aktivitas yang ditolak. Pengajuan lama tetap tersimpan; kiriman ini menjadi pengajuan baru.
+            @elseif ($isFieldManager && ! $editing)
+                Pilih unit dan catat kegiatannya, lalu mulai aktivitas. Tanggal dan jam mulai akan dicatat otomatis oleh server. Saat pekerjaan selesai, pilih Selesaikan shift.
             @elseif ($isFieldManager)
                 Catat aktivitas pada hari pelaksanaan. Tanggal ditetapkan otomatis oleh server; catatan hari sebelumnya tidak dapat dibuat atau diubah.
             @else
@@ -29,7 +31,7 @@
         </div>
     @endif
     <section class="panel form-panel">
-        <form method="POST" action="{{ $editing ? route('work-logs.update', $editing) : ($resubmission ? route('work-logs.resubmit.store', $resubmission) : route('work-logs.store')) }}" enctype="multipart/form-data" class="form-stack" data-worklog-duration>
+        <form method="POST" action="{{ $editing ? route('work-logs.update', $editing) : ($resubmission ? route('work-logs.resubmit.store', $resubmission) : route('work-logs.store')) }}" enctype="multipart/form-data" class="form-stack" @if (! ($isFieldManager && ! $editing && ! $resubmission)) data-worklog-duration @endif>
             @csrf
             @if ($editing) @method('PUT') @endif
             <div class="form-grid">
@@ -45,9 +47,9 @@
                 </div>
                 <div class="field">
                     @if ($isFieldManager)
-                        <span class="field-label">Tanggal aktivitas</span>
-                        <strong>{{ today()->translatedFormat('d F Y') }}</strong>
-                        <small class="form-hint">Mengikuti tanggal server saat catatan dikirim. Tanggal mulai shift, bukan tanggal selesai.</small>
+                        <span class="field-label">Tanggal mulai aktivitas</span>
+                        <strong>{{ $formRecord?->work_date?->translatedFormat('d F Y') ?? today()->translatedFormat('d F Y') }}</strong>
+                        <small class="form-hint">Tanggal mulai mengikuti waktu server. Jika shift melewati tengah malam, tanggal ini tetap tanggal mulai.</small>
                     @else
                         <label for="work_date">Tanggal aktivitas <span class="required">*</span></label>
                         <input id="work_date" name="work_date" type="date" max="{{ today()->toDateString() }}" value="{{ old('work_date', $formRecord?->work_date?->toDateString() ?? today()->toDateString()) }}" required>
@@ -55,33 +57,59 @@
                         @error('work_date')<small class="field-error">{{ $message }}</small>@enderror
                     @endif
                 </div>
-                <div class="field">
-                    <label for="start_time">Jam mulai <span class="required">*</span></label>
-                    <input id="start_time" name="start_time" type="time" value="{{ old('start_time', $formRecord ? substr($formRecord->start_time, 0, 5) : '07:00') }}" required>
-                    @error('start_time')<small class="field-error">{{ $message }}</small>@enderror
-                </div>
-                <div class="field">
-                    <label for="end_time">Jam selesai <span class="required">*</span></label>
-                    <input id="end_time" name="end_time" type="time" value="{{ old('end_time', $formRecord ? substr($formRecord->end_time, 0, 5) : '17:00') }}" required>
-                    <small class="form-hint">Jika jam selesai lebih awal dari jam mulai, berarti selesai esok hari.</small>
-                    @error('end_time')<small class="field-error">{{ $message }}</small>@enderror
-                </div>
-                <div class="field field-full duration-preview" id="duration-preview" role="status" aria-live="polite">
-                    Contoh shift malam: 20.00–06.00 berarti 10 jam dan selesai esok hari.
-                </div>
+                @if ($isFieldManager)
+                    <div class="field">
+                        <span class="field-label">Jam mulai</span>
+                        <strong>{{ $formRecord ? substr($formRecord->start_time, 0, 5) : 'Dicatat saat aktivitas dimulai' }}</strong>
+                        @if (! $formRecord)
+                            <small class="form-hint">Tidak perlu mengisi jam secara manual.</small>
+                        @endif
+                    </div>
+                    @if ($formRecord)
+                        <div class="field">
+                            <span class="field-label">Jam selesai</span>
+                            <strong>{{ substr($formRecord->end_time, 0, 5) }}</strong>
+                            <small class="form-hint">Waktu server yang tercatat saat shift diselesaikan.</small>
+                        </div>
+                    @endif
+                @else
+                    <div class="field">
+                        <label for="start_time">Jam mulai <span class="required">*</span></label>
+                        <input id="start_time" name="start_time" type="time" value="{{ old('start_time', $formRecord ? substr($formRecord->start_time, 0, 5) : '07:00') }}" required>
+                        @error('start_time')<small class="field-error">{{ $message }}</small>@enderror
+                    </div>
+                    <div class="field">
+                        <label for="end_time">Jam selesai <span class="required">*</span></label>
+                        <input id="end_time" name="end_time" type="time" value="{{ old('end_time', $formRecord ? substr($formRecord->end_time, 0, 5) : '17:00') }}" required>
+                        <small class="form-hint">Jika jam selesai lebih awal dari jam mulai, berarti selesai esok hari.</small>
+                        @error('end_time')<small class="field-error">{{ $message }}</small>@enderror
+                    </div>
+                    <div class="field field-full duration-preview" id="duration-preview" role="status" aria-live="polite">
+                        Contoh shift malam: 20.00–06.00 berarti 10 jam dan selesai esok hari.
+                    </div>
+                @endif
                 <div class="field field-full" data-meter-fields hidden>
-                    <p class="form-hint">Unit ini memakai hour meter. Catat angka awal dan akhir shift.</p>
+                    <p class="form-hint">
+                        Unit ini memakai hour meter.
+                        @if ($isFieldManager && ! $editing && ! $resubmission)
+                            Catat angka mulai sekarang; angka selesai diminta saat shift diakhiri.
+                        @else
+                            Catat angka awal dan akhir shift.
+                        @endif
+                    </p>
                     <div class="form-grid">
                         <div class="field">
                             <label for="meter_start">Hour meter mulai <span class="required">*</span></label>
                             <input id="meter_start" name="meter_start" type="number" min="0" max="999999999.9" step="0.1" value="{{ old('meter_start', $formRecord?->meter_start) }}" disabled>
                             @error('meter_start')<small class="field-error">{{ $message }}</small>@enderror
                         </div>
-                        <div class="field">
-                            <label for="meter_end">Hour meter selesai <span class="required">*</span></label>
-                            <input id="meter_end" name="meter_end" type="number" min="0" max="999999999.9" step="0.1" value="{{ old('meter_end', $formRecord?->meter_end) }}" disabled>
-                            @error('meter_end')<small class="field-error">{{ $message }}</small>@enderror
-                        </div>
+                        @if (! ($isFieldManager && ! $editing && ! $resubmission))
+                            <div class="field">
+                                <label for="meter_end">Hour meter selesai <span class="required">*</span></label>
+                                <input id="meter_end" name="meter_end" type="number" min="0" max="999999999.9" step="0.1" value="{{ old('meter_end', $formRecord?->meter_end) }}" disabled>
+                                @error('meter_end')<small class="field-error">{{ $message }}</small>@enderror
+                            </div>
+                        @endif
                     </div>
                 </div>
                 <div class="field field-full">
@@ -89,6 +117,7 @@
                     <textarea id="description" name="description" rows="4" maxlength="2000" placeholder="Contoh: mengangkut material di area utara; unit beroperasi normal." required>{{ old('description', $formRecord?->description) }}</textarea>
                     @error('description')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
+                @if (! ($isFieldManager && ! $editing && ! $resubmission))
                 <div class="field field-full evidence-upload-field">
                     <label for="evidence">
                         Foto dokumentasi
@@ -108,8 +137,9 @@
                     @endif
                     @error('evidence')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
+                @endif
             </div>
-            <div class="form-actions"><a class="button button-quiet" href="{{ route('work-logs.index') }}">Batal</a><button class="button button-primary" type="submit" @disabled($equipment->isEmpty())>{{ $editing ? 'Simpan perubahan' : ($resubmission ? 'Kirim pengajuan ulang' : 'Kirim aktivitas') }} <span>→</span></button></div>
+            <div class="form-actions"><a class="button button-quiet" href="{{ route('work-logs.index') }}">Batal</a><button class="button button-primary" type="submit" @disabled($equipment->isEmpty())>{{ $editing ? 'Simpan perubahan' : ($resubmission ? 'Kirim pengajuan ulang' : ($isFieldManager ? 'Mulai aktivitas' : 'Kirim aktivitas')) }} <span>→</span></button></div>
         </form>
     </section>
 @endsection

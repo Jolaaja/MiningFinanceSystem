@@ -131,6 +131,8 @@ class SubmissionResubmissionTest extends TestCase
             'user_id' => $operator->id,
             'equipment_id' => $equipment->id,
             'work_date' => today()->toDateString(),
+            'start_time' => '20:00',
+            'end_time' => '06:00',
             'status' => WorkLog::STATUS_REJECTED,
             'review_note' => 'Pilih unit yang sesuai.',
         ]);
@@ -138,16 +140,12 @@ class SubmissionResubmissionTest extends TestCase
         $this->actingAs($operator)
             ->post(route('work-logs.resubmit.store', $workLog), [
                 'equipment_id' => $equipment->id,
-                'start_time' => '20:00',
-                'end_time' => '06:00',
                 'description' => 'Shift malam dengan unit yang benar',
             ])
             ->assertSessionHasErrors('evidence');
 
         $this->post(route('work-logs.resubmit.store', $workLog), [
             'equipment_id' => $equipment->id,
-            'start_time' => '20:00',
-            'end_time' => '06:00',
             'description' => 'Shift malam dengan unit yang benar',
             'evidence' => UploadedFile::fake()->image('shift-malam.png'),
         ])
@@ -157,6 +155,8 @@ class SubmissionResubmissionTest extends TestCase
         $this->assertSame(WorkLog::STATUS_REJECTED, $workLog->fresh()->status);
         $this->assertSame('Pilih unit yang sesuai.', $workLog->fresh()->review_note);
         $this->assertSame(WorkLog::STATUS_PENDING, $newWorkLog->status);
+        $this->assertSame('20:00', $newWorkLog->start_time);
+        $this->assertSame('06:00', $newWorkLog->end_time);
         $this->assertTrue($newWorkLog->endsNextDay());
         $this->assertTrue(Storage::disk('local')->exists($newWorkLog->evidence_path));
         $this->assertSame(600, $newWorkLog->durationMinutes());

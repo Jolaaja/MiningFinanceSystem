@@ -18,11 +18,11 @@ class UserGuideController extends Controller
             'operator' => [
                 'roleLabel' => 'Manager Lapangan',
                 'intro' => 'Catat kegiatan dari ponsel pada hari pelaksanaan. Tanggal aktivitas, pengeluaran, dan awal perjalanan mengikuti tanggal server sehingga tidak dapat dimundurkan.',
-                'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Tahap tiba dan bongkar boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang pada hari pencatatan dengan bukti foto baru.',
+                'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Foto aktivitas wajib dikirim saat shift diselesaikan. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Shift aktivitas yang sudah dimulai dapat diselesaikan setelah tengah malam tanpa mengubah tanggal mulai. Tahap tiba dan bongkar juga boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang pada hari pencatatan dengan bukti foto baru.',
                 'steps' => [
                     [
                         'title' => 'Catat aktivitas alat',
-                        'description' => 'Pilih unit dan isi jam kerja serta angka hour meter dengan benar. Tanggal ditetapkan otomatis dan catatan hanya dapat dibuat atau diperbarui pada hari yang sama. Shift yang selesai setelah tengah malam tetap memakai tanggal mulai.',
+                        'description' => 'Pilih unit, jelaskan kegiatan, lalu tekan Mulai aktivitas. Tanggal dan jam mulai dicatat otomatis oleh server. Saat shift berakhir, buka aktivitas yang sedang berjalan, catat hour meter selesai jika diminta, unggah foto, lalu tekan Selesaikan shift. Shift yang berakhir setelah tengah malam tetap memakai tanggal mulai.',
                         'links' => [
                             ['label' => 'Catat aktivitas', 'url' => route('work-logs.create')],
                             ['label' => 'Lihat riwayat saya', 'url' => route('work-logs.index')],

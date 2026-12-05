@@ -108,6 +108,7 @@ class AuditLogTest extends TestCase
     public function test_work_log_submission_and_review_are_audited(): void
     {
         Storage::fake('local');
+        $this->travelTo('2026-12-05 07:00:00');
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
         $equipment = Equipment::factory()->create();
@@ -115,14 +116,16 @@ class AuditLogTest extends TestCase
         $this->actingAs($operator)
             ->post(route('work-logs.store'), [
                 'equipment_id' => $equipment->id,
-                'start_time' => '07:00',
-                'end_time' => '17:00',
                 'description' => 'Mengangkut material',
-                'evidence' => UploadedFile::fake()->image('aktivitas.png'),
             ])
             ->assertRedirect(route('work-logs.index'));
 
         $workLog = WorkLog::query()->sole();
+
+        $this->travelTo('2026-12-05 17:00:00');
+        $this->post(route('work-logs.finish.store', $workLog), [
+            'evidence' => UploadedFile::fake()->image('aktivitas.png'),
+        ])->assertRedirect(route('work-logs.index'));
 
         $this->actingAs($finance)
             ->post(route('work-logs.review', $workLog), [
@@ -131,7 +134,13 @@ class AuditLogTest extends TestCase
             ])
             ->assertRedirect(route('work-logs.index'));
 
-        $this->assertDatabaseCount('audit_logs', 2);
+        $this->assertDatabaseCount('audit_logs', 3);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $operator->id,
+            'event' => 'work_log.started',
+            'auditable_type' => WorkLog::class,
+            'auditable_id' => $workLog->id,
+        ]);
         $this->assertDatabaseHas('audit_logs', [
             'actor_id' => $operator->id,
             'event' => 'work_log.submitted',

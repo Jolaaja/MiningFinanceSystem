@@ -37,7 +37,7 @@ class EquipmentHourMeterTest extends TestCase
     public function test_meter_enabled_work_log_requires_readings_and_approval_advances_current_meter(): void
     {
         Storage::fake('local');
-        $this->freezeTime();
+        $this->travelTo('2026-12-05 07:00:00');
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
         $equipment = Equipment::factory()->create([
@@ -46,30 +46,35 @@ class EquipmentHourMeterTest extends TestCase
         ]);
         $payload = [
             'equipment_id' => $equipment->id,
-            'start_time' => '07:00',
-            'end_time' => '17:00',
             'description' => 'Operasi harian',
             'meter_start' => '150.0',
-            'meter_end' => '151.5',
         ];
 
         $this->actingAs($operator)
             ->post(route('work-logs.store'), [
                 ...$payload,
                 'meter_start' => '149.0',
-                'evidence' => UploadedFile::fake()->image('invalid-meter.png'),
             ])
             ->assertSessionHasErrors('meter_start');
 
-        $this->post(route('work-logs.store'), [
-            ...$payload,
+        $this->post(route('work-logs.store'), $payload)
+            ->assertRedirect(route('work-logs.index'));
+
+        $workLog = WorkLog::query()->sole();
+        $this->assertSame(WorkLog::STATUS_IN_PROGRESS, $workLog->status);
+        $this->assertSame('150.0', $workLog->meter_start);
+        $this->assertNull($workLog->meter_end);
+        $this->assertSame('150.0', $equipment->fresh()->current_hour_meter);
+
+        $this->travelTo('2026-12-05 17:00:00');
+        $this->post(route('work-logs.finish.store', $workLog), [
+            'meter_end' => '151.5',
             'evidence' => UploadedFile::fake()->image('valid-meter.png'),
         ])->assertRedirect(route('work-logs.index'));
 
-        $workLog = WorkLog::query()->sole();
-        $this->assertSame('150.0', $workLog->meter_start);
+        $workLog->refresh();
+        $this->assertSame(WorkLog::STATUS_PENDING, $workLog->status);
         $this->assertSame('151.5', $workLog->meter_end);
-        $this->assertSame('150.0', $equipment->fresh()->current_hour_meter);
 
         $this->actingAs($finance)
             ->post(route('work-logs.review', $workLog), ['status' => WorkLog::STATUS_APPROVED])
@@ -87,7 +92,7 @@ class EquipmentHourMeterTest extends TestCase
     public function test_meter_readings_must_be_present_and_cannot_decrease(): void
     {
         Storage::fake('local');
-        $this->freezeTime();
+        $this->travelTo('2026-12-05 07:00:00');
         $operator = User::factory()->create(['role' => 'operator']);
         $equipment = Equipment::factory()->create([
             'uses_hour_meter' => true,
@@ -95,33 +100,36 @@ class EquipmentHourMeterTest extends TestCase
         ]);
         $basePayload = [
             'equipment_id' => $equipment->id,
-            'start_time' => '07:00',
-            'end_time' => '17:00',
             'description' => 'Operasi harian',
         ];
 
         $this->actingAs($operator)
-            ->post(route('work-logs.store'), [
-                ...$basePayload,
-                'evidence' => UploadedFile::fake()->image('missing-readings.png'),
-            ])
-            ->assertSessionHasErrors(['meter_start', 'meter_end']);
-
-        $this->post(route('work-logs.store'), [
-            ...$basePayload,
-            'meter_start' => '201',
-            'meter_end' => '200.5',
-            'evidence' => UploadedFile::fake()->image('decreased-end.png'),
-        ])->assertSessionHasErrors('meter_end');
+            ->post(route('work-logs.store'), $basePayload)
+            ->assertSessionHasErrors('meter_start');
 
         $this->post(route('work-logs.store'), [
             ...$basePayload,
             'meter_start' => '199.9',
-            'meter_end' => '201',
-            'evidence' => UploadedFile::fake()->image('decreased-start.png'),
         ])->assertSessionHasErrors('meter_start');
 
-        $this->assertDatabaseCount('work_logs', 0);
+        $this->post(route('work-logs.store'), [
+            ...$basePayload,
+            'meter_start' => '201',
+        ])->assertRedirect(route('work-logs.index'));
+
+        $workLog = WorkLog::query()->sole();
+        $this->post(route('work-logs.finish.store', $workLog), [
+            'evidence' => UploadedFile::fake()->image('missing-end.png'),
+        ])->assertSessionHasErrors('meter_end');
+
+        $this->post(route('work-logs.finish.store', $workLog), [
+            'meter_end' => '200.5',
+            'evidence' => UploadedFile::fake()->image('decreased-end.png'),
+        ])->assertSessionHasErrors('meter_end');
+
+        $this->assertSame(WorkLog::STATUS_IN_PROGRESS, $workLog->fresh()->status);
+        $this->assertNull($workLog->fresh()->evidence_path);
+        Storage::disk('local')->assertEmpty();
     }
 
     public function test_service_history_storage_and_routes_are_removed(): void
