@@ -787,6 +787,67 @@ select {
     gap: 16px;
 }
 
+.guide-profile {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 22px;
+    border-color: #d7dfd8;
+    background: linear-gradient(115deg, var(--surface), var(--surface-soft));
+}
+
+.guide-profile h2 {
+    margin: 4px 0 6px;
+    color: var(--ink);
+    font-size: 21px;
+    font-weight: 800;
+}
+
+.guide-profile p {
+    margin: 0;
+    line-height: 1.6;
+}
+
+.guide-avatar {
+    width: 68px;
+    height: 68px;
+    flex: 0 0 68px;
+    display: grid;
+    place-items: center;
+    border: 1px solid #c99e5270;
+    border-radius: 22px;
+    background: #ffffffa8;
+    box-shadow: var(--shadow-raised);
+    font-size: 34px;
+}
+
+.guide-steps.content-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.guide-step-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.guide-step-icon {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    display: grid;
+    place-items: center;
+    border: 1px solid #d9e3dc;
+    border-radius: 14px;
+    background: var(--surface-soft);
+    font-size: 21px;
+}
+
+.guide-step-heading .eyebrow {
+    display: block;
+    margin-bottom: 4px;
+}
+
 .panel {
     margin-bottom: 16px;
     padding: 21px;
@@ -2596,6 +2657,10 @@ textarea:focus-visible {
         grid-template-columns: minmax(0, 1fr);
     }
 
+    .guide-steps.content-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
     .content-grid > * {
         min-width: 0;
     }
@@ -3349,6 +3414,7 @@ html[data-theme="dark"] .filter-row {
 
 html[data-theme="dark"] .topbar h1,
 html[data-theme="dark"] .welcome-row h2,
+html[data-theme="dark"] .guide-profile h2,
 html[data-theme="dark"] .panel-heading h3,
 html[data-theme="dark"] .panel h3,
 html[data-theme="dark"] .stat-value,
@@ -3623,6 +3689,17 @@ html[data-theme="dark"] .duration-preview {
     border-color: #4a5b56;
     color: #c4d0c6;
     background: linear-gradient(110deg, #2a3b3e, #354745);
+}
+
+html[data-theme="dark"] .guide-profile {
+    border-color: var(--line);
+    background: linear-gradient(115deg, #293a3e, #354745);
+}
+
+html[data-theme="dark"] .guide-avatar,
+html[data-theme="dark"] .guide-step-icon {
+    border-color: #52675f;
+    background: #3b5148;
 }
 
 html[data-theme="dark"] .alert-error strong {

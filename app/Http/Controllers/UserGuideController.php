@@ -17,10 +17,12 @@ class UserGuideController extends Controller
         $guide = match ($user->role) {
             'operator' => [
                 'roleLabel' => 'Manager Lapangan',
+                'roleAvatar' => '🚜',
                 'intro' => 'Kelola pesanan, pembayaran pelanggan, dan kegiatan lapangan dari ponsel. Tanggal aktivitas, pengeluaran, dan awal perjalanan mengikuti tanggal server sehingga tidak dapat dimundurkan. Setiap perjalanan kendaraan dicatat tersendiri beserta sopirnya.',
                 'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Foto aktivitas wajib dikirim saat shift diselesaikan. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Shift aktivitas yang sudah dimulai dapat diselesaikan setelah tengah malam tanpa mengubah tanggal mulai. Tahap tiba dan bongkar juga boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Untuk kebutuhan dana mendadak seperti ban bocor, sopir/operator menghubungi Manager Lapangan; Manager mengajukan dana ke Keuangan dan mengisi nama pelapor serta kendaraan terkait. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang pada hari pencatatan dengan bukti foto baru.',
                 'steps' => [
                     [
+                        'icon' => '⏱️',
                         'title' => 'Catat aktivitas alat',
                         'description' => 'Pilih unit, jelaskan kegiatan, lalu tekan Mulai aktivitas. Tanggal dan jam mulai dicatat otomatis oleh server. Saat shift berakhir, buka aktivitas yang sedang berjalan, catat hour meter selesai jika diminta, unggah foto, lalu tekan Selesaikan shift. Shift yang berakhir setelah tengah malam tetap memakai tanggal mulai.',
                         'links' => [
@@ -29,6 +31,7 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'icon' => '🧾',
                         'title' => 'Catat pengeluaran',
                         'description' => 'Isi kategori, jumlah, dan keterangan untuk pengeluaran hari ini. Tanggal mengikuti server, dan foto nota atau bukti transaksi wajib diunggah.',
                         'links' => [
@@ -37,6 +40,16 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'icon' => '📦',
+                        'title' => 'Kelola pesanan pelanggan',
+                        'description' => 'Buat pesanan dengan data pelanggan, material, jumlah, harga, dan tanggal. Catat pembayaran pelanggan pada pesanan yang sesuai agar sisa tagihan dan penerimaan tercatat. Pesanan yang sama digunakan saat mencatat setiap perjalanan.',
+                        'links' => [
+                            ['label' => 'Buat pesanan', 'url' => route('delivery-orders.create')],
+                            ['label' => 'Lihat pesanan', 'url' => route('delivery-orders.index')],
+                        ],
+                    ],
+                    [
+                        'icon' => '🚚',
                         'title' => 'Laporkan muat-bongkar',
                         'description' => 'Buat satu catatan untuk setiap kendaraan/perjalanan, termasuk bila beberapa kendaraan berangkat pada hari yang sama. Pilih pesanan, jenis kendaraan Dump Truck (DT) atau Colt Diesel (CD), nomor kendaraan, dan nama sopir/operator; akun Manager Lapangan tetap tercatat sebagai penginput. Tanggal mulai ditetapkan otomatis. Saat mulai, kirim foto tiket dan muatan sebelum berangkat. Setelah muatan diterima, unggah foto saat tiba dan setelah serah-terima dalam satu formulir, lalu selesaikan perjalanan. Sistem menghitung pemasukan sesuai pesanan dan Keuangan hanya menerima akses melihat empat foto bukti.',
                         'links' => [
@@ -45,8 +58,9 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'icon' => '💸',
                         'title' => 'Ajukan dan pertanggungjawabkan dana',
-                        'description' => 'Untuk kebutuhan mendadak, sopir/operator menghubungi Manager Lapangan. Pilih jenis pengeluaran, isi keterangan dan data pelapor/kendaraan bila perlu. Nomor PG dibuat otomatis; setelah dana dicairkan, kirim jumlah pemakaian dan foto nota sebagai LPJ.',
+                        'description' => 'Untuk kebutuhan mendadak, sopir/operator menghubungi Manager Lapangan. Pilih Operasional Lapangan atau Pengeluaran Lainnya, isi jumlah, kebutuhan dan data pelapor/kendaraan bila perlu. Atur rekening pencairan jika belum tersimpan. Setelah Keuangan menyetujui dan mencairkan dana, isi jumlah yang benar-benar dipakai dan unggah foto nota pada nomor PG yang sama.',
                         'links' => [
                             ['label' => 'Ajukan dana', 'url' => route('fund-requests.create')],
                             ['label' => 'Isi rekening pencairan', 'url' => route('payout-account.edit')],
@@ -54,6 +68,7 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'icon' => '🔔',
                         'title' => 'Periksa status pengajuan',
                         'description' => 'Buka Notifikasi atau daftar aktivitas, perjalanan, pengeluaran, dan dana untuk melihat status. Jika catatan perlu diperbaiki, baca komentar Keuangan sebelum mengirim ulang.',
                         'links' => [
@@ -68,12 +83,14 @@ class UserGuideController extends Controller
             ],
             'finance' => [
                 'roleLabel' => 'Keuangan',
+                'roleAvatar' => '💼',
                 'intro' => 'Kelola akun pengguna dan pengajuan keuangan. Pesanan serta pembayaran pelanggan dikelola Manager Lapangan; pada menu Muat-bongkar, Keuangan hanya dapat melihat bukti foto perjalanan.',
                 'notice' => 'Lihat foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah serah-terima beserta waktu penerimaan yang dicatat server. Keuangan tidak mengubah atau menyetujui catatan perjalanan. Pengajuan pengeluaran Direktur tersedia melalui bagian dan filter khusus pada halaman Pengeluaran. Saat meminta perbaikan pengajuan lain, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
                 'steps' => [
                     [
+                        'icon' => '🔎',
                         'title' => 'Periksa pengajuan yang masuk',
-                        'description' => 'Pada menu Muat-bongkar, lihat foto bukti yang sudah lengkap dan waktu penerimaan server; rincian pesanan, jumlah, dan keputusan perjalanan ditangani Manager Lapangan. Saat memeriksa aktivitas alat, pastikan angka hour meter benar karena angka itu memperbarui meter unit. Setujui atau minta perbaikan dengan catatan yang mudah dipahami.',
+                        'description' => 'Tinjau aktivitas alat dan pengeluaran operasional: cocokkan angka hour meter, data, dan bukti, lalu setujui atau minta perbaikan dengan catatan yang jelas. Pada menu Muat-bongkar, Keuangan hanya melihat foto bukti dan waktu penerimaannya; rincian pesanan, jumlah, dan penyelesaian perjalanan menjadi tanggung jawab Manager Lapangan.',
                         'links' => [
                             ['label' => 'Pengeluaran', 'url' => route('expenses.index')],
                             ['label' => 'Aktivitas alat', 'url' => route('work-logs.index')],
@@ -81,6 +98,7 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'icon' => '✅',
                         'title' => 'Setujui pengajuan dan periksa LPJ',
                         'description' => 'Setujui atau tolak pengajuan dari Direktur/Manager Lapangan, lalu catat satu kali pencairan. Untuk audit bulanan, pilih bulan pada Monitoring LPJ. Periksa foto nota, cocokkan pemakaian dan sisa dana, catat pengembalian sebagai uang masuk, lalu tutup LPJ yang valid.',
                         'links' => [
@@ -88,6 +106,7 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'icon' => '💳',
                         'title' => 'Catat pembayaran pengeluaran',
                         'description' => 'Setelah pengeluaran disetujui dan dibayar, catat tanggal serta referensi agar status pembayarannya jelas.',
                         'links' => [
@@ -95,6 +114,7 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'icon' => '🧾',
                         'title' => 'Tinjau pengeluaran Direktur',
                         'description' => 'Gunakan bagian Pengeluaran Operasional Direktur atau filter jenis pengeluaran untuk memisahkan pengajuan Direktur dari biaya operasional tambang.',
                         'links' => [
@@ -102,6 +122,7 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'icon' => '🛠️',
                         'title' => 'Jaga data operasional',
                         'description' => 'Perbarui data unit, kategori biaya, dan anggaran bulanan. Untuk banyak unit baru, unduh template CSV dari Data unit, unggah, periksa pratinjau, lalu konfirmasi import. Kode duplikat ditolak dan data lama tidak ditimpa.',
                         'links' => [
@@ -111,6 +132,7 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'icon' => '📊',
                         'title' => 'Pantau dan unduh laporan',
                         'description' => 'Pilih periode mingguan atau bulanan untuk melihat pemasukan, biaya, pembayaran, pencairan, pemakaian LPJ, dan pengembalian sisa dana. Pengembalian yang diverifikasi masuk ke total uang masuk.',
                         'links' => [
@@ -118,20 +140,32 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'icon' => '👥',
                         'title' => 'Kelola akun pengguna',
                         'description' => 'Buat akun, ubah peran atau status, dan atur ulang kata sandi. Nama/email hanya dapat diubah jika akun belum memiliki riwayat. Jika personel berganti pada akun yang sudah memiliki aktivitas, nonaktifkan akun lama dan buat akun baru agar riwayat tetap akurat. Hapus hanya akun tanpa riwayat keuangan atau operasional. Jangan bagikan kata sandi sementara melalui kanal publik.',
                         'links' => [
                             ['label' => 'Buka pengelolaan pengguna', 'url' => route('users.index')],
                         ],
                     ],
+                    [
+                        'icon' => '🔔',
+                        'title' => 'Pantau notifikasi dan riwayat',
+                        'description' => 'Buka notifikasi untuk menemukan pengajuan yang perlu ditinjau. Gunakan Riwayat aktivitas untuk menelusuri perubahan penting pada data dan keputusan keuangan.',
+                        'links' => [
+                            ['label' => 'Notifikasi', 'url' => route('notifications.index')],
+                            ['label' => 'Riwayat aktivitas', 'url' => route('audit-logs.index')],
+                        ],
+                    ],
                 ],
             ],
             'owner' => [
                 'roleLabel' => 'Direktur',
+                'roleAvatar' => '📊',
                 'intro' => 'Lihat ringkasan pemasukan dan pengeluaran usaha, serta ajukan pengeluaran dan kirim LPJ melalui akun Direktur.',
                 'notice' => 'Laporan bersifat baca-saja. Persetujuan, transfer, dan penutupan LPJ ditangani Keuangan. Setiap pengajuan memiliki nomor PG otomatis untuk memudahkan pelacakan.',
                 'steps' => [
                     [
+                        'icon' => '📈',
                         'title' => 'Lihat laporan usaha',
                         'description' => 'Pantau seluruh pemasukan dan pengeluaran melalui laporan mingguan atau bulanan. Direktur dapat melihat data, tetapi tidak menyetujui transaksi atau mengelola akun.',
                         'links' => [
@@ -140,6 +174,16 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'icon' => '🧾',
+                        'title' => 'Catat pengeluaran Direktur',
+                        'description' => 'Untuk biaya operasional yang dicatat langsung, gunakan formulir pengeluaran Direktur dan isi kategori, jumlah, tanggal, serta keterangan. Unggah bukti transaksi atau jelaskan jika bukti tidak tersedia. Keuangan akan meninjau pengajuan; laporan dan pengeluaran usaha lainnya tetap hanya dapat dilihat.',
+                        'links' => [
+                            ['label' => 'Catat pengeluaran Direktur', 'url' => route('expenses.create')],
+                            ['label' => 'Lihat pengeluaran', 'url' => route('expenses.index')],
+                        ],
+                    ],
+                    [
+                        'icon' => '💸',
                         'title' => 'Ajukan pengeluaran',
                         'description' => 'Pilih Operasional Lapangan atau Pengeluaran Lainnya. Isi keterangan yang jelas; sistem memberikan nomor PG berurutan.',
                         'links' => [
@@ -149,6 +193,7 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'icon' => '🧮',
                         'title' => 'Kirim LPJ',
                         'description' => 'Setelah dana dicairkan, unggah foto nota/bukti dan isi jumlah yang benar-benar dipakai pada pengajuan bernomor sama. Jika ada sisa, Keuangan mencatat pengembaliannya.',
                         'links' => [
@@ -156,6 +201,7 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'icon' => '🔔',
                         'title' => 'Pantau status pengajuan',
                         'description' => 'Lihat status persetujuan dan verifikasi LPJ melalui nomor PG atau notifikasi.',
                         'links' => [

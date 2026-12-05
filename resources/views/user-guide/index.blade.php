@@ -8,18 +8,25 @@
         <p class="muted">Langkah singkat sesuai peran Anda. Pilih tombol untuk langsung membuka halaman yang dibutuhkan.</p>
     </div>
 
-    <div class="alert alert-info" role="note">
-        <strong>Panduan untuk {{ $roleLabel }}</strong>
-        <p>{{ $intro }}</p>
-    </div>
+    <section class="guide-profile panel" aria-labelledby="guide-role-heading">
+        <div class="guide-avatar" aria-hidden="true">{{ $roleAvatar }}</div>
+        <div>
+            <span class="eyebrow">PANDUAN PERAN</span>
+            <h2 id="guide-role-heading">Halo, {{ $roleLabel }}</h2>
+            <p class="muted">{{ $intro }}</p>
+        </div>
+    </section>
 
-    <section class="content-grid" aria-label="Langkah penggunaan website">
+    <section class="content-grid guide-steps" aria-label="Langkah penggunaan website">
         @foreach ($steps as $step)
             <article class="panel">
                 <div class="panel-heading">
-                    <div>
-                        <span class="eyebrow">LANGKAH {{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
-                        <h3>{{ $step['title'] }}</h3>
+                    <div class="guide-step-heading">
+                        <span class="guide-step-icon" aria-hidden="true">{{ $step['icon'] }}</span>
+                        <div>
+                            <span class="eyebrow">LANGKAH {{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
+                            <h3>{{ $step['title'] }}</h3>
+                        </div>
                     </div>
                 </div>
                 <p class="muted">{{ $step['description'] }}</p>
@@ -33,7 +40,7 @@
     </section>
 
     <div class="alert alert-info" role="note">
-        <strong>Hal penting</strong>
+        <strong><span aria-hidden="true">💡</span> Hal penting</strong>
         <p>{{ $notice }}</p>
     </div>
 @endsection

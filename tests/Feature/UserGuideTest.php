@@ -31,6 +31,61 @@ class UserGuideTest extends TestCase
         }
     }
 
+    public function test_role_guides_show_avatars_and_their_core_feature_links(): void
+    {
+        $roleGuides = [
+            'operator' => [
+                '🚜',
+                [
+                    route('work-logs.create'),
+                    route('expenses.create'),
+                    route('delivery-orders.create'),
+                    route('deliveries.create'),
+                    route('fund-requests.create'),
+                    route('payout-account.edit'),
+                ],
+            ],
+            'finance' => [
+                '💼',
+                [
+                    route('expenses.index'),
+                    route('work-logs.index'),
+                    route('deliveries.index'),
+                    route('fund-requests.index'),
+                    route('equipment.index'),
+                    route('budgets.index'),
+                    route('reports.index'),
+                    route('users.index'),
+                    route('audit-logs.index'),
+                ],
+            ],
+            'owner' => [
+                '📊',
+                [
+                    route('reports.index'),
+                    route('expenses.create'),
+                    route('fund-requests.create'),
+                    route('fund-requests.index'),
+                    route('payout-account.edit'),
+                    route('notifications.index'),
+                ],
+            ],
+        ];
+
+        foreach ($roleGuides as $role => [$avatar, $featureLinks]) {
+            $response = $this->actingAs(User::factory()->create(['role' => $role]))
+                ->get(route('user-guide.index'))
+                ->assertOk()
+                ->assertSee('guide-avatar')
+                ->assertSee($avatar)
+                ->assertSee('guide-step-icon');
+
+            foreach ($featureLinks as $featureLink) {
+                $response->assertSee($featureLink);
+            }
+        }
+    }
+
     public function test_unauthenticated_users_are_redirected_to_login(): void
     {
         $this->get(route('user-guide.index'))
