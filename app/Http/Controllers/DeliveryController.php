@@ -117,11 +117,7 @@ class DeliveryController extends Controller
         $canReview = $user->canReviewFinance();
 
         $this->ensureCanViewDelivery($user, $delivery);
-        $delivery->load('submitter');
-
-        if (! $canReview) {
-            $delivery->load('order');
-        }
+        $delivery->load(['submitter', 'order']);
 
         $isDeliveryOwner = $user->role === 'operator' && $delivery->submitted_by === $user->id;
         $today = today()->toDateString();

@@ -18,7 +18,7 @@ class DeliveryOrderWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_manager_manages_orders_and_finishes_deliveries_while_finance_only_sees_photos(): void
+    public function test_manager_manages_orders_and_finance_sees_trip_price_details_and_photos(): void
     {
         $this->freezeTime();
         Storage::fake('local');
@@ -162,10 +162,14 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertOk()
             ->assertSeeText('Klik foto untuk melihat tanpa meninggalkan halaman.')
             ->assertSee('Lihat foto Tiket / surat jalan')
-            ->assertDontSee('B 1234 XYZ')
-            ->assertDontSee('Pelanggan Baru')
+            ->assertSeeText('Rincian nilai perjalanan')
+            ->assertSeeText('Pelanggan Baru')
+            ->assertSeeText('B 1234 XYZ')
+            ->assertSeeText('10,00 ton')
+            ->assertSeeText('Rp 175.000 / ton')
+            ->assertSeeText('Rp 1.750.000')
             ->assertDontSee('SJ-778')
-            ->assertDontSee('1.750.000');
+            ->assertSeeText('Mode lihat saja');
 
         $this->get(route('dashboard'))
             ->assertOk()
@@ -407,6 +411,68 @@ class DeliveryOrderWorkflowTest extends TestCase
                     'v' => $latestAuditLog->id,
                 ]),
             );
+    }
+
+    public function test_finance_can_view_trip_price_breakdown_on_delivery_evidence_page(): void
+    {
+        $this->freezeTime();
+        $manager = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $order = DeliveryOrder::factory()->create([
+            'customer_name' => 'PT Tambang Sentosa',
+            'material_name' => 'Batu split',
+            'quantity_unit' => DeliveryOrder::UNIT_TON,
+        ]);
+        $delivery = Delivery::factory()->for($order, 'order')->create([
+            'submitted_by' => $manager->id,
+            'status' => Delivery::STATUS_APPROVED,
+            'vehicle_plate' => 'B 1234 NKM',
+            'billable_quantity' => 12.5,
+            'unit_price' => 200000,
+            'revenue_amount' => 2500000,
+        ]);
+        DeliveryOrderPayment::factory()->for($order, 'order')->create([
+            'amount' => 1000000,
+            'payment_reference' => 'TRF-PAGE-001',
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('deliveries.show', $delivery))
+            ->assertOk()
+            ->assertSeeText('Rincian nilai perjalanan')
+            ->assertSeeText($order->orderNumber())
+            ->assertSeeText('PT Tambang Sentosa')
+            ->assertSeeText('Batu split')
+            ->assertSeeText('B 1234 NKM')
+            ->assertSeeText('12,50 ton')
+            ->assertSeeText('Rp 200.000 / ton')
+            ->assertSeeText('Rp 2.500.000')
+            ->assertSeeText('Pembayaran pelanggan dicatat terpisah di Laporan Usaha.')
+            ->assertSeeText('Mode lihat saja')
+            ->assertDontSeeText('TRF-PAGE-001');
+    }
+
+    public function test_finance_sees_order_rate_but_not_final_trip_value_before_approval(): void
+    {
+        $manager = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $order = DeliveryOrder::factory()->create();
+        $delivery = Delivery::factory()->for($order, 'order')->create([
+            'submitted_by' => $manager->id,
+            'status' => Delivery::STATUS_PENDING,
+            'billable_quantity' => 12.5,
+            'unit_price' => 200000,
+            'revenue_amount' => 0,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('deliveries.show', $delivery))
+            ->assertOk()
+            ->assertSeeText('Tarif mengikuti pesanan.')
+            ->assertSeeText('Rp 200.000 / ton')
+            ->assertSeeText('Nilai perjalanan')
+            ->assertSeeText('Belum final')
+            ->assertDontSeeText('12,50 ton');
     }
 
     public function test_manager_cannot_replace_delivery_photo_after_delivery_day(): void

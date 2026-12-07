@@ -33,6 +33,49 @@
             @endunless
         </div>
 
+        @if ($canReview)
+            <section class="delivery-evidence-section" aria-label="Rincian nilai perjalanan">
+                <h3>Rincian nilai perjalanan</h3>
+                <p class="muted delivery-order-context">
+                    {{ $delivery->order->orderNumber() }} · {{ $delivery->order->customer_name }} · {{ $delivery->order->material_name }}
+                    · {{ $delivery->vehicle_plate }}@if ($delivery->vehicle_type) · {{ $delivery->vehicleTypeLabel() }}@endif
+                </p>
+                <div class="order-metrics">
+                    <div>
+                        <span>Jumlah ditagihkan</span>
+                        <strong>
+                            @if ($delivery->status === 'approved' && $delivery->billable_quantity !== null)
+                                {{ number_format((float) $delivery->billable_quantity, 2, ',', '.') }} {{ $delivery->order->unitLabel() }}
+                            @elseif ($delivery->status === 'approved')
+                                Jumlah belum tercatat
+                            @else
+                                Belum final
+                            @endif
+                        </strong>
+                    </div>
+                    <div>
+                        <span>Tarif per satuan</span>
+                        <strong>Rp {{ number_format($delivery->unit_price, 0, ',', '.') }} / {{ $delivery->order->unitLabel() }}</strong>
+                    </div>
+                    <div>
+                        <span>Nilai perjalanan</span>
+                        <strong>
+                            @if ($delivery->status === 'approved')
+                                Rp {{ number_format($delivery->revenue_amount, 0, ',', '.') }}
+                            @else
+                                Belum final
+                            @endif
+                        </strong>
+                    </div>
+                </div>
+                @if ($delivery->status === 'approved')
+                    <p class="form-hint">Nilai perjalanan belum tentu sudah diterima. Pembayaran pelanggan dicatat terpisah di Laporan Usaha.</p>
+                @else
+                    <p class="form-hint">Tarif mengikuti pesanan. Jumlah dan nilai perjalanan final akan tersedia setelah catatan disetujui.</p>
+                @endif
+            </section>
+        @endif
+
         @unless ($canReview)
             <p class="muted delivery-order-context">
                 {{ $delivery->order->orderNumber() }} · {{ $delivery->order->customer_name }} · {{ $delivery->order->material_name }}
