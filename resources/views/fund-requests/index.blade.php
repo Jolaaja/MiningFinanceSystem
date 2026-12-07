@@ -1,15 +1,15 @@
 @extends('layouts.app')
 
-@section('title', 'Pengajuan pengeluaran & LPJ')
-@section('heading', 'Pengajuan pengeluaran & LPJ')
+@section('title', 'Dana operasional & LPJ')
+@section('heading', 'Dana operasional & LPJ')
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Pantau nomor pengajuan, pencairan, bukti nota, dan status LPJ.</p>
+        <p class="muted">Ajukan dana sebelum digunakan, lalu pantau pencairan dan kirim pertanggungjawaban (LPJ).</p>
         <div class="action-row">
             @if ($canRequestFunds)
                 <a class="button button-secondary" href="{{ route('payout-account.edit') }}">Rekening pencairan</a>
-                <a class="button button-primary" href="{{ route('fund-requests.create') }}">＋ Ajukan dana</a>
+                <a class="button button-primary" href="{{ route('fund-requests.create') }}">＋ Ajukan dana operasional</a>
             @endif
         </div>
     </div>
@@ -286,7 +286,7 @@
                     <input id="lpj-month" name="lpj_month" type="month" value="{{ $filters['lpj_month'] ?? '' }}">
                 </div>
                 <div class="filter-actions">
-                    <button class="button button-secondary" type="submit">Tampilkan LPJ bulan ini</button>
+                    <button class="button button-secondary" type="submit">Tampilkan LPJ periode terpilih</button>
                     @if (($filters['lpj_month'] ?? '') !== '')
                         <a class="button button-quiet" href="{{ route('fund-requests.index') }}">Hapus periode LPJ</a>
                     @endif

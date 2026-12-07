@@ -19,7 +19,7 @@ class UserGuideController extends Controller
                 'roleLabel' => 'Manager Lapangan',
                 'roleAvatar' => '🚜',
                 'intro' => 'Kelola pesanan, pembayaran pelanggan, dan kegiatan lapangan dari ponsel. Tanggal aktivitas, pengeluaran, dan awal perjalanan mengikuti tanggal server sehingga tidak dapat dimundurkan. Setiap perjalanan kendaraan dicatat tersendiri beserta sopirnya.',
-                'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Foto aktivitas wajib dikirim saat shift diselesaikan. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Shift aktivitas yang sudah dimulai dapat diselesaikan setelah tengah malam tanpa mengubah tanggal mulai. Tahap tiba dan bongkar juga boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Untuk kebutuhan dana mendadak seperti ban bocor, sopir/operator menghubungi Manager Lapangan; Manager mengajukan dana ke Keuangan dan mengisi nama pelapor serta kendaraan terkait. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang pada hari pencatatan dengan bukti foto baru.',
+                'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Foto aktivitas wajib dikirim saat shift diselesaikan. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Jika foto perjalanan salah, Manager Lapangan yang membuat catatan dapat menggantinya hanya pada tanggal perjalanan; setelah itu tombol penggantian tidak tersedia. Shift aktivitas yang sudah dimulai dapat diselesaikan setelah tengah malam tanpa mengubah tanggal mulai. Tahap tiba dan bongkar juga boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Untuk kebutuhan dana mendadak seperti ban bocor, sopir/operator menghubungi Manager Lapangan; Manager mengajukan dana ke Keuangan dan mengisi nama pelapor serta kendaraan terkait. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang pada hari pencatatan dengan bukti foto baru.',
                 'steps' => [
                     [
                         'icon' => '⏱️',
@@ -51,7 +51,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '🚚',
                         'title' => 'Laporkan muat-bongkar',
-                        'description' => 'Buat satu catatan untuk setiap kendaraan/perjalanan, termasuk bila beberapa kendaraan berangkat pada hari yang sama. Pilih pesanan, jenis kendaraan Dump Truck (DT) atau Colt Diesel (CD), nomor kendaraan, dan nama sopir/operator; akun Manager Lapangan tetap tercatat sebagai penginput. Tanggal mulai ditetapkan otomatis. Saat mulai, kirim foto tiket dan muatan sebelum berangkat. Setelah muatan diterima, unggah foto saat tiba dan setelah serah-terima dalam satu formulir, lalu selesaikan perjalanan. Sistem menghitung pemasukan sesuai pesanan dan Keuangan hanya menerima akses melihat empat foto bukti.',
+                        'description' => 'Buat satu catatan untuk setiap kendaraan/perjalanan, termasuk bila beberapa kendaraan berangkat pada hari yang sama. Pilih pesanan, jenis kendaraan Dump Truck (DT) atau Colt Diesel (CD), nomor kendaraan, dan nama sopir/operator; akun Manager Lapangan tetap tercatat sebagai penginput. Tanggal mulai ditetapkan otomatis. Saat mulai, kirim foto tiket dan muatan sebelum berangkat. Setelah muatan diterima, unggah foto saat tiba dan setelah serah-terima dalam satu formulir, lalu selesaikan perjalanan. Jika salah mengunggah foto, buka catatan perjalanan pada tanggal yang sama dan pilih foto pengganti di bawah foto terkait. Sistem menghitung pemasukan sesuai pesanan dan Keuangan hanya menerima akses melihat empat foto bukti.',
                         'links' => [
                             ['label' => 'Catat perjalanan', 'url' => route('deliveries.create')],
                             ['label' => 'Lihat perjalanan', 'url' => route('deliveries.index')],
@@ -62,7 +62,7 @@ class UserGuideController extends Controller
                         'title' => 'Ajukan dan pertanggungjawabkan dana',
                         'description' => 'Untuk kebutuhan mendadak, sopir/operator menghubungi Manager Lapangan. Pilih Operasional Lapangan atau Pengeluaran Lainnya, isi jumlah, kebutuhan dan data pelapor/kendaraan bila perlu. Atur rekening pencairan jika belum tersimpan. Setelah Keuangan menyetujui dan mencairkan dana, isi jumlah yang benar-benar dipakai dan unggah foto nota pada nomor PG yang sama.',
                         'links' => [
-                            ['label' => 'Ajukan dana', 'url' => route('fund-requests.create')],
+                            ['label' => 'Ajukan dana operasional', 'url' => route('fund-requests.create')],
                             ['label' => 'Isi rekening pencairan', 'url' => route('payout-account.edit')],
                             ['label' => 'Lihat status dana', 'url' => route('fund-requests.index')],
                         ],
@@ -85,7 +85,7 @@ class UserGuideController extends Controller
                 'roleLabel' => 'Keuangan',
                 'roleAvatar' => '💼',
                 'intro' => 'Kelola akun pengguna dan pengajuan keuangan. Pesanan serta pembayaran pelanggan dikelola Manager Lapangan; pada menu Muat-bongkar, Keuangan hanya dapat melihat bukti foto perjalanan.',
-                'notice' => 'Lihat foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah serah-terima beserta waktu penerimaan yang dicatat server. Keuangan tidak mengubah atau menyetujui catatan perjalanan. Pengajuan pengeluaran Direktur tersedia melalui bagian dan filter khusus pada halaman Pengeluaran. Saat meminta perbaikan pengajuan lain, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
+                'notice' => 'Lihat foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah serah-terima beserta waktu penerimaan yang dicatat server. Jika foto diganti oleh Manager Lapangan pada hari perjalanan, waktu dan nama pengunggah terbaru akan diperbarui otomatis. Keuangan tidak mengubah atau menyetujui catatan perjalanan. Pengajuan pengeluaran Direktur tersedia melalui bagian dan filter khusus pada halaman Pengeluaran. Saat meminta perbaikan pengajuan lain, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
                 'steps' => [
                     [
                         'icon' => '🔎',
@@ -184,10 +184,10 @@ class UserGuideController extends Controller
                     ],
                     [
                         'icon' => '💸',
-                        'title' => 'Ajukan pengeluaran',
+                        'title' => 'Ajukan dana operasional',
                         'description' => 'Pilih Operasional Lapangan atau Pengeluaran Lainnya. Isi keterangan yang jelas; sistem memberikan nomor PG berurutan.',
                         'links' => [
-                            ['label' => 'Buat pengajuan', 'url' => route('fund-requests.create')],
+                            ['label' => 'Ajukan dana operasional', 'url' => route('fund-requests.create')],
                             ['label' => 'Lihat pengajuan dan LPJ', 'url' => route('fund-requests.index')],
                             ['label' => 'Atur rekening pencairan', 'url' => route('payout-account.edit')],
                         ],

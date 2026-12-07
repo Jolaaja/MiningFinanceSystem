@@ -52,7 +52,7 @@
                     </a>
                 @endcan
 
-                <div class="nav-section-label">KEUANGAN</div>
+                <div class="nav-section-label">BIAYA DAN DANA</div>
                 <a class="{{ request()->routeIs('expenses.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}" href="{{ route('expenses.index') }}">
                     <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/><path d="M7 7.5V5.8a1.8 1.8 0 0 1 1.8-1.8H18"/></svg></span>
                     <span class="nav-label">Pengeluaran</span>
@@ -60,7 +60,7 @@
                 @can('view-fund-requests')
                     <a class="{{ request()->routeIs('fund-requests.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('fund-requests.*') ? 'page' : 'false' }}" href="{{ route('fund-requests.index') }}">
                         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4z"/><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7"/><path d="M8 12h8m-8 3h5"/></svg></span>
-                        <span class="nav-label">Pengajuan pengeluaran &amp; LPJ</span>
+                        <span class="nav-label">Dana operasional &amp; LPJ</span>
                     </a>
                 @endcan
                 @can('request-operational-funds')
@@ -179,7 +179,7 @@
             aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}"
             href="{{ route('expenses.index') }}">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/><path d="M7 7.5V5.8A1.8 1.8 0 0 1 8.8 4H18"/></svg>
-            <span>Biaya</span>
+            <span>Pengeluaran</span>
         </a>
         <button class="mobile-tabbar-item mobile-tabbar-menu" type="button"
             data-mobile-menu-toggle aria-controls="primary-navigation" aria-expanded="false" aria-label="Buka menu">

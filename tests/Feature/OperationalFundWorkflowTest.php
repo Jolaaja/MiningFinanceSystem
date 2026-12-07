@@ -28,6 +28,12 @@ class OperationalFundWorkflowTest extends TestCase
         $category = ExpenseCategory::query()->where('slug', 'operasional-lapangan')->firstOrFail();
 
         $this->actingAs($operator)
+            ->get(route('fund-requests.create'))
+            ->assertOk()
+            ->assertSee('Ajukan dana operasional')
+            ->assertSee('bukan pencatatan pengeluaran yang sudah terjadi');
+
+        $this->actingAs($operator)
             ->post(route('fund-requests.store'), [
                 'expense_category_id' => $category->id,
                 'needed_by' => today()->toDateString(),
@@ -62,6 +68,8 @@ class OperationalFundWorkflowTest extends TestCase
         $this->actingAs($finance)
             ->get(route('fund-requests.index'))
             ->assertOk()
+            ->assertSee('Dana operasional & LPJ')
+            ->assertSee('Ajukan dana sebelum digunakan')
             ->assertSee('PG-001')
             ->assertSee('Azka')
             ->assertSee('Solar untuk unit DT-01')

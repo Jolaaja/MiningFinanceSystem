@@ -123,13 +123,16 @@ class DeliveryController extends Controller
             $delivery->load('order');
         }
 
+        $isDeliveryOwner = $user->role === 'operator' && $delivery->submitted_by === $user->id;
+        $today = today()->toDateString();
+
         return view('deliveries.show', [
             'delivery' => $delivery,
             'canReview' => $canReview,
             'canViewFinancials' => $user->can('manage-delivery-orders'),
-            'canEditEvidence' => $user->role === 'operator'
-                && $delivery->submitted_by === $user->id
-                && $delivery->delivery_date->toDateString() === today()->toDateString(),
+            'canEditEvidence' => $isDeliveryOwner && $delivery->delivery_date->toDateString() === $today,
+            'isDeliveryOwner' => $isDeliveryOwner,
+            'isEvidenceEditExpired' => $delivery->delivery_date->toDateString() < $today,
             'evidenceLinks' => self::EVIDENCE_FIELDS,
             'latestEvidenceUpdates' => $this->latestEvidenceUpdates($delivery),
         ]);

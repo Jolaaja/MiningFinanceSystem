@@ -16,6 +16,15 @@
 
     <section class="notification-list" aria-label="Daftar notifikasi">
         @forelse ($notifications as $notification)
+            @php
+                $actionLabel = match ($notification->data['subject'] ?? null) {
+                    'expense' => 'Buka pengeluaran',
+                    'fund_request' => 'Buka permintaan dana',
+                    'work_log' => 'Buka aktivitas alat',
+                    'delivery' => 'Buka perjalanan',
+                    default => 'Lihat rincian',
+                };
+            @endphp
             <article class="panel notification-card {{ $notification->read_at === null ? 'is-unread' : '' }}">
                 <div class="notification-content">
                     <div class="notification-heading">
@@ -31,7 +40,7 @@
                 </div>
                 <form method="POST" action="{{ route('notifications.open', $notification->id) }}">
                     @csrf
-                    <button class="button button-secondary button-small" type="submit">Buka pengajuan</button>
+                    <button class="button button-secondary button-small" type="submit">{{ $actionLabel }}</button>
                 </form>
             </article>
         @empty

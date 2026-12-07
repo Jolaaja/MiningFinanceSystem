@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Delivery;
 use App\Models\Equipment;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
+use App\Models\FundRequest;
 use App\Models\User;
 use App\Models\WorkLog;
 use App\Notifications\SubmissionNotification;
@@ -163,7 +165,7 @@ class NotificationWorkflowTest extends TestCase
             ->assertSee('Pengajuan milik operator')
             ->assertSee('Belum dibaca')
             ->assertSee('Tandai semua dibaca')
-            ->assertSee('Buka pengajuan')
+            ->assertSee('Buka pengeluaran')
             ->assertSee('&lt;script&gt;', false)
             ->assertDontSee('<script>alert("x")</script>', false)
             ->assertDontSee('Notifikasi rahasia pengguna lain');
@@ -221,6 +223,37 @@ class NotificationWorkflowTest extends TestCase
             'count' => 0,
             'pending_review_count' => 0,
         ]);
+    }
+
+    public function test_notification_action_labels_match_the_subject_type(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $notifications = [
+            ['expense', Expense::STATUS_PENDING, 'Buka pengeluaran'],
+            ['fund_request', FundRequest::STATUS_PENDING, 'Buka permintaan dana'],
+            ['work_log', WorkLog::STATUS_PENDING, 'Buka aktivitas alat'],
+            ['delivery', Delivery::STATUS_APPROVED, 'Buka perjalanan'],
+        ];
+
+        foreach ($notifications as $index => [$subject, $status]) {
+            $operator->notify(new SubmissionNotification(
+                $subject,
+                $index + 1,
+                $status,
+                'Notifikasi '.$subject,
+                'Rincian notifikasi.',
+            ));
+        }
+
+        $response = $this->actingAs($operator)
+            ->get(route('notifications.index'))
+            ->assertOk();
+
+        foreach ($notifications as [, , $actionLabel]) {
+            $response->assertSee($actionLabel);
+        }
+
+        $response->assertDontSee('Buka pengajuan');
     }
 
     public function test_director_only_sees_notifications_for_their_own_expenses(): void

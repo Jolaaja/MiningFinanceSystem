@@ -391,6 +391,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Unggah terakhir:')
             ->assertSee('Manager Lapangan')
+            ->assertSee('Mode lihat saja')
             ->assertDontSee('Pilih foto pengganti');
 
         $this->get(route('deliveries.evidence-status', $delivery))
@@ -422,6 +423,12 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->store('deliveries/'.$delivery->id, 'local');
         $delivery->update(['ticket_evidence_path' => $previousPath]);
         $this->travelTo(now()->addDay());
+
+        $this->actingAs($manager)
+            ->get(route('deliveries.show', $delivery))
+            ->assertOk()
+            ->assertSee('Batas penggantian foto sudah lewat.')
+            ->assertDontSee('Pilih foto pengganti');
 
         $this->actingAs($manager)
             ->from(route('deliveries.show', $delivery))

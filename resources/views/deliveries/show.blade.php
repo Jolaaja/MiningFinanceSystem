@@ -61,6 +61,9 @@
 
         <section class="delivery-evidence-section" aria-label="Foto bukti perjalanan">
             <h3>Foto perjalanan</h3>
+            @if ($canReview)
+                <p class="form-hint" role="note">Mode lihat saja: Keuangan dapat memeriksa bukti dan waktu unggah. Penggantian foto hanya tersedia bagi Manager Lapangan yang membuat catatan pada hari perjalanan.</p>
+            @endif
             <p class="form-hint" data-evidence-update-feedback aria-live="polite"></p>
             <div class="action-row">
                 @php($hasEvidence = false)
@@ -111,6 +114,15 @@
                     <small class="muted">Foto bukti belum tersedia untuk catatan lama ini.</small>
                 @endunless
             </div>
+            @if ($isDeliveryOwner && $hasEvidence && ! $canEditEvidence)
+                <p class="form-hint" role="note">
+                    @if ($isEvidenceEditExpired)
+                        Batas penggantian foto sudah lewat. Foto hanya dapat diganti oleh Manager Lapangan yang membuat catatan pada hari perjalanan ({{ $delivery->delivery_date->translatedFormat('d M Y') }}).
+                    @else
+                        Foto dapat diganti oleh Manager Lapangan yang membuat catatan pada hari perjalanan ({{ $delivery->delivery_date->translatedFormat('d M Y') }}).
+                    @endif
+                </p>
+            @endif
         </section>
 
         <dialog class="evidence-preview-dialog" data-evidence-dialog aria-label="Pratinjau foto perjalanan">

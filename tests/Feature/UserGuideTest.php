@@ -27,6 +27,7 @@ class UserGuideTest extends TestCase
                 ->assertSee($roleLabel)
                 ->assertSee($stepTitle)
                 ->assertSee($destination)
+                ->assertSee('BIAYA DAN DANA')
                 ->assertSee('Langkah singkat sesuai peran Anda');
         }
     }
@@ -100,11 +101,14 @@ class UserGuideTest extends TestCase
             ->get(route('user-guide.index'))
             ->assertOk()
             ->assertSee('tanggal server')
+            ->assertSee('tombol penggantian tidak tersedia')
             ->assertSee('Tahap tiba dan bongkar juga boleh dikirim setelah tengah malam')
             ->assertSee('tekan Mulai aktivitas')
             ->assertSee('tekan Selesaikan shift')
             ->assertSee('satu catatan untuk setiap kendaraan/perjalanan')
             ->assertSee('unggah foto saat tiba dan setelah serah-terima dalam satu formulir')
+            ->assertSee('pilih foto pengganti di bawah foto terkait')
+            ->assertSee('Ajukan dana operasional')
             ->assertSee('sopir/operator menghubungi Manager Lapangan')
             ->assertSee('data pelapor/kendaraan')
             ->assertSee(route('work-logs.index'))
@@ -124,6 +128,7 @@ class UserGuideTest extends TestCase
             ->assertSee(route('reports.index'))
             ->assertSee(route('fund-requests.index'))
             ->assertSee(route('notifications.index'))
+            ->assertSee('Ajukan dana operasional')
             ->assertDontSee(route('deliveries.index'))
             ->assertDontSee(route('users.index'));
     }
@@ -140,6 +145,7 @@ class UserGuideTest extends TestCase
             ->assertSee('nonaktifkan akun lama dan buat akun baru')
             ->assertSee(route('users.index'))
             ->assertSee('Keuangan tidak mengubah atau menyetujui catatan perjalanan')
+            ->assertSee('nama pengunggah terbaru akan diperbarui otomatis')
             ->assertSee(route('deliveries.index'))
             ->assertDontSee(route('delivery-orders.index'));
     }

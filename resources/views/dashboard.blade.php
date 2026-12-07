@@ -35,7 +35,7 @@
             @endcan
             <a class="button button-primary" href="{{ route('expenses.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6"/></svg>{{ auth()->user()->role === 'owner' ? 'Catat pengeluaran Direktur' : 'Catat pengeluaran' }}</a>
             @can('request-operational-funds')
-                <a class="button button-secondary" href="{{ route('fund-requests.create') }}">Ajukan pengeluaran</a>
+                <a class="button button-secondary" href="{{ route('fund-requests.create') }}">Ajukan dana operasional</a>
             @endcan
         </div>
     </section>

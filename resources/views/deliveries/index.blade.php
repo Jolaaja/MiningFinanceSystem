@@ -9,7 +9,7 @@
             @if ($canReview)
                 Lihat foto bukti perjalanan yang sudah diselesaikan Manager Lapangan.
             @else
-                Kelola perjalanan dan bukti fotonya. Setelah muatan diterima, kirim foto tiba dan serah-terima sekaligus dari satu formulir.
+                Kelola perjalanan dan bukti fotonya. Setelah muatan diterima, kirim foto tiba dan serah-terima sekaligus dari satu formulir. Foto yang keliru hanya dapat diganti oleh Manager Lapangan yang membuat catatan pada hari perjalanan.
             @endif
         </p>
         @can('submit-deliveries')

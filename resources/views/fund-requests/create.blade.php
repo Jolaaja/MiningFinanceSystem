@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Ajukan pengeluaran')
-@section('heading', 'Ajukan pengeluaran')
+@section('title', 'Ajukan dana operasional')
+@section('heading', 'Ajukan dana operasional')
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Manager Lapangan atau Direktur mengajukan kebutuhan dana ke Keuangan melalui akun ini.</p>
+        <p class="muted">Ajukan dana ke Keuangan sebelum kebutuhan dibayar. Setelah dana dicairkan dan digunakan, kirim LPJ dari halaman Dana operasional.</p>
         <a class="button button-secondary" href="{{ route('fund-requests.index') }}">Kembali ke permintaan dana</a>
     </div>
 
@@ -20,8 +20,8 @@
     <section class="panel form-panel" aria-labelledby="fund-request-heading">
         <div class="panel-heading">
             <div>
-                <h3 id="fund-request-heading">Rincian pengajuan pengeluaran</h3>
-                <p class="muted">Pengajuan dikirim ke Keuangan untuk disetujui sebelum dana dicairkan.</p>
+                <h3 id="fund-request-heading">Rincian kebutuhan dana</h3>
+                <p class="muted">Dana harus disetujui Keuangan sebelum dicairkan. Ini bukan pencatatan pengeluaran yang sudah terjadi.</p>
             </div>
         </div>
 
@@ -84,7 +84,7 @@
                 </div>
             </div>
             <div class="form-actions">
-                <button class="button button-primary" type="submit">Kirim pengajuan pengeluaran</button>
+                <button class="button button-primary" type="submit">Kirim pengajuan dana</button>
             </div>
         </form>
     </section>
