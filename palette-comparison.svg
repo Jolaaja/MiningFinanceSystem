@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1120" viewBox="0 0 1680 1120" role="img" aria-labelledby="title description">
+  <title id="title">Perbandingan tiga palet NKM Finance</title>
+  <desc id="description">Tiga mockup dashboard untuk membandingkan palet NKM hijau hutan, navy emerald, dan charcoal copper.</desc>
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#152a33" flood-opacity=".12"/>
+    </filter>
+  </defs>
+  <rect width="1680" height="1120" fill="#eef1f0"/>
+  <text x="64" y="76" fill="#1e343d" font-family="Arial, sans-serif" font-size="34" font-weight="700">PILIHAN WARNA · NKM FINANCE</text>
+  <text x="64" y="112" fill="#617078" font-family="Arial, sans-serif" font-size="17">Pilihan A kini diterapkan dengan hijau hutan lebih tegas, navy gelap, emas, dan krem hangat.</text>
+
+  <g transform="translate(52 154)">
+    <rect width="500" height="900" rx="26" fill="#fff" filter="url(#shadow)"/>
+    <text x="26" y="45" fill="#223b48" font-family="Arial, sans-serif" font-size="21" font-weight="700">A · NKM dirapikan</text>
+    <text x="26" y="72" fill="#687570" font-family="Arial, sans-serif" font-size="14">Paling menyatu dengan logo dan warna sekarang</text>
+    <g transform="translate(20 100)">
+      <rect width="460" height="570" rx="17" fill="#f2efe4" stroke="#e2dccb"/>
+      <path d="M17 0h105v570H17a17 17 0 0 1-17-17V17A17 17 0 0 1 17 0" fill="#233e3a"/>
+      <rect x="14" y="16" width="77" height="42" rx="9" fill="#fffdf7"/>
+      <circle cx="32" cy="37" r="11" fill="#c99e52"/>
+      <text x="49" y="40" fill="#263b35" font-family="Arial, sans-serif" font-size="9" font-weight="700">NKM</text>
+      <rect x="13" y="83" width="79" height="33" rx="8" fill="#2d5b4d"/>
+      <rect x="22" y="95" width="14" height="9" rx="2" fill="#c99e52"/>
+      <rect x="43" y="96" width="39" height="6" rx="3" fill="#f4f9ff"/>
+      <rect x="22" y="137" width="62" height="6" rx="3" fill="#ffffff85"/>
+      <rect x="22" y="164" width="72" height="6" rx="3" fill="#ffffff85"/>
+      <rect x="22" y="191" width="57" height="6" rx="3" fill="#ffffff85"/>
+      <text x="141" y="35" fill="#687570" font-family="Arial, sans-serif" font-size="9" font-weight="700" letter-spacing="1">RINGKASAN USAHA</text>
+      <text x="141" y="62" fill="#263b35" font-family="Arial, sans-serif" font-size="20" font-weight="700">Ringkasan</text>
+      <rect x="141" y="83" width="296" height="84" rx="12" fill="#fffdf7" stroke="#e2dccb"/>
+      <text x="157" y="108" fill="#687570" font-family="Arial, sans-serif" font-size="10">UANG MASUK · BULAN INI</text>
+      <text x="157" y="142" fill="#263b35" font-family="Arial, sans-serif" font-size="23" font-weight="700">Rp 48.250.000</text>
+      <rect x="141" y="181" width="143" height="75" rx="12" fill="#fffdf7" stroke="#e2dccb"/>
+      <rect x="294" y="181" width="143" height="75" rx="12" fill="#fffdf7" stroke="#e2dccb"/>
+      <circle cx="162" cy="204" r="8" fill="#3e705a"/>
+      <text x="177" y="207" fill="#687570" font-family="Arial, sans-serif" font-size="9">PENGELUARAN</text>
+      <text x="157" y="239" fill="#263b35" font-family="Arial, sans-serif" font-size="17" font-weight="700">Rp 8.400.000</text>
+      <circle cx="315" cy="204" r="8" fill="#c99e52"/>
+      <text x="330" y="207" fill="#687570" font-family="Arial, sans-serif" font-size="9">MENUNGGU</text>
+      <text x="310" y="239" fill="#263b35" font-family="Arial, sans-serif" font-size="17" font-weight="700">12 catatan</text>
+      <rect x="141" y="270" width="296" height="188" rx="12" fill="#fffdf7" stroke="#e2dccb"/>
+      <text x="158" y="297" fill="#263b35" font-family="Arial, sans-serif" font-size="12" font-weight="700">Tren pengeluaran</text>
+      <path d="M160 421h254M168 404l42-31 45 14 43-59 46 27 51-51" fill="none" stroke="#3f795c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M168 404l42-31 45 14 43-59 46 27 51-51v117H168Z" fill="#3f795c" opacity=".1"/>
+      <circle cx="344" cy="321" r="5" fill="#c99e52"/>
+      <rect x="141" y="472" width="296" height="74" rx="12" fill="#e5ecdf"/>
+      <circle cx="163" cy="497" r="10" fill="#2d5b4d"/>
+      <text x="182" y="500" fill="#233e3a" font-family="Arial, sans-serif" font-size="11" font-weight="700">Anggaran terkendali</text>
+      <text x="158" y="524" fill="#52665f" font-family="Arial, sans-serif" font-size="10">Realisasi biaya masih dalam batas bulanan.</text>
+    </g>
+    <g transform="translate(26 704)">
+      <circle cx="12" cy="12" r="11" fill="#233e3a"/><text x="31" y="16" fill="#516067" font-family="Arial, sans-serif" font-size="13">Navy · struktur &amp; navigasi</text>
+      <circle cx="12" cy="47" r="11" fill="#3e705a"/><text x="31" y="51" fill="#516067" font-family="Arial, sans-serif" font-size="13">Hijau · keberhasilan &amp; aksi aman</text>
+      <circle cx="12" cy="82" r="11" fill="#c99e52"/><text x="31" y="86" fill="#516067" font-family="Arial, sans-serif" font-size="13">Emas · aksen dan perhatian</text>
+      <rect x="0" y="112" width="448" height="54" rx="12" fill="#f7f1e4"/>
+      <text x="16" y="135" fill="#233e3a" font-family="Arial, sans-serif" font-size="12" font-weight="700">Saran: pilihan paling aman untuk merek saat ini.</text>
+      <text x="16" y="153" fill="#687570" font-family="Arial, sans-serif" font-size="11">Penyegaran tanpa menghilangkan karakter NKM.</text>
+    </g>
+  </g>
+
+  <g transform="translate(590 154)">
+    <rect width="500" height="900" rx="26" fill="#fff" filter="url(#shadow)"/>
+    <text x="26" y="45" fill="#17324d" font-family="Arial, sans-serif" font-size="21" font-weight="700">B · Navy + emerald</text>
+    <text x="26" y="72" fill="#63717e" font-family="Arial, sans-serif" font-size="14">Lebih modern, bersih, dan terasa finansial</text>
+    <g transform="translate(20 100)">
+      <rect width="460" height="570" rx="17" fill="#f3f6f8" stroke="#dce4e8"/>
+      <path d="M17 0h105v570H17a17 17 0 0 1-17-17V17A17 17 0 0 1 17 0" fill="#17324d"/>
+      <rect x="14" y="16" width="77" height="42" rx="9" fill="#fff"/>
+      <circle cx="32" cy="37" r="11" fill="#16866b"/>
+      <text x="49" y="40" fill="#17324d" font-family="Arial, sans-serif" font-size="9" font-weight="700">NKM</text>
+      <rect x="13" y="83" width="79" height="33" rx="8" fill="#23435f"/>
+      <rect x="22" y="95" width="14" height="9" rx="2" fill="#36a987"/>
+      <rect x="43" y="96" width="39" height="6" rx="3" fill="#fff"/>
+      <rect x="22" y="137" width="62" height="6" rx="3" fill="#ffffff85"/>
+      <rect x="22" y="164" width="72" height="6" rx="3" fill="#ffffff85"/>
+      <rect x="22" y="191" width="57" height="6" rx="3" fill="#ffffff85"/>
+      <text x="141" y="35" fill="#63717e" font-family="Arial, sans-serif" font-size="9" font-weight="700" letter-spacing="1">RINGKASAN USAHA</text>
+      <text x="141" y="62" fill="#17324d" font-family="Arial, sans-serif" font-size="20" font-weight="700">Ringkasan</text>
+      <rect x="141" y="83" width="296" height="84" rx="12" fill="#fff" stroke="#dce4e8"/>
+      <text x="157" y="108" fill="#63717e" font-family="Arial, sans-serif" font-size="10">UANG MASUK · BULAN INI</text>
+      <text x="157" y="142" fill="#17324d" font-family="Arial, sans-serif" font-size="23" font-weight="700">Rp 48.250.000</text>
+      <rect x="141" y="181" width="143" height="75" rx="12" fill="#fff" stroke="#dce4e8"/>
+      <rect x="294" y="181" width="143" height="75" rx="12" fill="#fff" stroke="#dce4e8"/>
+      <circle cx="162" cy="204" r="8" fill="#16866b"/>
+      <text x="177" y="207" fill="#63717e" font-family="Arial, sans-serif" font-size="9">PENGELUARAN</text>
+      <text x="157" y="239" fill="#17324d" font-family="Arial, sans-serif" font-size="17" font-weight="700">Rp 8.400.000</text>
+      <circle cx="315" cy="204" r="8" fill="#d8a340"/>
+      <text x="330" y="207" fill="#63717e" font-family="Arial, sans-serif" font-size="9">MENUNGGU</text>
+      <text x="310" y="239" fill="#17324d" font-family="Arial, sans-serif" font-size="17" font-weight="700">12 catatan</text>
+      <rect x="141" y="270" width="296" height="188" rx="12" fill="#fff" stroke="#dce4e8"/>
+      <text x="158" y="297" fill="#17324d" font-family="Arial, sans-serif" font-size="12" font-weight="700">Tren pengeluaran</text>
+      <path d="M160 421h254M168 404l42-31 45 14 43-59 46 27 51-51" fill="none" stroke="#16866b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M168 404l42-31 45 14 43-59 46 27 51-51v117H168Z" fill="#16866b" opacity=".1"/>
+      <circle cx="344" cy="321" r="5" fill="#d8a340"/>
+      <rect x="141" y="472" width="296" height="74" rx="12" fill="#def3e8"/>
+      <circle cx="163" cy="497" r="10" fill="#16866b"/>
+      <text x="182" y="500" fill="#17324d" font-family="Arial, sans-serif" font-size="11" font-weight="700">Anggaran terkendali</text>
+      <text x="158" y="524" fill="#45675c" font-family="Arial, sans-serif" font-size="10">Realisasi biaya masih dalam batas bulanan.</text>
+    </g>
+    <g transform="translate(26 704)">
+      <circle cx="12" cy="12" r="11" fill="#17324d"/><text x="31" y="16" fill="#516067" font-family="Arial, sans-serif" font-size="13">Navy · tegas dan terpercaya</text>
+      <circle cx="12" cy="47" r="11" fill="#16866b"/><text x="31" y="51" fill="#516067" font-family="Arial, sans-serif" font-size="13">Emerald · aksi utama dan status baik</text>
+      <circle cx="12" cy="82" r="11" fill="#d8a340"/><text x="31" y="86" fill="#516067" font-family="Arial, sans-serif" font-size="13">Amber · peringatan yang hangat</text>
+      <rect x="0" y="112" width="448" height="54" rx="12" fill="#edf4f6"/>
+      <text x="16" y="135" fill="#17324d" font-family="Arial, sans-serif" font-size="12" font-weight="700">Pilihan jika ingin nuansa lebih modern.</text>
+      <text x="16" y="153" fill="#63717e" font-family="Arial, sans-serif" font-size="11">Tetap formal, dengan ruang putih lebih banyak.</text>
+    </g>
+  </g>
+
+  <g transform="translate(1128 154)">
+    <rect width="500" height="900" rx="26" fill="#fff" filter="url(#shadow)"/>
+    <text x="26" y="45" fill="#20282f" font-family="Arial, sans-serif" font-size="21" font-weight="700">C · Charcoal + copper</text>
+    <text x="26" y="72" fill="#63717e" font-family="Arial, sans-serif" font-size="14">Industrial, berani, dengan aksen keselamatan</text>
+    <g transform="translate(20 100)">
+      <rect width="460" height="570" rx="17" fill="#f2f4f5" stroke="#dce1e4"/>
+      <path d="M17 0h105v570H17a17 17 0 0 1-17-17V17A17 17 0 0 1 17 0" fill="#20282f"/>
+      <rect x="14" y="16" width="77" height="42" rx="9" fill="#fbf7f2"/>
+      <circle cx="32" cy="37" r="11" fill="#e27832"/>
+      <text x="49" y="40" fill="#20282f" font-family="Arial, sans-serif" font-size="9" font-weight="700">NKM</text>
+      <rect x="13" y="83" width="79" height="33" rx="8" fill="#323e46"/>
+      <rect x="22" y="95" width="14" height="9" rx="2" fill="#e27832"/>
+      <rect x="43" y="96" width="39" height="6" rx="3" fill="#fff"/>
+      <rect x="22" y="137" width="62" height="6" rx="3" fill="#ffffff85"/>
+      <rect x="22" y="164" width="72" height="6" rx="3" fill="#ffffff85"/>
+      <rect x="22" y="191" width="57" height="6" rx="3" fill="#ffffff85"/>
+      <text x="141" y="35" fill="#63717e" font-family="Arial, sans-serif" font-size="9" font-weight="700" letter-spacing="1">RINGKASAN USAHA</text>
+      <text x="141" y="62" fill="#20282f" font-family="Arial, sans-serif" font-size="20" font-weight="700">Ringkasan</text>
+      <rect x="141" y="83" width="296" height="84" rx="12" fill="#fff" stroke="#dce1e4"/>
+      <text x="157" y="108" fill="#63717e" font-family="Arial, sans-serif" font-size="10">UANG MASUK · BULAN INI</text>
+      <text x="157" y="142" fill="#20282f" font-family="Arial, sans-serif" font-size="23" font-weight="700">Rp 48.250.000</text>
+      <rect x="141" y="181" width="143" height="75" rx="12" fill="#fff" stroke="#dce1e4"/>
+      <rect x="294" y="181" width="143" height="75" rx="12" fill="#fff" stroke="#dce1e4"/>
+      <circle cx="162" cy="204" r="8" fill="#63717e"/>
+      <text x="177" y="207" fill="#63717e" font-family="Arial, sans-serif" font-size="9">PENGELUARAN</text>
+      <text x="157" y="239" fill="#20282f" font-family="Arial, sans-serif" font-size="17" font-weight="700">Rp 8.400.000</text>
+      <circle cx="315" cy="204" r="8" fill="#e27832"/>
+      <text x="330" y="207" fill="#63717e" font-family="Arial, sans-serif" font-size="9">MENUNGGU</text>
+      <text x="310" y="239" fill="#20282f" font-family="Arial, sans-serif" font-size="17" font-weight="700">12 catatan</text>
+      <rect x="141" y="270" width="296" height="188" rx="12" fill="#fff" stroke="#dce1e4"/>
+      <text x="158" y="297" fill="#20282f" font-family="Arial, sans-serif" font-size="12" font-weight="700">Tren pengeluaran</text>
+      <path d="M160 421h254M168 404l42-31 45 14 43-59 46 27 51-51" fill="none" stroke="#e27832" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M168 404l42-31 45 14 43-59 46 27 51-51v117H168Z" fill="#e27832" opacity=".1"/>
+      <circle cx="344" cy="321" r="5" fill="#63717e"/>
+      <rect x="141" y="472" width="296" height="74" rx="12" fill="#e9edf0"/>
+      <circle cx="163" cy="497" r="10" fill="#63717e"/>
+      <text x="182" y="500" fill="#20282f" font-family="Arial, sans-serif" font-size="11" font-weight="700">Anggaran terkendali</text>
+      <text x="158" y="524" fill="#59656d" font-family="Arial, sans-serif" font-size="10">Realisasi biaya masih dalam batas bulanan.</text>
+    </g>
+    <g transform="translate(26 704)">
+      <circle cx="12" cy="12" r="11" fill="#20282f"/><text x="31" y="16" fill="#516067" font-family="Arial, sans-serif" font-size="13">Charcoal · kuat dan industrial</text>
+      <circle cx="12" cy="47" r="11" fill="#63717e"/><text x="31" y="51" fill="#516067" font-family="Arial, sans-serif" font-size="13">Steel · informasi sekunder</text>
+      <circle cx="12" cy="82" r="11" fill="#e27832"/><text x="31" y="86" fill="#516067" font-family="Arial, sans-serif" font-size="13">Copper · aksi dan keselamatan</text>
+      <rect x="0" y="112" width="448" height="54" rx="12" fill="#f4eee8"/>
+      <text x="16" y="135" fill="#20282f" font-family="Arial, sans-serif" font-size="12" font-weight="700">Pilihan paling berani dan kontras.</text>
+      <text x="16" y="153" fill="#63717e" font-family="Arial, sans-serif" font-size="11">Oranye perlu dibatasi agar tidak melelahkan.</text>
+    </g>
+  </g>
+</svg>
