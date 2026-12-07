@@ -877,3 +877,83 @@ if (mobileMenuToggle && mobileMenuBackdrop && primaryNavigation) {
         }
     });
 }
+
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/service-worker.js').catch((error) => {
+            console.error('Aplikasi tidak dapat disiapkan untuk pemasangan.', error);
+        });
+    });
+}
+
+const installButtons = document.querySelectorAll('[data-pwa-install]');
+const installDialog = document.querySelector('[data-pwa-install-dialog]');
+const installDialogCloseButtons = document.querySelectorAll('[data-pwa-install-close]');
+let deferredInstallPrompt = null;
+
+const isInstalledApp = window.matchMedia('(display-mode: standalone)').matches
+    || window.navigator.standalone === true;
+
+if (isInstalledApp) {
+    installButtons.forEach((button) => {
+        button.hidden = true;
+    });
+}
+
+window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+});
+
+installButtons.forEach((button) => {
+    if (!(button instanceof HTMLButtonElement)) {
+        return;
+    }
+
+    button.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) {
+            if (installDialog instanceof HTMLDialogElement && !installDialog.open) {
+                installDialog.showModal();
+            }
+
+            return;
+        }
+
+        const installPrompt = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+
+        try {
+            await installPrompt.prompt();
+            await installPrompt.userChoice;
+        } catch (error) {
+            console.error('Dialog pemasangan aplikasi tidak dapat dibuka.', error);
+
+            if (installDialog instanceof HTMLDialogElement && !installDialog.open) {
+                installDialog.showModal();
+            }
+        }
+    });
+});
+
+installDialogCloseButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+        if (installDialog instanceof HTMLDialogElement && installDialog.open) {
+            installDialog.close();
+        }
+    });
+});
+
+if (installDialog instanceof HTMLDialogElement) {
+    installDialog.addEventListener('click', (event) => {
+        if (event.target === installDialog) {
+            installDialog.close();
+        }
+    });
+}
+
+window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    installButtons.forEach((button) => {
+        button.hidden = true;
+    });
+});

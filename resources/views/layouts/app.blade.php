@@ -4,6 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="#233e3a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="NKM Finance">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}?v={{ filemtime(public_path('manifest.webmanifest')) }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/nkm-pwa-icon-192.png') }}?v={{ filemtime(public_path('images/nkm-pwa-icon-192.png')) }}">
     <link rel="icon" type="image/svg+xml" href="{{ asset('images/nkm-mark.svg') }}?v={{ filemtime(public_path('images/nkm-mark.svg')) }}">
     <title>@yield('title', 'Dashboard') - {{ config('app.name') }}</title>
     <x-theme-init />
@@ -146,6 +151,7 @@
                         </button>
                     @endcan
                     <x-theme-toggle />
+                    <x-install-app-button />
                     <div class="topbar-date">{{ now()->translatedFormat('l, d F Y') }}</div>
                 </div>
             </header>

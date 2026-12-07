@@ -1,0 +1,25 @@
+{
+    "id": "/dashboard",
+    "name": "NKM Finance - CV Nadia Karya Mandiri",
+    "short_name": "NKM Finance",
+    "description": "Pantau aktivitas dan keuangan operasional tambang.",
+    "start_url": "/dashboard",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#1b282e",
+    "theme_color": "#233e3a",
+    "icons": [
+        {
+            "src": "/images/nkm-pwa-icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any maskable"
+        },
+        {
+            "src": "/images/nkm-pwa-icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any maskable"
+        }
+    ]
+}
