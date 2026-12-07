@@ -6,6 +6,7 @@ use App\Models\Delivery;
 use App\Models\DeliveryOrderPayment;
 use App\Models\Expense;
 use App\Models\FundRequest;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -29,6 +30,25 @@ class ReportController extends Controller
             ->where('status', Delivery::STATUS_APPROVED);
         $receivedPayments = DeliveryOrderPayment::query()
             ->whereBetween('payment_date', [$startDate, $endDate]);
+        /** @var User $user */
+        $user = $request->user();
+        $canReviewFinance = $user->canReviewFinance();
+        $deliveryRevenueDetails = $canReviewFinance
+            ? (clone $approvedDeliveries)
+                ->with('order')
+                ->latest('delivery_date')
+                ->latest('id')
+                ->paginate(25, ['*'], 'report_deliveries_page')
+                ->withQueryString()
+            : null;
+        $deliveryPaymentDetails = $canReviewFinance
+            ? (clone $receivedPayments)
+                ->with(['order', 'recorder'])
+                ->latest('payment_date')
+                ->latest('id')
+                ->paginate(25, ['*'], 'report_payments_page')
+                ->withQueryString()
+            : null;
         $approvedRevenueTotal = (clone $approvedDeliveries)->sum('revenue_amount');
         $approvedExpenseTotal = (clone $approvedExpenses)->sum('amount');
         $fundDisbursementSummary = FundRequest::query()
@@ -70,6 +90,8 @@ class ReportController extends Controller
                 ->count(),
             'approvedRevenueTotal' => $approvedRevenueTotal,
             'approvedDeliveryCount' => (clone $approvedDeliveries)->count(),
+            'deliveryRevenueDetails' => $deliveryRevenueDetails,
+            'deliveryPaymentDetails' => $deliveryPaymentDetails,
             'pendingDeliveryCount' => Delivery::query()
                 ->whereBetween('delivery_date', [$startDate, $endDate])
                 ->where('status', Delivery::STATUS_PENDING)

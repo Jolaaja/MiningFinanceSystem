@@ -139,6 +139,71 @@
         </article>
     </section>
 
+    @can('review-finance')
+        <section class="panel">
+            <div class="panel-heading">
+                <div>
+                    <h3>Rincian nilai perjalanan</h3>
+                    <p class="muted">Nilai dihitung dari jumlah yang ditagihkan × tarif tersimpan. Nilai ini belum tentu sudah dibayar.</p>
+                </div>
+            </div>
+            @if ($deliveryRevenueDetails->isEmpty())
+                <div class="empty-state"><span>↗</span><strong>Belum ada perjalanan selesai</strong><p>Rincian perjalanan akan muncul setelah catatan disetujui.</p></div>
+            @else
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Tanggal</th><th>Pesanan</th><th>Kendaraan</th><th>Jumlah ditagihkan</th><th>Tarif per satuan</th><th>Nilai perjalanan</th></tr></thead>
+                        <tbody>@foreach ($deliveryRevenueDetails as $delivery)
+                            <tr>
+                                <td>{{ $delivery->delivery_date->translatedFormat('d M Y') }}</td>
+                                <td><strong>{{ $delivery->order->orderNumber() }}</strong><small>{{ $delivery->order->customer_name }}</small><small>{{ $delivery->order->material_name }}</small></td>
+                                <td>{{ $delivery->vehicle_plate }}<small>{{ $delivery->driver_name ?? 'Pengemudi belum dicatat' }}</small></td>
+                                <td>
+                                    @if ($delivery->billable_quantity !== null)
+                                        {{ number_format((float) $delivery->billable_quantity, 2, ',', '.') }} {{ $delivery->order->unitLabel() }}
+                                    @else
+                                        <span class="muted">Jumlah belum tercatat</span>
+                                    @endif
+                                </td>
+                                <td>Rp {{ number_format($delivery->unit_price, 0, ',', '.') }}<small>/ {{ $delivery->order->unitLabel() }}</small></td>
+                                <td class="amount">Rp {{ number_format($delivery->revenue_amount, 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach</tbody>
+                    </table>
+                </div>
+                <div class="pagination-wrap">{{ $deliveryRevenueDetails->links() }}</div>
+            @endif
+        </section>
+
+        <section class="panel">
+            <div class="panel-heading">
+                <div>
+                    <h3>Pembayaran pelanggan</h3>
+                    <p class="muted">Uang yang dicatat diterima pada periode ini; tidak termasuk pengembalian sisa LPJ.</p>
+                </div>
+            </div>
+            @if ($deliveryPaymentDetails->isEmpty())
+                <div class="empty-state"><span>↓</span><strong>Belum ada pembayaran pelanggan</strong><p>Pembayaran pelanggan yang dicatat pada periode ini akan muncul di sini.</p></div>
+            @else
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Tanggal diterima</th><th>Pesanan</th><th>Referensi</th><th>Dicatat oleh</th><th>Jumlah diterima</th></tr></thead>
+                        <tbody>@foreach ($deliveryPaymentDetails as $payment)
+                            <tr>
+                                <td>{{ $payment->payment_date->translatedFormat('d M Y') }}</td>
+                                <td><strong>{{ $payment->order->orderNumber() }}</strong><small>{{ $payment->order->customer_name }}</small></td>
+                                <td>{{ $payment->payment_reference ?? '—' }}</td>
+                                <td>{{ $payment->recorder?->name ?? 'Pencatat dihapus' }}</td>
+                                <td class="amount">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach</tbody>
+                    </table>
+                </div>
+                <div class="pagination-wrap">{{ $deliveryPaymentDetails->links() }}</div>
+            @endif
+        </section>
+    @endcan
+
     <section class="report-grid">
         <article class="panel">
             <div class="panel-heading"><div><h3>Pengeluaran per kategori</h3><p class="muted">Transaksi yang disetujui</p></div></div>

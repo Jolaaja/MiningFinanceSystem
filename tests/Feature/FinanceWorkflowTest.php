@@ -683,6 +683,107 @@ class FinanceWorkflowTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_finance_report_shows_trip_values_and_customer_payments_for_the_selected_period(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 10)->setTime(12, 0));
+        $finance = User::factory()->create(['role' => 'finance', 'name' => 'Keuangan NKM']);
+        $order = DeliveryOrder::factory()->create([
+            'customer_name' => 'PT Tambang Sentosa',
+            'material_name' => 'Batu split',
+            'quantity_unit' => DeliveryOrder::UNIT_TON,
+            'unit_price' => 245000,
+        ]);
+        Delivery::factory()->for($order, 'order')->create([
+            'delivery_date' => today()->toDateString(),
+            'vehicle_plate' => 'B 1234 NKM',
+            'status' => Delivery::STATUS_APPROVED,
+            'billable_quantity' => 10,
+            'unit_price' => 245000,
+            'revenue_amount' => 2450000,
+        ]);
+        Delivery::factory()->for($order, 'order')->create([
+            'delivery_date' => today()->subDay()->toDateString(),
+            'vehicle_plate' => 'B 5678 NKM',
+            'status' => Delivery::STATUS_APPROVED,
+            'billable_quantity' => 5,
+            'unit_price' => 245000,
+            'revenue_amount' => 1225000,
+        ]);
+        Delivery::factory()->for($order, 'order')->create([
+            'delivery_date' => today()->toDateString(),
+            'vehicle_plate' => 'PENDING-TRIP',
+            'status' => Delivery::STATUS_PENDING,
+            'billable_quantity' => 8,
+            'unit_price' => 245000,
+            'revenue_amount' => 1960000,
+        ]);
+        Delivery::factory()->for($order, 'order')->create([
+            'delivery_date' => today()->subMonth()->toDateString(),
+            'vehicle_plate' => 'OUTSIDE-PERIOD',
+            'status' => Delivery::STATUS_APPROVED,
+            'billable_quantity' => 4,
+            'unit_price' => 245000,
+            'revenue_amount' => 980000,
+        ]);
+        DeliveryOrderPayment::factory()->for($order, 'order')->create([
+            'payment_date' => today()->toDateString(),
+            'amount' => 1000000,
+            'payment_reference' => 'TRF-REPORT-001',
+            'recorded_by' => $finance->id,
+        ]);
+        DeliveryOrderPayment::factory()->for($order, 'order')->create([
+            'payment_date' => today()->subMonth()->toDateString(),
+            'amount' => 500000,
+            'payment_reference' => 'TRF-OUTSIDE-PERIOD',
+            'recorded_by' => $finance->id,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('reports.index', ['month' => today()->format('Y-m')]))
+            ->assertOk()
+            ->assertSeeText('Rincian nilai perjalanan')
+            ->assertSeeText('Nilai ini belum tentu sudah dibayar.')
+            ->assertSeeText($order->orderNumber())
+            ->assertSeeText('PT Tambang Sentosa')
+            ->assertSeeText('Batu split')
+            ->assertSeeText('B 1234 NKM')
+            ->assertSeeText('10,00 ton')
+            ->assertSeeText('Rp 245.000')
+            ->assertSeeText('Rp 2.450.000')
+            ->assertSeeText('Rp 1.225.000')
+            ->assertSeeText('Pembayaran pelanggan')
+            ->assertSeeText('TRF-REPORT-001')
+            ->assertSeeText('Rp 1.000.000')
+            ->assertSeeText('Keuangan NKM')
+            ->assertDontSeeText('PENDING-TRIP')
+            ->assertDontSeeText('OUTSIDE-PERIOD')
+            ->assertDontSeeText('TRF-OUTSIDE-PERIOD')
+            ->assertViewHas('deliveryRevenueDetails', fn ($deliveries): bool => $deliveries->total() === 2)
+            ->assertViewHas('deliveryPaymentDetails', fn ($payments): bool => $payments->total() === 1);
+    }
+
+    public function test_owner_report_does_not_expose_finance_only_trip_details(): void
+    {
+        $owner = User::factory()->create(['role' => 'owner']);
+        $order = DeliveryOrder::factory()->create([
+            'customer_name' => 'Data Khusus Keuangan',
+        ]);
+        Delivery::factory()->for($order, 'order')->create([
+            'status' => Delivery::STATUS_APPROVED,
+            'billable_quantity' => 10,
+            'revenue_amount' => 1500000,
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('reports.index'))
+            ->assertOk()
+            ->assertSeeText('Nilai perjalanan selesai')
+            ->assertDontSeeText('Rincian nilai perjalanan')
+            ->assertDontSeeText($order->orderNumber())
+            ->assertViewHas('deliveryRevenueDetails', null)
+            ->assertViewHas('deliveryPaymentDetails', null);
+    }
+
     public function test_report_csv_escapes_spreadsheet_formulas_in_text_fields(): void
     {
         $this->freezeTime();
