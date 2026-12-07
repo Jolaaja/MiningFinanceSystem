@@ -40,8 +40,11 @@ class OtherIncomeController extends Controller
         /** @var User $user */
         $user = $request->user();
         $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(array_keys(self::STATUS_LABELS))],
         ]);
+        $search = trim($filters['q'] ?? '');
+        $filters['q'] = $search;
 
         $incomes = OtherIncome::query()
             ->when(
@@ -49,6 +52,36 @@ class OtherIncomeController extends Controller
                 fn (Builder $query) => $query->where('submitted_by', $user->id),
             )
             ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
+            ->when($search !== '', function (Builder $query) use ($search, $user): void {
+                $query->where(function (Builder $searchQuery) use ($search, $user): void {
+                    $pattern = '%'.$search.'%';
+                    $matchingTypes = array_keys(array_filter(
+                        self::INCOME_TYPES,
+                        fn (string $label): bool => mb_stripos($label, $search) !== false,
+                    ));
+
+                    $searchQuery
+                        ->where('source', 'like', $pattern)
+                        ->orWhere('received_from', 'like', $pattern)
+                        ->orWhere('description', 'like', $pattern)
+                        ->orWhere('review_note', 'like', $pattern)
+                        ->when(
+                            $matchingTypes !== [],
+                            fn (Builder $typeQuery) => $typeQuery->orWhereIn('income_type', $matchingTypes),
+                        );
+
+                    if ($user->role === 'finance') {
+                        $searchQuery->orWhereHas(
+                            'submitter',
+                            fn (Builder $submitterQuery) => $submitterQuery->where('name', 'like', $pattern),
+                        );
+                    }
+
+                    if (preg_match('/^PM-(\d+)$/i', $search, $matches) === 1) {
+                        $searchQuery->orWhere('id', (int) $matches[1]);
+                    }
+                });
+            })
             ->with(['submitter', 'reviewer', 'photoEvidences.lastUploader'])
             ->latest('income_date')
             ->latest('id')
@@ -62,6 +95,7 @@ class OtherIncomeController extends Controller
             'statuses' => self::STATUS_LABELS,
             'canReview' => $user->role === 'finance',
             'canSubmit' => $user->role === 'operator',
+            'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
         ]);
     }
 

@@ -12,7 +12,11 @@
     </div>
 
     <section class="panel report-filter">
-        <form method="GET" action="{{ route('other-incomes.index') }}" class="filter-row">
+        <form method="GET" action="{{ route('other-incomes.index') }}" class="filter-row" role="search" aria-label="Cari dan saring pemasukan lainnya">
+            <div class="field filter-search">
+                <label for="income-search">Cari pemasukan</label>
+                <input id="income-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Nomor PM-000001, sumber, penerima, keterangan, atau pengaju">
+            </div>
             <div class="field">
                 <label for="income-status">Status</label>
                 <select id="income-status" name="status">
@@ -22,21 +26,30 @@
                     @endforeach
                 </select>
             </div>
-            <button class="button button-secondary button-small" type="submit">Terapkan</button>
-            @if (! empty($filters['status']))
-                <a class="button button-quiet button-small" href="{{ route('other-incomes.index') }}">Hapus penyaringan</a>
-            @endif
+            <div class="filter-actions">
+                <button class="button button-primary" type="submit">Terapkan penyaringan</button>
+                @if ($hasFilters)
+                    <a class="button button-quiet" href="{{ route('other-incomes.index') }}">Hapus penyaringan</a>
+                @endif
+            </div>
         </form>
     </section>
 
     <section class="panel">
         @if ($incomes->isEmpty())
             <div class="empty-state">
-                <span>↗</span>
-                <strong>Belum ada pemasukan lain</strong>
-                <p>Penerimaan yang bukan pembayaran pesanan akan tercatat di sini setelah diajukan.</p>
-                @if ($canSubmit)
-                    <a class="button button-primary" href="{{ route('other-incomes.create') }}">Catat pemasukan pertama</a>
+                @if ($hasFilters)
+                    <span>⌕</span>
+                    <strong>Tidak ada pemasukan yang cocok</strong>
+                    <p>Coba ubah kata pencarian atau status, lalu terapkan penyaringan lagi.</p>
+                    <a class="button button-quiet" href="{{ route('other-incomes.index') }}">Hapus penyaringan</a>
+                @else
+                    <span>↗</span>
+                    <strong>Belum ada pemasukan lain</strong>
+                    <p>Penerimaan yang bukan pembayaran pesanan akan tercatat di sini setelah diajukan.</p>
+                    @if ($canSubmit)
+                        <a class="button button-primary" href="{{ route('other-incomes.create') }}">Catat pemasukan pertama</a>
+                    @endif
                 @endif
             </div>
         @else

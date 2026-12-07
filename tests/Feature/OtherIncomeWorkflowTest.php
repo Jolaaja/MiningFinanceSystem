@@ -154,6 +154,72 @@ class OtherIncomeWorkflowTest extends TestCase
         ])->assertConflict();
     }
 
+    public function test_finance_can_search_other_income_by_number_details_type_and_submitter(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $submitter = User::factory()->create(['name' => 'Manager Sari', 'role' => 'operator']);
+        $matchingIncome = OtherIncome::factory()->create([
+            'income_type' => OtherIncome::TYPE_SERVICE,
+            'source' => 'Sewa alat berat',
+            'received_from' => 'PT Rimba Energy',
+            'description' => 'Pendapatan jasa angkut',
+            'submitted_by' => $submitter->id,
+            'status' => OtherIncome::STATUS_APPROVED,
+        ]);
+        $otherIncome = OtherIncome::factory()->create([
+            'source' => 'Penjualan batu',
+            'received_from' => 'PT Batu Sentosa',
+            'status' => OtherIncome::STATUS_APPROVED,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('other-incomes.index', [
+                'q' => 'PT Rimba',
+                'status' => OtherIncome::STATUS_APPROVED,
+            ]))
+            ->assertOk()
+            ->assertSeeText($matchingIncome->incomeNumber())
+            ->assertDontSeeText($otherIncome->incomeNumber())
+            ->assertSee('name="q"', false)
+            ->assertSee('value="PT Rimba"', false);
+
+        $this->get(route('other-incomes.index', ['q' => 'Jasa']))
+            ->assertOk()
+            ->assertSeeText($matchingIncome->incomeNumber())
+            ->assertDontSeeText($otherIncome->incomeNumber());
+
+        $this->get(route('other-incomes.index', ['q' => 'Manager Sari']))
+            ->assertOk()
+            ->assertSeeText($matchingIncome->incomeNumber())
+            ->assertDontSeeText($otherIncome->incomeNumber());
+
+        $this->get(route('other-incomes.index', ['q' => $matchingIncome->incomeNumber()]))
+            ->assertOk()
+            ->assertSeeText($matchingIncome->incomeNumber())
+            ->assertDontSeeText($otherIncome->incomeNumber());
+    }
+
+    public function test_operator_search_does_not_escape_their_income_scope(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $otherOperator = User::factory()->create(['role' => 'operator']);
+        $ownIncome = OtherIncome::factory()->create([
+            'submitted_by' => $operator->id,
+            'source' => 'Pemasukan milik sendiri',
+        ]);
+        $otherIncome = OtherIncome::factory()->create([
+            'submitted_by' => $otherOperator->id,
+            'source' => 'KODE-PEMASUKAN-RAHASIA',
+        ]);
+
+        $this->actingAs($operator)
+            ->get(route('other-incomes.index', ['q' => 'KODE-PEMASUKAN-RAHASIA']))
+            ->assertOk()
+            ->assertDontSeeText($ownIncome->incomeNumber())
+            ->assertDontSeeText($otherIncome->incomeNumber())
+            ->assertSeeText('Tidak ada pemasukan yang cocok');
+    }
+
     public function test_only_approved_other_income_is_in_cash_reports_and_income_export(): void
     {
         $this->freezeTime();
