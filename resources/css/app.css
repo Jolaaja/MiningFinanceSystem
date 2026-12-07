@@ -1353,6 +1353,83 @@ input[type=file] {
     gap: 14px;
 }
 
+.record-list {
+    display: grid;
+    gap: 12px;
+}
+
+.delivery-summary {
+    min-width: 0;
+    min-height: 82px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px;
+    color: var(--ink);
+    transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.delivery-summary:hover {
+    transform: translateY(-1px);
+    border-color: var(--focus);
+    box-shadow: var(--shadow-surface-hover);
+}
+
+.delivery-summary-copy {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+}
+
+.delivery-summary-copy .eyebrow {
+    color: var(--brand);
+}
+
+.delivery-summary-copy strong {
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.delivery-summary-arrow {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    color: var(--brand-dark);
+    background: var(--surface-soft);
+    font-size: 19px;
+    font-weight: 800;
+}
+
+.delivery-detail-card {
+    display: grid;
+    gap: 16px;
+}
+
+.delivery-order-context {
+    margin: -10px 0 0;
+}
+
+.delivery-evidence-section {
+    display: grid;
+    gap: 10px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+
+.delivery-evidence-section h3 {
+    margin: 0;
+}
+
+.delivery-evidence-section .action-row > span {
+    display: grid;
+    justify-items: start;
+    gap: 6px;
+}
+
 .record-heading h2 {
     margin: 4px 0;
     color: #223b48;

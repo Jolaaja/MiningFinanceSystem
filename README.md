@@ -6,7 +6,7 @@ Web app internal CV Nadia Karya Mandiri untuk pencatatan aktivitas alat berat, p
 
 - Login internal tanpa pendaftaran publik.
 - Peran `finance`, `owner`, dan `operator`, dengan akses berbeda untuk keuangan, pemantauan, dan input lapangan.
-- Keuangan mengelola akun pengguna (membuat akun, mengubah peran/status, dan mengatur ulang kata sandi); meninjau pengeluaran dan aktivitas alat; mencatat pembayaran; mengelola anggaran, data unit/kategori, serta riwayat audit; dan melihat laporan serta mengekspor CSV. Pada menu muat-bongkar, Keuangan hanya melihat foto bukti dan waktu penerimaannya; rincian pesanan serta penyelesaian perjalanan dikelola Manager Lapangan.
+- Keuangan mengelola akun pengguna (membuat akun, mengubah peran/status, dan mengatur ulang kata sandi); meninjau pengeluaran dan aktivitas alat; mencatat pembayaran; mengelola anggaran, data unit/kategori, serta riwayat audit; dan melihat laporan serta mengekspor CSV. Pada menu muat-bongkar, Keuangan melihat daftar ringkas berdasarkan tanggal lalu membuka catatan untuk memeriksa foto bukti dan waktu penerimaannya; rincian pesanan serta penyelesaian perjalanan dikelola Manager Lapangan.
 - Direktur dapat melihat laporan usaha dan seluruh pengeluaran dalam mode baca-saja, mencatat pengeluaran Direktur, serta mengajukan dan memantau permintaan dana dan LPJ miliknya. Direktur tidak menyetujui transaksi, mengelola akun, atau mengakses catatan operasional lapangan.
 - Manager Lapangan (`operator`) mengelola pesanan dan pembayaran pelanggan serta mencatat aktivitas alat, pengeluaran, perjalanan muat-bongkar, dan permintaan dana. Sopir/operator menghubungi Manager Lapangan untuk kebutuhan mendadak; Manager mengajukan dana dan mencatat pelapor serta kendaraan terkait.
 - Perjalanan muat-bongkar dicatat tiga tahap: tiket dan muatan sebelum berangkat, foto saat tiba, lalu foto setelah bongkar/serah terima. Operator dapat menggunakan kamera langsung atau upload file foto JPG/PNG/WebP (maksimal 5 MB); koneksi internet diperlukan untuk mengirim setiap tahap. Catatan baru muncul untuk Keuangan setelah keempat foto lengkap.
@@ -86,7 +86,7 @@ Pengujian otomatis memakai SQLite in-memory agar tidak menyentuh database kerja.
 - Uji pencatatan pembayaran, peringatan anggaran, koreksi pengajuan, dan akses riwayat audit dengan akun yang sesuai.
 - Untuk unit yang memakai hour meter, uji pembacaan awal/akhir, persetujuan aktivitas, pencatatan servis, dan jadwal servis berikutnya.
 - Pastikan tanggal shift lintas tengah malam mengikuti tanggal mulai shift.
-- Latih Operator mengikuti tiga tahap bukti perjalanan dan Keuangan memeriksa empat foto beserta waktu penerimaan server.
+- Latih Operator mengikuti tiga tahap bukti perjalanan dan Keuangan membuka catatan per tanggal untuk memeriksa empat foto beserta waktu penerimaan server.
 
 ## Kesiapan produksi dan backup
 

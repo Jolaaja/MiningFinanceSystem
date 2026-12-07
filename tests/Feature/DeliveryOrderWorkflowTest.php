@@ -99,7 +99,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             $delivery->ticket_evidence_path,
             $delivery->departure_evidence_path,
         ]);
-        $this->get(route('deliveries.index'))
+        $this->get(route('deliveries.show', $delivery))
             ->assertOk()
             ->assertSee('Upload foto dari perangkat')
             ->assertSee('Lengkapi foto tiba dan serah-terima')
@@ -130,10 +130,19 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->get(route('deliveries.index'))
             ->assertOk()
+            ->assertSee('Bukti foto perjalanan')
+            ->assertSee(route('deliveries.show', $delivery), false)
+            ->assertDontSee('B 1234 XYZ')
+            ->assertDontSee('Lihat foto Tiket / surat jalan');
+
+        $this->get(route('deliveries.show', $delivery))
+            ->assertOk()
+            ->assertSeeText('Klik untuk melihat bukti foto perjalanan')
             ->assertSee('Lihat foto Tiket / surat jalan')
             ->assertSee('Lihat foto Sebelum berangkat')
             ->assertSee('Lihat foto Saat tiba')
-            ->assertSee('Lihat foto Setelah bongkar / serah terima');
+            ->assertSee('Lihat foto Setelah bongkar / serah terima')
+            ->assertSee('B 1234 XYZ');
 
         $this->actingAs($finance)
             ->get(route('delivery-orders.show', $order))
@@ -142,6 +151,16 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->get(route('deliveries.index', ['q' => 'B 1234 XYZ', 'status' => 'rejected']))
             ->assertOk()
             ->assertSee('Bukti foto perjalanan')
+            ->assertSee(route('deliveries.show', $delivery), false)
+            ->assertDontSee('Lihat foto Tiket / surat jalan')
+            ->assertDontSee('B 1234 XYZ')
+            ->assertDontSee('Pelanggan Baru')
+            ->assertDontSee('SJ-778')
+            ->assertDontSee('1.750.000');
+
+        $this->get(route('deliveries.show', $delivery))
+            ->assertOk()
+            ->assertSeeText('Klik untuk melihat bukti foto perjalanan')
             ->assertSee('Lihat foto Tiket / surat jalan')
             ->assertDontSee('B 1234 XYZ')
             ->assertDontSee('Pelanggan Baru')
@@ -296,6 +315,9 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->get(route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => 'ticket']))
             ->assertNotFound();
 
+        $this->get(route('deliveries.show', $delivery))
+            ->assertNotFound();
+
         $this->actingAs($finance)
             ->get(route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => 'ticket']))
             ->assertOk();
@@ -328,6 +350,9 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->get(route('deliveries.index'))
             ->assertOk()
             ->assertDontSee('B 9921 TEST');
+
+        $this->get(route('deliveries.show', $delivery))
+            ->assertNotFound();
 
         $this->get(route('delivery-orders.show', $delivery->order))
             ->assertForbidden();
@@ -396,7 +421,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         ]);
 
         $this->actingAs($manager)
-            ->get(route('deliveries.index'))
+            ->get(route('deliveries.show', $delivery))
             ->assertOk()
             ->assertSee('Foto saat tiba sudah tercatat.')
             ->assertDontSee('name="arrival_evidence"', false)
@@ -432,7 +457,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         $delivery->update($evidencePaths);
 
         $this->actingAs($manager)
-            ->get(route('deliveries.index'))
+            ->get(route('deliveries.show', $delivery))
             ->assertOk()
             ->assertSee('Selesaikan catatan lama');
 
@@ -737,7 +762,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertSeeText('Penerimaan pembayaran')
             ->assertSeeText('500.000');
 
-        $this->get(route('deliveries.index'))
+        $this->get(route('deliveries.show', $manualOrder->deliveries()->firstOrFail()))
             ->assertOk()
             ->assertSeeText('Lengkapi foto tiba dan serah-terima')
             ->assertSee('name="billable_quantity"', false);

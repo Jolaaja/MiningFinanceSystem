@@ -23,7 +23,7 @@ use Throwable;
 class DeliveryController extends Controller
 {
     /**
-     * @var array<string, array{input: string, column: string, captured_at: string, error: string}>
+     * @var array<string, array{input: string, column: string, captured_at: string, error: string, label: string}>
      */
     private const EVIDENCE_FIELDS = [
         'ticket' => [
@@ -31,24 +31,28 @@ class DeliveryController extends Controller
             'column' => 'ticket_evidence_path',
             'captured_at' => 'ticket_evidence_captured_at',
             'error' => 'Foto tiket timbang atau surat jalan gagal disimpan.',
+            'label' => 'Tiket / surat jalan',
         ],
         'departure' => [
             'input' => 'departure_evidence',
             'column' => 'departure_evidence_path',
             'captured_at' => 'departure_evidence_captured_at',
             'error' => 'Foto muatan sebelum berangkat gagal disimpan.',
+            'label' => 'Sebelum berangkat',
         ],
         'arrival' => [
             'input' => 'arrival_evidence',
             'column' => 'arrival_evidence_path',
             'captured_at' => 'arrival_evidence_captured_at',
             'error' => 'Foto saat tiba di tujuan gagal disimpan.',
+            'label' => 'Saat tiba',
         ],
         'unloading' => [
             'input' => 'unloading_evidence',
             'column' => 'unloading_evidence_path',
             'captured_at' => 'unloading_evidence_captured_at',
             'error' => 'Foto setelah muatan dibongkar atau diserahkan gagal disimpan.',
+            'label' => 'Setelah bongkar / serah terima',
         ],
     ];
 
@@ -73,7 +77,6 @@ class DeliveryController extends Controller
         $canViewAll = $user->canViewAllOperations();
 
         $deliveries = Delivery::query()
-            ->with($user->canReviewFinance() ? [] : ['order', 'submitter', 'reviewer'])
             ->when(! $canViewAll, fn (Builder $query) => $query->where('submitted_by', $user->id))
             ->when(
                 $user->canReviewFinance(),
@@ -102,9 +105,27 @@ class DeliveryController extends Controller
             'deliveries' => $deliveries,
             'filters' => $filters,
             'canReview' => $user->canReviewFinance(),
-            'canViewAll' => $canViewAll,
+        ]);
+    }
+
+    public function show(Request $request, Delivery $delivery): View
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $canReview = $user->canReviewFinance();
+
+        abort_unless($user->canViewAllOperations() || $delivery->submitted_by === $user->id, 404);
+        abort_unless(! $canReview || $delivery->status !== Delivery::STATUS_IN_PROGRESS, 404);
+
+        if (! $canReview) {
+            $delivery->load(['order', 'submitter']);
+        }
+
+        return view('deliveries.show', [
+            'delivery' => $delivery,
+            'canReview' => $canReview,
             'canViewFinancials' => $user->can('manage-delivery-orders'),
-            'canSubmit' => $user->can('submit-deliveries'),
+            'evidenceLinks' => self::EVIDENCE_FIELDS,
         ]);
     }
 
