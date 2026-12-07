@@ -452,6 +452,134 @@ window.addEventListener('pageshow', () => {
     });
 });
 
+const evidenceStatusRoot = document.querySelector('[data-evidence-status-url]');
+const evidencePreviewDialog = document.querySelector('[data-evidence-dialog]');
+const evidencePreviewImage = evidencePreviewDialog?.querySelector('[data-evidence-image]');
+const evidencePreviewCaption = evidencePreviewDialog?.querySelector('[data-evidence-caption]');
+const evidenceUpdateFeedback = document.querySelector('[data-evidence-update-feedback]');
+let activeEvidenceType = null;
+
+if (
+    evidencePreviewDialog instanceof HTMLDialogElement
+    && evidencePreviewImage instanceof HTMLImageElement
+    && evidencePreviewCaption instanceof HTMLElement
+) {
+    document.querySelectorAll('[data-evidence-preview]').forEach((previewLink) => {
+        if (!(previewLink instanceof HTMLAnchorElement)) {
+            return;
+        }
+
+        previewLink.addEventListener('click', (event) => {
+            if (typeof evidencePreviewDialog.showModal !== 'function') {
+                return;
+            }
+
+            event.preventDefault();
+            activeEvidenceType = previewLink.closest('[data-evidence-item]')?.dataset.evidenceType || null;
+            evidencePreviewImage.src = previewLink.dataset.evidenceUrl || previewLink.href;
+            evidencePreviewImage.alt = `Bukti foto ${previewLink.dataset.evidenceLabel || 'perjalanan'}`;
+            evidencePreviewCaption.textContent = previewLink.dataset.evidenceLabel || 'Bukti foto perjalanan';
+            evidencePreviewDialog.showModal();
+        });
+    });
+
+    evidencePreviewDialog.querySelector('[data-evidence-close]')?.addEventListener('click', () => {
+        evidencePreviewDialog.close();
+    });
+
+    evidencePreviewDialog.addEventListener('click', (event) => {
+        if (event.target === evidencePreviewDialog) {
+            evidencePreviewDialog.close();
+        }
+    });
+
+    evidencePreviewDialog.addEventListener('close', () => {
+        activeEvidenceType = null;
+        evidencePreviewImage.removeAttribute('src');
+    });
+}
+
+if (evidenceStatusRoot instanceof HTMLElement && evidenceUpdateFeedback instanceof HTMLElement) {
+    let evidenceStatusRefreshInProgress = false;
+
+    const refreshEvidenceStatus = async () => {
+        if (document.visibilityState === 'hidden' || evidenceStatusRefreshInProgress) {
+            return;
+        }
+
+        evidenceStatusRefreshInProgress = true;
+
+        try {
+            const response = await fetch(evidenceStatusRoot.dataset.evidenceStatusUrl, {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+            });
+
+            if (!response.ok) {
+                throw new Error(`Status foto gagal diperbarui (HTTP ${response.status}).`);
+            }
+
+            const payload = await response.json();
+
+            if (!payload.evidence || typeof payload.evidence !== 'object') {
+                throw new Error('Informasi status foto yang diterima tidak valid.');
+            }
+
+            Object.entries(payload.evidence).forEach(([evidenceType, evidence]) => {
+                const item = document.querySelector(`[data-evidence-item][data-evidence-type="${evidenceType}"]`);
+                const previewLink = item?.querySelector('[data-evidence-preview]');
+                const uploadedAt = item?.querySelector('[data-evidence-uploaded-at]');
+                const uploadedBy = item?.querySelector('[data-evidence-uploaded-by]');
+
+                if (
+                    !(item instanceof HTMLElement)
+                    || !(previewLink instanceof HTMLAnchorElement)
+                    || !(uploadedAt instanceof HTMLElement)
+                    || !(uploadedBy instanceof HTMLElement)
+                    || typeof evidence.url !== 'string'
+                    || (typeof evidence.version !== 'number' && typeof evidence.version !== 'string')
+                    || typeof evidence.uploaded_by !== 'string'
+                    || typeof evidence.uploaded_at_label !== 'string'
+                ) {
+                    throw new Error(`Informasi foto ${evidenceType} tidak lengkap.`);
+                }
+
+                const nextUploadAt = typeof evidence.uploaded_at === 'string' ? evidence.uploaded_at : '';
+                const previousVersion = uploadedAt.dataset.evidenceVersion || '';
+                const nextVersion = String(evidence.version);
+
+                previewLink.href = evidence.url;
+                previewLink.dataset.evidenceUrl = evidence.url;
+                uploadedAt.textContent = evidence.uploaded_at_label;
+                uploadedAt.dataset.evidenceUploadedAt = nextUploadAt;
+                uploadedAt.dataset.evidenceVersion = nextVersion;
+                uploadedBy.textContent = evidence.uploaded_by;
+
+                if (previousVersion !== '' && previousVersion !== nextVersion) {
+                    const label = previewLink.dataset.evidenceLabel || 'Foto perjalanan';
+                    evidenceUpdateFeedback.textContent = `${label} diperbarui oleh ${evidence.uploaded_by} pada ${evidence.uploaded_at_label}.`;
+                    evidenceUpdateFeedback.hidden = false;
+
+                    if (
+                        activeEvidenceType === evidenceType
+                        && evidencePreviewDialog instanceof HTMLDialogElement
+                        && evidencePreviewImage instanceof HTMLImageElement
+                    ) {
+                        evidencePreviewImage.src = evidence.url;
+                    }
+                }
+            });
+        } catch (error) {
+            console.error('Gagal memperbarui informasi foto perjalanan:', error);
+        } finally {
+            evidenceStatusRefreshInProgress = false;
+        }
+    };
+
+    window.setInterval(refreshEvidenceStatus, 10_000);
+    document.addEventListener('visibilitychange', refreshEvidenceStatus);
+}
+
 const unreadNotificationCount = document.querySelector('[data-unread-notification-count]');
 const notificationSoundToggle = document.querySelector('[data-notification-sound-toggle]');
 

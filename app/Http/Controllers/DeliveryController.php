@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Delivery;
 use App\Models\DeliveryOrder;
 use App\Models\User;
 use App\Notifications\SubmissionNotification;
 use App\Services\AuditTrail;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -114,19 +116,57 @@ class DeliveryController extends Controller
         $user = $request->user();
         $canReview = $user->canReviewFinance();
 
-        abort_unless($user->canViewAllOperations() || $delivery->submitted_by === $user->id, 404);
-        abort_unless(! $canReview || $delivery->status !== Delivery::STATUS_IN_PROGRESS, 404);
+        $this->ensureCanViewDelivery($user, $delivery);
+        $delivery->load('submitter');
 
         if (! $canReview) {
-            $delivery->load(['order', 'submitter']);
+            $delivery->load('order');
         }
 
         return view('deliveries.show', [
             'delivery' => $delivery,
             'canReview' => $canReview,
             'canViewFinancials' => $user->can('manage-delivery-orders'),
+            'canEditEvidence' => $user->role === 'operator'
+                && $delivery->submitted_by === $user->id
+                && $delivery->delivery_date->toDateString() === today()->toDateString(),
             'evidenceLinks' => self::EVIDENCE_FIELDS,
+            'latestEvidenceUpdates' => $this->latestEvidenceUpdates($delivery),
         ]);
+    }
+
+    public function evidenceStatus(Request $request, Delivery $delivery): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $this->ensureCanViewDelivery($user, $delivery);
+        $delivery->loadMissing('submitter');
+        $latestEvidenceUpdates = $this->latestEvidenceUpdates($delivery);
+        $evidence = [];
+
+        foreach (self::EVIDENCE_FIELDS as $evidenceType => $evidenceField) {
+            if ($delivery->{$evidenceField['column']} === null) {
+                continue;
+            }
+
+            $uploadedAt = $delivery->{$evidenceField['captured_at']};
+            $evidence[$evidenceType] = [
+                'url' => route('deliveries.evidence', [
+                    'delivery' => $delivery,
+                    'evidenceType' => $evidenceType,
+                    'v' => $latestEvidenceUpdates[$evidenceType]['version'] ?? $uploadedAt?->timestamp ?? 0,
+                ]),
+                'version' => $latestEvidenceUpdates[$evidenceType]['version'] ?? $uploadedAt?->timestamp ?? 0,
+                'uploaded_at' => $uploadedAt?->toIso8601String(),
+                'uploaded_at_label' => $uploadedAt?->translatedFormat('d M Y, H:i')
+                    ?? 'Waktu unggah belum tercatat',
+                'uploaded_by' => $latestEvidenceUpdates[$evidenceType]['actor_name']
+                    ?? $delivery->submitter?->name
+                    ?? 'akun dihapus',
+            ];
+        }
+
+        return response()->json(['evidence' => $evidence]);
     }
 
     public function create(Request $request): View
@@ -422,6 +462,88 @@ class DeliveryController extends Controller
             ->with('success', 'Catatan lama diselesaikan. Keuangan dapat melihat bukti fotonya.');
     }
 
+    public function updateEvidence(Request $request, Delivery $delivery, string $evidenceType): RedirectResponse
+    {
+        abort_unless(isset(self::EVIDENCE_FIELDS[$evidenceType]), 404);
+
+        /** @var User $user */
+        $user = $request->user();
+        abort_unless($user->role === 'operator' && $delivery->submitted_by === $user->id, 404);
+        $this->ensureEvidenceCanBeUpdatedToday($delivery);
+
+        $validated = $request->validate([
+            'evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], [
+            'evidence.required' => 'Pilih foto pengganti sebelum menyimpan.',
+            'evidence.image' => 'File pengganti harus berupa foto.',
+            'evidence.mimes' => 'Foto harus berformat JPG, PNG, atau WebP.',
+            'evidence.max' => 'Ukuran foto maksimal 5 MB.',
+        ]);
+
+        $storedEvidencePaths = [];
+        $previousEvidencePath = null;
+
+        try {
+            DB::transaction(function () use (
+
+                $delivery,
+                $user,
+                $evidenceType,
+                $validated,
+                &$storedEvidencePaths,
+                &$previousEvidencePath,
+            ): void {
+                $lockedDelivery = Delivery::query()->lockForUpdate()->findOrFail($delivery->id);
+                abort_unless(
+                    $lockedDelivery->submitted_by === $user->id && $user->role === 'operator',
+                    404,
+                );
+                $this->ensureEvidenceCanBeUpdatedToday($lockedDelivery);
+
+                $evidenceField = self::EVIDENCE_FIELDS[$evidenceType];
+                $previousEvidencePath = $lockedDelivery->{$evidenceField['column']};
+                abort_if($previousEvidencePath === null, 404);
+
+                $newEvidencePath = $validated['evidence']->store('deliveries/'.$lockedDelivery->id, 'local');
+
+                if (! is_string($newEvidencePath)) {
+                    throw new RuntimeException($evidenceField['error']);
+                }
+
+                $storedEvidencePaths[] = $newEvidencePath;
+                $previousUploadedAt = $lockedDelivery->{$evidenceField['captured_at']}?->toIso8601String();
+                $uploadedAt = now();
+                $lockedDelivery->update([
+                    $evidenceField['column'] => $newEvidencePath,
+                    $evidenceField['captured_at'] => $uploadedAt,
+                ]);
+
+                $this->auditTrail->record(
+                    $user,
+                    'delivery.evidence_updated',
+                    $lockedDelivery,
+                    'Foto bukti perjalanan diperbarui',
+                    [
+                        'evidence_type' => ['old' => null, 'new' => $evidenceType],
+                        'previous_uploaded_at' => ['old' => $previousUploadedAt, 'new' => null],
+                        'uploaded_at' => ['old' => null, 'new' => $uploadedAt->toIso8601String()],
+                    ],
+                );
+            });
+        } catch (Throwable $exception) {
+            $this->deleteStoredEvidence($storedEvidencePaths);
+
+            throw $exception;
+        }
+
+        if ($previousEvidencePath !== null && ! Storage::disk('local')->delete($previousEvidencePath)) {
+            report(new RuntimeException('Foto bukti perjalanan lama gagal dihapus setelah foto pengganti disimpan.'));
+        }
+
+        return redirect()->route('deliveries.show', $delivery)
+            ->with('success', 'Foto bukti perjalanan berhasil diperbarui.');
+    }
+
     public function evidence(Request $request, Delivery $delivery, string $evidenceType): BinaryFileResponse
     {
         abort_unless(isset(self::EVIDENCE_FIELDS[$evidenceType]), 404);
@@ -444,7 +566,55 @@ class DeliveryController extends Controller
 
         return response()->file($disk->path($evidencePath), [
             'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
         ]);
+    }
+
+    private function ensureCanViewDelivery(User $user, Delivery $delivery): void
+    {
+        abort_unless($user->canViewAllOperations() || $delivery->submitted_by === $user->id, 404);
+        abort_unless(
+            ! $user->canReviewFinance()
+                || $delivery->status !== Delivery::STATUS_IN_PROGRESS,
+            404,
+        );
+    }
+
+    private function ensureEvidenceCanBeUpdatedToday(Delivery $delivery): void
+    {
+        if ($delivery->delivery_date->toDateString() !== today()->toDateString()) {
+            throw ValidationException::withMessages([
+                'evidence' => 'Foto hanya dapat diganti pada tanggal perjalanan.',
+            ]);
+        }
+    }
+
+    /**
+     * @return array<string, array{actor_name: string, version: int}>
+     */
+    private function latestEvidenceUpdates(Delivery $delivery): array
+    {
+        $updates = [];
+
+        AuditLog::query()
+            ->where('auditable_type', $delivery->getMorphClass())
+            ->where('auditable_id', $delivery->id)
+            ->where('event', 'delivery.evidence_updated')
+            ->with('actor:id,name')
+            ->latest('id')
+            ->get()
+            ->each(function (AuditLog $auditLog) use (&$updates): void {
+                $evidenceType = $auditLog->changes['evidence_type']['new'] ?? null;
+
+                if (is_string($evidenceType) && ! isset($updates[$evidenceType])) {
+                    $updates[$evidenceType] = [
+                        'actor_name' => $auditLog->actor?->name ?? 'akun pengubah dihapus',
+                        'version' => $auditLog->id,
+                    ];
+                }
+            });
+
+        return $updates;
     }
 
     /**

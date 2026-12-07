@@ -1430,6 +1430,65 @@ input[type=file] {
     gap: 6px;
 }
 
+.delivery-evidence-item {
+    width: min(100%, 360px);
+    align-content: start;
+}
+
+.delivery-evidence-edit {
+    width: 100%;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.delivery-evidence-edit input[type=file] {
+    width: 100%;
+    min-width: 0;
+}
+
+.evidence-preview-dialog {
+    width: min(94vw, 1000px);
+    max-width: 1000px;
+    max-height: 92svh;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    color: var(--ink);
+    background: var(--surface);
+    box-shadow: 0 24px 80px #142f2d45;
+}
+
+.evidence-preview-dialog::backdrop {
+    background: #142f2dcc;
+    backdrop-filter: blur(4px);
+}
+
+.evidence-preview-content {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+}
+
+.evidence-preview-content > button {
+    justify-self: end;
+}
+
+.evidence-preview-content img {
+    display: block;
+    max-width: 100%;
+    max-height: 72svh;
+    object-fit: contain;
+    border-radius: 10px;
+    background: var(--surface-raised);
+}
+
+.evidence-preview-content p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+}
+
 .record-heading h2 {
     margin: 4px 0;
     color: #223b48;

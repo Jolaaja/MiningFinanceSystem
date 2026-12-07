@@ -75,8 +75,13 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         Route::post('/pengiriman/{delivery}/selesaikan-catatan-lama', [DeliveryController::class, 'completeLegacy'])
             ->middleware('can:submit-deliveries')
             ->name('deliveries.legacy-complete');
+        Route::get('/pengiriman/{delivery}/status-foto', [DeliveryController::class, 'evidenceStatus'])
+            ->name('deliveries.evidence-status');
         Route::get('/pengiriman/{delivery}/bukti/{evidenceType}', [DeliveryController::class, 'evidence'])
             ->name('deliveries.evidence');
+        Route::put('/pengiriman/{delivery}/bukti/{evidenceType}', [DeliveryController::class, 'updateEvidence'])
+            ->middleware('can:submit-deliveries')
+            ->name('deliveries.evidence.update');
     });
 
     Route::get('/pengeluaran', [ExpenseController::class, 'index'])->name('expenses.index');

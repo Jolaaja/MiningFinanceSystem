@@ -137,7 +137,7 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $this->get(route('deliveries.show', $delivery))
             ->assertOk()
-            ->assertSeeText('Klik untuk melihat bukti foto perjalanan')
+            ->assertSeeText('Klik foto untuk melihat tanpa meninggalkan halaman.')
             ->assertSee('Lihat foto Tiket / surat jalan')
             ->assertSee('Lihat foto Sebelum berangkat')
             ->assertSee('Lihat foto Saat tiba')
@@ -160,7 +160,7 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $this->get(route('deliveries.show', $delivery))
             ->assertOk()
-            ->assertSeeText('Klik untuk melihat bukti foto perjalanan')
+            ->assertSeeText('Klik foto untuk melihat tanpa meninggalkan halaman.')
             ->assertSee('Lihat foto Tiket / surat jalan')
             ->assertDontSee('B 1234 XYZ')
             ->assertDontSee('Pelanggan Baru')
@@ -321,6 +321,193 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->actingAs($finance)
             ->get(route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => 'ticket']))
             ->assertOk();
+    }
+
+    public function test_manager_replaces_own_delivery_photo_on_the_same_day_and_finance_sees_latest_upload(): void
+    {
+        $this->freezeTime();
+        Storage::fake('local');
+        $manager = User::factory()->create(['name' => 'Manager Lapangan', 'role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $delivery = Delivery::factory()->for(DeliveryOrder::factory(), 'order')->create([
+            'submitted_by' => $manager->id,
+            'status' => Delivery::STATUS_APPROVED,
+            'delivery_date' => today(),
+        ]);
+        $previousUpload = now()->subHour();
+        $previousPath = UploadedFile::fake()
+            ->image('foto-lama.jpg')
+            ->store('deliveries/'.$delivery->id, 'local');
+        $delivery->update([
+            'ticket_evidence_path' => $previousPath,
+            'ticket_evidence_captured_at' => $previousUpload,
+        ]);
+
+        $this->actingAs($manager)
+            ->get(route('deliveries.show', $delivery))
+            ->assertOk()
+            ->assertSee('data-evidence-dialog', false)
+            ->assertSee('data-evidence-preview', false)
+            ->assertSee('Pilih foto pengganti')
+            ->assertDontSee('target="_blank"', false);
+
+        $this->put(route('deliveries.evidence.update', [
+            'delivery' => $delivery,
+            'evidenceType' => 'ticket',
+        ]), [
+            'evidence' => UploadedFile::fake()->image('foto-baru.jpg'),
+        ])->assertRedirect(route('deliveries.show', $delivery));
+
+        $delivery->refresh();
+        $this->assertNotSame($previousPath, $delivery->ticket_evidence_path);
+        $this->assertSame(now()->toIso8601String(), $delivery->ticket_evidence_captured_at->toIso8601String());
+        Storage::disk('local')->assertMissing($previousPath);
+        Storage::disk('local')->assertExists($delivery->ticket_evidence_path);
+
+        $auditLog = AuditLog::query()->where('event', 'delivery.evidence_updated')->sole();
+        $this->assertSame($manager->id, $auditLog->actor_id);
+        $this->assertSame('ticket', $auditLog->changes['evidence_type']['new']);
+        $this->assertSame($previousUpload->toIso8601String(), $auditLog->changes['previous_uploaded_at']['old']);
+        $this->assertSame(now()->toIso8601String(), $auditLog->changes['uploaded_at']['new']);
+        $this->assertSame(0, $finance->notifications()->count());
+
+        $firstReplacementPath = $delivery->ticket_evidence_path;
+        $this->put(route('deliveries.evidence.update', [
+            'delivery' => $delivery,
+            'evidenceType' => 'ticket',
+        ]), [
+            'evidence' => UploadedFile::fake()->image('foto-terbaru.jpg'),
+        ])->assertRedirect(route('deliveries.show', $delivery));
+
+        $delivery->refresh();
+        $latestAuditLog = AuditLog::query()->where('event', 'delivery.evidence_updated')->latest('id')->firstOrFail();
+        $this->assertNotSame($firstReplacementPath, $delivery->ticket_evidence_path);
+        $this->assertGreaterThan($auditLog->id, $latestAuditLog->id);
+        Storage::disk('local')->assertMissing($firstReplacementPath);
+        Storage::disk('local')->assertExists($delivery->ticket_evidence_path);
+
+        $this->actingAs($finance)
+            ->get(route('deliveries.show', $delivery))
+            ->assertOk()
+            ->assertSee('Unggah terakhir:')
+            ->assertSee('Manager Lapangan')
+            ->assertDontSee('Pilih foto pengganti');
+
+        $this->get(route('deliveries.evidence-status', $delivery))
+            ->assertOk()
+            ->assertJsonPath('evidence.ticket.uploaded_by', 'Manager Lapangan')
+            ->assertJsonPath('evidence.ticket.uploaded_at', now()->toIso8601String())
+            ->assertJsonPath('evidence.ticket.version', $latestAuditLog->id)
+            ->assertJsonPath(
+                'evidence.ticket.url',
+                route('deliveries.evidence', [
+                    'delivery' => $delivery,
+                    'evidenceType' => 'ticket',
+                    'v' => $latestAuditLog->id,
+                ]),
+            );
+    }
+
+    public function test_manager_cannot_replace_delivery_photo_after_delivery_day(): void
+    {
+        $this->freezeTime();
+        Storage::fake('local');
+        $manager = User::factory()->create(['role' => 'operator']);
+        $delivery = Delivery::factory()->for(DeliveryOrder::factory(), 'order')->create([
+            'submitted_by' => $manager->id,
+            'delivery_date' => today(),
+        ]);
+        $previousPath = UploadedFile::fake()
+            ->image('foto-lama.jpg')
+            ->store('deliveries/'.$delivery->id, 'local');
+        $delivery->update(['ticket_evidence_path' => $previousPath]);
+        $this->travelTo(now()->addDay());
+
+        $this->actingAs($manager)
+            ->from(route('deliveries.show', $delivery))
+            ->put(route('deliveries.evidence.update', [
+                'delivery' => $delivery,
+                'evidenceType' => 'ticket',
+            ]), [
+                'evidence' => UploadedFile::fake()->image('foto-terlambat.jpg'),
+            ])
+            ->assertRedirect(route('deliveries.show', $delivery))
+            ->assertSessionHasErrors([
+                'evidence' => 'Foto hanya dapat diganti pada tanggal perjalanan.',
+            ]);
+
+        $this->assertSame($previousPath, $delivery->fresh()->ticket_evidence_path);
+        Storage::disk('local')->assertExists($previousPath);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'delivery.evidence_updated']);
+    }
+
+    public function test_manager_cannot_replace_delivery_photo_with_a_non_image_file(): void
+    {
+        Storage::fake('local');
+        $manager = User::factory()->create(['role' => 'operator']);
+        $delivery = Delivery::factory()->for(DeliveryOrder::factory(), 'order')->create([
+            'submitted_by' => $manager->id,
+            'delivery_date' => today(),
+        ]);
+        $previousPath = UploadedFile::fake()
+            ->image('foto-lama.jpg')
+            ->store('deliveries/'.$delivery->id, 'local');
+        $delivery->update(['ticket_evidence_path' => $previousPath]);
+
+        $this->actingAs($manager)
+            ->from(route('deliveries.show', $delivery))
+            ->put(route('deliveries.evidence.update', [
+                'delivery' => $delivery,
+                'evidenceType' => 'ticket',
+            ]), [
+                'evidence' => UploadedFile::fake()->create('dokumen.pdf', 20, 'application/pdf'),
+            ])
+            ->assertRedirect(route('deliveries.show', $delivery))
+            ->assertSessionHasErrors([
+                'evidence' => 'File pengganti harus berupa foto.',
+            ]);
+
+        $this->assertSame($previousPath, $delivery->fresh()->ticket_evidence_path);
+        Storage::disk('local')->assertExists($previousPath);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'delivery.evidence_updated']);
+    }
+
+    public function test_only_the_submitting_manager_can_replace_a_delivery_photo(): void
+    {
+        Storage::fake('local');
+        $manager = User::factory()->create(['role' => 'operator']);
+        $otherManager = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $delivery = Delivery::factory()->for(DeliveryOrder::factory(), 'order')->create([
+            'submitted_by' => $manager->id,
+            'delivery_date' => today(),
+        ]);
+        $previousPath = UploadedFile::fake()
+            ->image('foto-lama.jpg')
+            ->store('deliveries/'.$delivery->id, 'local');
+        $delivery->update(['ticket_evidence_path' => $previousPath]);
+
+        $this->actingAs($otherManager)
+            ->put(route('deliveries.evidence.update', [
+                'delivery' => $delivery,
+                'evidenceType' => 'ticket',
+            ]), [
+                'evidence' => UploadedFile::fake()->image('foto-manager-lain.jpg'),
+            ])
+            ->assertNotFound();
+
+        $this->actingAs($finance)
+            ->put(route('deliveries.evidence.update', [
+                'delivery' => $delivery,
+                'evidenceType' => 'ticket',
+            ]), [
+                'evidence' => UploadedFile::fake()->image('foto-keuangan.jpg'),
+            ])
+            ->assertForbidden();
+
+        $this->assertSame($previousPath, $delivery->fresh()->ticket_evidence_path);
+        Storage::disk('local')->assertExists($previousPath);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'delivery.evidence_updated']);
     }
 
     public function test_finance_cannot_see_an_in_progress_delivery_or_its_evidence(): void

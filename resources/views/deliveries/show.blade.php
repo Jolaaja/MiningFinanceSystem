@@ -5,11 +5,21 @@
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Klik untuk melihat bukti foto perjalanan.</p>
+        <p class="muted">
+            Klik foto untuk melihat tanpa meninggalkan halaman.
+            @if ($canEditEvidence)
+                Foto dapat diganti sampai hari ini berakhir; foto lama akan dihapus.
+            @endif
+        </p>
         <a class="button button-secondary" href="{{ route('deliveries.index') }}">← Semua perjalanan</a>
     </div>
 
-    <article class="panel delivery-detail-card">
+    <article
+        class="panel delivery-detail-card"
+        @if ($canReview || $delivery->submitted_by === auth()->id())
+            data-evidence-status-url="{{ route('deliveries.evidence-status', $delivery) }}"
+        @endif
+    >
         <div class="record-heading">
             <div>
                 <span class="eyebrow">Bukti foto perjalanan</span>
@@ -51,15 +61,48 @@
 
         <section class="delivery-evidence-section" aria-label="Foto bukti perjalanan">
             <h3>Foto perjalanan</h3>
+            <p class="form-hint" data-evidence-update-feedback aria-live="polite"></p>
             <div class="action-row">
                 @php($hasEvidence = false)
                 @foreach ($evidenceLinks as $evidenceType => $evidence)
                     @if ($delivery->{$evidence['column']})
                         @php($hasEvidence = true)
-                        <span>
-                            <a class="button button-secondary button-small" href="{{ route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => $evidenceType]) }}" target="_blank" rel="noopener">Lihat foto {{ $evidence['label'] }} →</a>
-                            @if ($delivery->{$evidence['captured_at']})
-                                <small class="form-hint">Waktu server: {{ $delivery->{$evidence['captured_at']}->format('d M Y, H:i') }}</small>
+                        @php($uploadedAt = $delivery->{$evidence['captured_at']})
+                        @php($uploadedBy = $latestEvidenceUpdates[$evidenceType]['actor_name'] ?? $delivery->submitter?->name ?? 'akun dihapus')
+                        @php($evidenceVersion = $latestEvidenceUpdates[$evidenceType]['version'] ?? $uploadedAt?->timestamp ?? 0)
+                        <span class="delivery-evidence-item" data-evidence-item data-evidence-type="{{ $evidenceType }}">
+                            <a
+                                class="button button-secondary button-small"
+                                href="{{ route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => $evidenceType, 'v' => $evidenceVersion]) }}"
+                                data-evidence-preview
+                                data-evidence-url="{{ route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => $evidenceType, 'v' => $evidenceVersion]) }}"
+                                data-evidence-label="{{ $evidence['label'] }}"
+                            >Lihat foto {{ $evidence['label'] }} →</a>
+                            <small class="form-hint" data-evidence-meta>
+                                Unggah terakhir:
+                                <span data-evidence-uploaded-at="{{ $uploadedAt?->toIso8601String() }}" data-evidence-version="{{ $evidenceVersion }}">{{ $uploadedAt?->translatedFormat('d M Y, H:i') ?? 'Waktu unggah belum tercatat' }}</span>
+                                · oleh <span data-evidence-uploaded-by>{{ $uploadedBy }}</span>
+                            </small>
+                            @if ($canEditEvidence)
+                                <form
+                                    method="POST"
+                                    action="{{ route('deliveries.evidence.update', ['delivery' => $delivery, 'evidenceType' => $evidenceType]) }}"
+                                    enctype="multipart/form-data"
+                                    class="form-stack delivery-evidence-edit"
+                                >
+                                    @csrf
+                                    @method('PUT')
+                                    <label for="replacement-{{ $evidenceType }}">Pilih foto pengganti</label>
+                                    <input
+                                        id="replacement-{{ $evidenceType }}"
+                                        name="evidence"
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        required
+                                    >
+                                    @error('evidence')<small class="field-error">{{ $message }}</small>@enderror
+                                    <button class="button button-secondary button-small" type="submit">Simpan foto pengganti</button>
+                                </form>
                             @endif
                         </span>
                     @endif
@@ -69,6 +112,14 @@
                 @endunless
             </div>
         </section>
+
+        <dialog class="evidence-preview-dialog" data-evidence-dialog aria-label="Pratinjau foto perjalanan">
+            <div class="evidence-preview-content">
+                <button class="button button-secondary button-small" type="button" data-evidence-close>Tutup</button>
+                <img data-evidence-image alt="">
+                <p data-evidence-caption></p>
+            </div>
+        </dialog>
 
         @unless ($canReview)
             @if ($delivery->status === 'in_progress' && $delivery->submitted_by === auth()->id())
