@@ -153,7 +153,6 @@ class ExpenseController extends Controller
             'formRecord' => $formRecord,
             'isFieldManager' => $request->user()->role === 'operator',
             'isDirector' => $request->user()->role === 'owner',
-            'requiresPhotoEvidence' => $request->user()->role === 'operator',
             'hasReusableEvidence' => $formRecord?->evidence_path !== null
                 && Storage::disk('local')->exists($formRecord->evidence_path),
         ]);
@@ -184,13 +183,9 @@ class ExpenseController extends Controller
 
     private function saveExpense(Request $request, ?Expense $resubmission, ?Expense $editing = null): RedirectResponse
     {
-        $source = $editing ?? $resubmission;
         /** @var User $user */
         $user = $request->user();
         $isFieldManager = $user->role === 'operator';
-        $hasReusableEvidence = $source?->evidence_path !== null
-            && Storage::disk('local')->exists($source->evidence_path);
-        $requiresPhotoEvidence = $isFieldManager;
         $validated = $request->validate([
             'expense_category_id' => [
                 'required',
@@ -221,21 +216,12 @@ class ExpenseController extends Controller
             'expense_type' => ['prohibited'],
             'description' => ['required', 'string', 'max:2000'],
             'evidence' => [
-                Rule::requiredIf($requiresPhotoEvidence),
+                'required',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
                 'max:5120',
             ],
-            'evidence_missing_reason' => [
-                Rule::requiredIf(
-                    ! $requiresPhotoEvidence
-                    && ! $hasReusableEvidence
-                    && ! $request->hasFile('evidence'),
-                ),
-                'nullable',
-                'string',
-                'max:500',
-            ],
+            'evidence_missing_reason' => ['prohibited'],
         ], [
             'evidence.required' => 'Foto bukti wajib diunggah untuk setiap pengajuan.',
         ]);
@@ -445,38 +431,63 @@ class ExpenseController extends Controller
     {
         $validated = $request->validate([
             'paid_date' => ['required', 'date', 'before_or_equal:today'],
-            'payment_reference' => ['required', 'string', 'max:255'],
+            'payment_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], [
+            'payment_evidence.required' => 'Foto bukti pembayaran wajib diunggah.',
         ]);
 
-        DB::transaction(function () use ($expense, $validated, $request): void {
-            $lockedExpense = Expense::query()->lockForUpdate()->findOrFail($expense->id);
+        $storedEvidencePath = null;
 
-            if ($lockedExpense->status !== Expense::STATUS_APPROVED) {
-                abort(409, 'Pembayaran hanya dapat dicatat untuk pengeluaran yang sudah disetujui.');
+        try {
+            DB::transaction(function () use ($expense, $validated, $request, &$storedEvidencePath): void {
+                $lockedExpense = Expense::query()->lockForUpdate()->findOrFail($expense->id);
+
+                if ($lockedExpense->status !== Expense::STATUS_APPROVED) {
+                    abort(409, 'Pembayaran hanya dapat dicatat untuk pengeluaran yang sudah disetujui.');
+                }
+
+                if ($lockedExpense->paid_date !== null) {
+                    abort(409, 'Pembayaran pengeluaran ini sudah pernah dicatat.');
+                }
+
+                $storedPath = $request->file('payment_evidence')->store(
+                    'expenses/'.$lockedExpense->id.'/payment',
+                    'local',
+                );
+                if (! is_string($storedPath)) {
+                    throw new RuntimeException('Bukti pembayaran pengeluaran gagal disimpan.');
+                }
+                $storedEvidencePath = $storedPath;
+
+                $lockedExpense->update([
+                    'paid_date' => $validated['paid_date'],
+                    'payment_reference' => null,
+                    'payment_evidence_path' => $storedEvidencePath,
+                    'paid_by' => $request->user()->id,
+                ]);
+
+                $this->auditTrail->record(
+                    $request->user(),
+                    'expense.paid',
+                    $lockedExpense,
+                    'Pembayaran pengeluaran dicatat',
+                    [
+                        'payment_status' => ['old' => 'unpaid', 'new' => 'paid'],
+                        'paid_date' => ['old' => null, 'new' => $lockedExpense->paid_date->toDateString()],
+                        'payment_evidence_attached' => ['old' => false, 'new' => true],
+                    ],
+                );
+            });
+        } catch (\Throwable $exception) {
+            if (
+                $storedEvidencePath !== null
+                && ! Storage::disk('local')->delete($storedEvidencePath)
+            ) {
+                report(new RuntimeException('Bukti pembayaran pengeluaran gagal dibersihkan setelah transaksi dibatalkan.'));
             }
 
-            if ($lockedExpense->paid_date !== null) {
-                abort(409, 'Pembayaran pengeluaran ini sudah pernah dicatat.');
-            }
-
-            $lockedExpense->update([
-                'paid_date' => $validated['paid_date'],
-                'payment_reference' => trim($validated['payment_reference']),
-                'paid_by' => $request->user()->id,
-            ]);
-
-            $this->auditTrail->record(
-                $request->user(),
-                'expense.paid',
-                $lockedExpense,
-                'Pembayaran pengeluaran dicatat',
-                [
-                    'payment_status' => ['old' => 'unpaid', 'new' => 'paid'],
-                    'paid_date' => ['old' => null, 'new' => $lockedExpense->paid_date->toDateString()],
-                    'payment_reference' => ['old' => null, 'new' => $lockedExpense->payment_reference],
-                ],
-            );
-        });
+            throw $exception;
+        }
 
         return redirect()->route('expenses.index')->with('success', 'Pembayaran berhasil dicatat.');
     }
@@ -493,6 +504,23 @@ class ExpenseController extends Controller
         abort_unless($disk->exists($expense->evidence_path), 404);
 
         return response()->file($disk->path($expense->evidence_path), [
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function paymentEvidence(Request $request, Expense $expense): BinaryFileResponse
+    {
+        $evidencePath = $expense->payment_evidence_path;
+        abort_if($evidencePath === null, 404);
+        /** @var User $user */
+        $user = $request->user();
+        abort_unless($user->canViewAllExpenses() || $user->id === $expense->user_id, 404);
+        abort_unless(str_starts_with($evidencePath, 'expenses/'.$expense->id.'/payment/'), 404);
+
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($evidencePath), 404);
+
+        return response()->file($disk->path($evidencePath), [
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

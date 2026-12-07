@@ -84,7 +84,7 @@
                 <div><h3>Penerimaan pembayaran</h3><p class="muted">Nilai pesanan dan uang yang benar-benar diterima dicatat terpisah.</p></div>
             </div>
             @if ($canRecordPayments && $outstandingAmount > 0)
-                <form method="POST" action="{{ route('delivery-order-payments.store', $order) }}" class="form-stack payment-entry-form">
+                <form method="POST" action="{{ route('delivery-order-payments.store', $order) }}" enctype="multipart/form-data" class="form-stack payment-entry-form">
                     @csrf
                     <div class="form-grid">
                         <div class="field">
@@ -97,10 +97,11 @@
                             <input id="amount" name="amount" type="number" min="1" max="{{ $outstandingAmount }}" step="1" value="{{ old('amount') }}" required>
                             @error('amount')<small class="field-error">{{ $message }}</small>@enderror
                         </div>
-                        <div class="field field-full">
-                            <label for="payment_reference">Referensi pembayaran <span class="optional">(opsional)</span></label>
-                            <input id="payment_reference" name="payment_reference" value="{{ old('payment_reference') }}" maxlength="255" placeholder="Nomor transfer atau bukti">
-                            @error('payment_reference')<small class="field-error">{{ $message }}</small>@enderror
+                        <div class="field field-full evidence-upload-field">
+                            <label for="payment_evidence">Foto bukti pembayaran <span class="required">* wajib</span></label>
+                            <input id="payment_evidence" name="payment_evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
+                            <small class="form-hint">Unggah bukti transfer atau foto kuitansi/serah-terima tunai · maks. 5 MB.</small>
+                            @error('payment_evidence')<small class="field-error">{{ $message }}</small>@enderror
                         </div>
                     </div>
                     <div class="form-actions"><button class="button button-primary" type="submit">Catat uang masuk</button></div>
@@ -111,13 +112,20 @@
             @else
                 <div class="table-wrap">
                     <table>
-                        <thead><tr><th>Tanggal</th><th>Jumlah</th><th>Referensi</th><th>Dicatat oleh</th></tr></thead>
+                        <thead><tr><th>Tanggal</th><th>Jumlah</th><th>Referensi</th><th>Bukti</th><th>Dicatat oleh</th></tr></thead>
                         <tbody>
                         @foreach ($payments as $payment)
                             <tr>
                                 <td>{{ $payment->payment_date->format('d M Y') }}</td>
                                 <td class="amount">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
                                 <td>{{ $payment->payment_reference ?: '-' }}</td>
+                                <td>
+                                    @if ($payment->payment_evidence_path)
+                                        <a class="text-link" href="{{ route('delivery-order-payments.evidence', $payment) }}" target="_blank" rel="noopener">Lihat foto bukti</a>
+                                    @else
+                                        <span class="evidence-note">Transaksi lama · bukti belum tersimpan</span>
+                                    @endif
+                                </td>
                                 <td>{{ $payment->recorder?->name ?? 'Akun dihapus' }}</td>
                             </tr>
                         @endforeach

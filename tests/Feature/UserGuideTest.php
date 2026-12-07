@@ -110,6 +110,7 @@ class UserGuideTest extends TestCase
             ->assertSee('pilih foto pengganti di bawah foto terkait')
             ->assertSee('Ajukan dana operasional')
             ->assertSee('sopir/operator menghubungi Manager Lapangan')
+            ->assertSee('setiap pembayaran wajib disertai foto bukti')
             ->assertSee('data pelapor/kendaraan')
             ->assertSee(route('work-logs.index'))
             ->assertSee(route('deliveries.index'))
@@ -145,6 +146,8 @@ class UserGuideTest extends TestCase
             ->assertSee('nonaktifkan akun lama dan buat akun baru')
             ->assertSee(route('users.index'))
             ->assertSee('Keuangan tidak mengubah atau menyetujui catatan perjalanan')
+            ->assertSee('pengembalian Rp0 dikecualikan')
+            ->assertSee('kuitansi serah-terima tunai')
             ->assertSee('nama pengunggah terbaru akan diperbarui otomatis')
             ->assertSee(route('deliveries.index'))
             ->assertDontSee(route('delivery-orders.index'));

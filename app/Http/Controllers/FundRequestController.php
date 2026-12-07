@@ -292,18 +292,12 @@ class FundRequestController extends Controller
                 FundRequest::DISBURSEMENT_CASH,
             ])],
             'disbursed_date' => ['required', 'date', 'before_or_equal:today'],
-            'disbursement_reference' => [
-                Rule::requiredIf($request->input('disbursement_method') === FundRequest::DISBURSEMENT_TRANSFER),
-                'nullable',
-                'string',
-                'max:255',
-            ],
-            'disbursement_evidence' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'disbursement_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
             'disbursed_amount.required' => 'Jumlah pencairan wajib diisi.',
             'disbursement_method.required' => 'Metode pencairan wajib dipilih.',
             'disbursed_date.required' => 'Tanggal pencairan wajib diisi.',
-            'disbursement_reference.required' => 'Nomor referensi transfer wajib diisi untuk metode transfer.',
+            'disbursement_evidence.required' => 'Foto bukti pencairan wajib diunggah, termasuk untuk pencairan tunai.',
         ]);
 
         $storedEvidencePath = null;
@@ -356,9 +350,7 @@ class FundRequestController extends Controller
                     'disbursed_amount' => $validated['disbursed_amount'],
                     'disbursement_method' => $validated['disbursement_method'],
                     'disbursed_at' => CarbonImmutable::parse($validated['disbursed_date'])->startOfDay(),
-                    'disbursement_reference' => filled($validated['disbursement_reference'] ?? null)
-                        ? trim($validated['disbursement_reference'])
-                        : null,
+                    'disbursement_reference' => null,
                     'disbursement_evidence_path' => $disbursementEvidencePath,
                     'disbursed_by' => $request->user()->id,
                 ]);
@@ -372,7 +364,6 @@ class FundRequestController extends Controller
                         'status' => ['old' => FundRequest::STATUS_APPROVED, 'new' => FundRequest::STATUS_DISBURSED],
                         'disbursed_amount' => ['old' => null, 'new' => $lockedRequest->disbursed_amount],
                         'disbursement_method' => ['old' => null, 'new' => $lockedRequest->disbursement_method],
-                        'disbursement_reference' => ['old' => null, 'new' => $lockedRequest->disbursement_reference],
                         'disbursement_evidence_attached' => ['old' => false, 'new' => $lockedRequest->disbursement_evidence_path !== null],
                     ],
                 );
@@ -495,52 +486,85 @@ class FundRequestController extends Controller
     {
         $validated = $request->validate([
             'returned_amount' => ['required', 'integer', 'min:0', 'max:999999999999'],
-            'return_reference' => ['nullable', 'string', 'max:255'],
+            'return_evidence' => [
+                Rule::requiredIf((int) $request->input('returned_amount', 0) > 0),
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:5120',
+            ],
             'settlement_note' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'return_evidence.required' => 'Foto bukti pengembalian wajib diunggah jika masih ada dana yang dikembalikan.',
         ]);
 
-        $fundRequest = DB::transaction(function () use ($fundRequest, $validated, $request): FundRequest {
-            $lockedRequest = FundRequest::query()->lockForUpdate()->findOrFail($fundRequest->id);
+        $storedEvidencePath = null;
 
-            if ($lockedRequest->status !== FundRequest::STATUS_SETTLEMENT_SUBMITTED) {
-                abort(409, 'Pertanggungjawaban ini tidak sedang menunggu verifikasi.');
-            }
+        try {
+            $fundRequest = DB::transaction(function () use ($fundRequest, $validated, $request, &$storedEvidencePath): FundRequest {
+                $lockedRequest = FundRequest::query()->lockForUpdate()->findOrFail($fundRequest->id);
 
-            $expectedReturn = (int) $lockedRequest->disbursed_amount - (int) $lockedRequest->spent_amount;
+                if ($lockedRequest->status !== FundRequest::STATUS_SETTLEMENT_SUBMITTED) {
+                    abort(409, 'Pertanggungjawaban ini tidak sedang menunggu verifikasi.');
+                }
 
-            if ((int) $validated['returned_amount'] !== $expectedReturn) {
-                throw ValidationException::withMessages([
-                    'returned_amount' => 'Jumlah yang dikembalikan harus Rp '.number_format($expectedReturn, 0, ',', '.').' agar saldo dana cocok.',
+                $expectedReturn = (int) $lockedRequest->disbursed_amount - (int) $lockedRequest->spent_amount;
+
+                if ((int) $validated['returned_amount'] !== $expectedReturn) {
+                    throw ValidationException::withMessages([
+                        'returned_amount' => 'Jumlah yang dikembalikan harus Rp '.number_format($expectedReturn, 0, ',', '.').' agar saldo dana cocok.',
+                    ]);
+                }
+
+                $returnEvidencePath = null;
+                if ((int) $validated['returned_amount'] > 0) {
+                    $storedPath = $request->file('return_evidence')->store(
+                        'fund-requests/'.$lockedRequest->id.'/return',
+                        'local',
+                    );
+                    if (! is_string($storedPath)) {
+                        throw new RuntimeException('Bukti pengembalian dana gagal disimpan.');
+                    }
+                    $returnEvidencePath = $storedPath;
+                    $storedEvidencePath = $storedPath;
+                }
+
+                $lockedRequest->update([
+                    'status' => FundRequest::STATUS_SETTLED,
+                    'returned_amount' => $validated['returned_amount'],
+                    'return_reference' => null,
+                    'return_evidence_path' => $returnEvidencePath,
+                    'settlement_note' => filled($validated['settlement_note'] ?? null)
+                        ? trim($validated['settlement_note'])
+                        : null,
+                    'settlement_verified_by' => $request->user()->id,
+                    'settlement_verified_at' => now(),
                 ]);
+
+                $this->auditTrail->record(
+                    $request->user(),
+                    'fund_request.settled',
+                    $lockedRequest,
+                    'Pertanggungjawaban dana diverifikasi dan ditutup',
+                    [
+                        'status' => ['old' => FundRequest::STATUS_SETTLEMENT_SUBMITTED, 'new' => $lockedRequest->status],
+                        'returned_amount' => ['old' => null, 'new' => $lockedRequest->returned_amount],
+                        'return_evidence_attached' => ['old' => false, 'new' => $lockedRequest->return_evidence_path !== null],
+                    ],
+                );
+
+                return $lockedRequest;
+            });
+        } catch (Throwable $exception) {
+            if (
+                $storedEvidencePath !== null
+                && ! Storage::disk('local')->delete($storedEvidencePath)
+            ) {
+                report(new RuntimeException('Bukti pengembalian dana gagal dibersihkan setelah transaksi dibatalkan.'));
             }
 
-            $lockedRequest->update([
-                'status' => FundRequest::STATUS_SETTLED,
-                'returned_amount' => $validated['returned_amount'],
-                'return_reference' => filled($validated['return_reference'] ?? null)
-                    ? trim($validated['return_reference'])
-                    : null,
-                'settlement_note' => filled($validated['settlement_note'] ?? null)
-                    ? trim($validated['settlement_note'])
-                    : null,
-                'settlement_verified_by' => $request->user()->id,
-                'settlement_verified_at' => now(),
-            ]);
-
-            $this->auditTrail->record(
-                $request->user(),
-                'fund_request.settled',
-                $lockedRequest,
-                'Pertanggungjawaban dana diverifikasi dan ditutup',
-                [
-                    'status' => ['old' => FundRequest::STATUS_SETTLEMENT_SUBMITTED, 'new' => $lockedRequest->status],
-                    'returned_amount' => ['old' => null, 'new' => $lockedRequest->returned_amount],
-                    'return_reference' => ['old' => null, 'new' => $lockedRequest->return_reference],
-                ],
-            );
-
-            return $lockedRequest;
-        });
+            throw $exception;
+        }
 
         $fundRequest->requester()->firstOrFail()->notify(
             SubmissionNotification::fundRequestSettled($fundRequest),
@@ -558,6 +582,11 @@ class FundRequestController extends Controller
     public function disbursementEvidence(Request $request, FundRequest $fundRequest): BinaryFileResponse
     {
         return $this->serveEvidence($request, $fundRequest, $fundRequest->disbursement_evidence_path);
+    }
+
+    public function returnEvidence(Request $request, FundRequest $fundRequest): BinaryFileResponse
+    {
+        return $this->serveEvidence($request, $fundRequest, $fundRequest->return_evidence_path);
     }
 
     private function serveEvidence(Request $request, FundRequest $fundRequest, ?string $evidencePath): BinaryFileResponse

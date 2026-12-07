@@ -364,6 +364,16 @@ class OperationalFundWorkflowTest extends TestCase
             ])
             ->assertRedirect(route('fund-requests.index'));
 
+        $this->get(route('fund-requests.index'))
+            ->assertOk()
+            ->assertDontSee('name="disbursement_reference"', false);
+
+        $this->post(route('fund-requests.disburse', $fundRequest), [
+            'disbursed_amount' => 400000,
+            'disbursement_method' => FundRequest::DISBURSEMENT_CASH,
+            'disbursed_date' => today()->toDateString(),
+        ])->assertSessionHasErrors('disbursement_evidence');
+
         $this->from(route('fund-requests.index'))
             ->post(route('fund-requests.disburse', $fundRequest), [
                 'disbursed_amount' => 400000,
@@ -373,26 +383,13 @@ class OperationalFundWorkflowTest extends TestCase
             ])
             ->assertRedirect(route('fund-requests.index'));
 
-        $this->get(route('fund-requests.index'))
-            ->assertOk()
-            ->assertSeeText('Nomor referensi transfer wajib diisi untuk metode transfer.');
-        $this->assertSame(FundRequest::STATUS_APPROVED, $fundRequest->fresh()->status);
-
-        $this->post(route('fund-requests.disburse', $fundRequest), [
-            'disbursed_amount' => 400000,
-            'disbursement_method' => FundRequest::DISBURSEMENT_TRANSFER,
-            'disbursed_date' => today()->toDateString(),
-            'disbursement_reference' => 'TRF-OP-2026-001',
-            'disbursement_evidence' => UploadedFile::fake()->image('ss-transfer.png'),
-        ])->assertRedirect(route('fund-requests.index'));
-
         $fundRequest->refresh();
         $otherOperator = User::factory()->create(['role' => 'operator']);
         $this->assertDatabaseHas('fund_requests', [
             'id' => $fundRequest->id,
             'status' => FundRequest::STATUS_DISBURSED,
             'disbursed_amount' => 400000,
-            'disbursement_reference' => 'TRF-OP-2026-001',
+            'disbursement_reference' => null,
         ]);
         $this->assertTrue(Storage::disk('local')->exists($fundRequest->disbursement_evidence_path));
         $this->actingAs($otherOperator)
@@ -425,10 +422,14 @@ class OperationalFundWorkflowTest extends TestCase
             ->assertOk()
             ->assertHeader('X-Content-Type-Options', 'nosniff');
 
+        $this->get(route('fund-requests.index'))
+            ->assertOk()
+            ->assertDontSee('name="return_reference"', false);
+
         $this->actingAs($finance)
             ->post(route('fund-requests.settlement.verify', $fundRequest), [
                 'returned_amount' => 40000,
-                'return_reference' => 'RET-OP-2026-001',
+                'return_evidence' => UploadedFile::fake()->image('wrong-return.png'),
             ])
             ->assertSessionHasErrors('returned_amount');
 
@@ -436,16 +437,31 @@ class OperationalFundWorkflowTest extends TestCase
 
         $this->post(route('fund-requests.settlement.verify', $fundRequest), [
             'returned_amount' => 50000,
-            'return_reference' => 'RET-OP-2026-001',
+            'settlement_note' => 'Bukti diperiksa, sisa diterima.',
+        ])->assertSessionHasErrors('return_evidence');
+
+        $this->post(route('fund-requests.settlement.verify', $fundRequest), [
+            'returned_amount' => 50000,
+            'return_evidence' => UploadedFile::fake()->image('return.png'),
             'settlement_note' => 'Bukti diperiksa, sisa diterima.',
         ])->assertRedirect(route('fund-requests.index'));
 
+        $fundRequest->refresh();
         $this->assertDatabaseHas('fund_requests', [
             'id' => $fundRequest->id,
             'status' => FundRequest::STATUS_SETTLED,
             'spent_amount' => 350000,
             'returned_amount' => 50000,
+            'return_reference' => null,
         ]);
+        $this->assertTrue(Storage::disk('local')->exists($fundRequest->return_evidence_path));
+        $this->actingAs($finance)
+            ->get(route('fund-requests.return-evidence', $fundRequest))
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->actingAs($otherOperator)
+            ->get(route('fund-requests.return-evidence', $fundRequest))
+            ->assertNotFound();
         $this->assertSame(5, AuditLog::query()->where('auditable_type', $fundRequest->getMorphClass())->count());
         $settledNotification = $operator->notifications()->get()->first(
             fn ($notification): bool => $notification->data['subject'] === 'fund_request'
@@ -453,13 +469,39 @@ class OperationalFundWorkflowTest extends TestCase
         );
         $this->assertNotNull($settledNotification);
 
-        $this->get(route('fund-requests.index'))
+        $this->actingAs($finance)
+            ->get(route('fund-requests.index'))
             ->assertOk()
-            ->assertSee('Lihat screenshot bukti transfer')
+            ->assertSee('Lihat foto bukti pencairan')
+            ->assertSee('Lihat foto bukti pengembalian')
             ->assertSee('Lihat foto nota LPJ');
-        $this->get(route('operator-history.show', $operator))
+        $this->actingAs($finance)
+            ->get(route('operator-history.show', $operator))
             ->assertOk()
-            ->assertSee('Lihat screenshot bukti transfer');
+            ->assertSee('Lihat foto bukti pencairan')
+            ->assertSee('Lihat foto bukti pengembalian');
+    }
+
+    public function test_zero_fund_return_does_not_require_a_photo(): void
+    {
+        Storage::fake('local');
+        $finance = User::factory()->create(['role' => 'finance']);
+        $operator = User::factory()->create(['role' => 'operator']);
+        $fundRequest = FundRequest::factory()->create([
+            'user_id' => $operator->id,
+            'status' => FundRequest::STATUS_SETTLEMENT_SUBMITTED,
+            'disbursed_amount' => 100000,
+            'spent_amount' => 100000,
+        ]);
+
+        $this->actingAs($finance)
+            ->post(route('fund-requests.settlement.verify', $fundRequest), [
+                'returned_amount' => 0,
+            ])
+            ->assertRedirect(route('fund-requests.index'));
+
+        $this->assertSame(FundRequest::STATUS_SETTLED, $fundRequest->fresh()->status);
+        $this->assertNull($fundRequest->fresh()->return_evidence_path);
     }
 
     public function test_settlement_requires_a_photo_and_rejects_spending_above_the_disbursement(): void
@@ -604,7 +646,6 @@ class OperationalFundWorkflowTest extends TestCase
             'disbursed_amount' => 50000,
             'disbursement_method' => FundRequest::DISBURSEMENT_TRANSFER,
             'disbursed_date' => today()->toDateString(),
-            'disbursement_reference' => 'TRF-OWNER-001',
         ])->assertForbidden();
 
         $this->get(route('operator-history.show', $operator))

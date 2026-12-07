@@ -123,6 +123,11 @@
                                         <span class="badge badge-approved">Sudah dibayar</span>
                                         <small>{{ $expense->paid_date->format('d M Y') }} · {{ $expense->payer?->name ?? 'Pencatat dihapus' }}</small>
                                         @if ($expense->payment_reference)<small>Ref: {{ $expense->payment_reference }}</small>@endif
+                                        @if ($expense->payment_evidence_path)
+                                            <a class="text-link" href="{{ route('expenses.payment-evidence', $expense) }}" target="_blank" rel="noopener">Lihat bukti pembayaran</a>
+                                        @else
+                                            <small class="evidence-note">Bukti pembayaran transaksi lama belum tersimpan.</small>
+                                        @endif
                                     @else
                                         <span class="badge badge-pending">Belum dibayar</span>
                                     @endif
@@ -132,7 +137,13 @@
                             </td>
                             <td>
                                 <div class="table-actions">
-                                    @if ($expense->evidence_path)<a class="text-link" href="{{ route('expenses.evidence', $expense) }}" target="_blank" rel="noopener">Lihat bukti</a>@endif
+                                    @if ($expense->evidence_path)
+                                        <a class="text-link" href="{{ route('expenses.evidence', $expense) }}" target="_blank" rel="noopener">Lihat bukti</a>
+                                    @elseif ($expense->evidence_missing_reason)
+                                        <span class="evidence-note">Tanpa foto: {{ $expense->evidence_missing_reason }}</span>
+                                    @else
+                                        <span class="evidence-note">Bukti transaksi lama belum tersimpan.</span>
+                                    @endif
                                     @if ($expense->status === 'pending' && $expense->user_id === auth()->id())
                                         <a class="button button-small button-secondary" href="{{ route('expenses.edit', $expense) }}">Ubah pengajuan</a>
                                     @endif
@@ -149,12 +160,13 @@
                                         </form>
                                     @endif
                                     @if ($canReview && $expense->status === 'approved' && $expense->paid_date === null)
-                                        <form method="POST" action="{{ route('expenses.payment.store', $expense) }}" class="review-form">
+                                        <form method="POST" action="{{ route('expenses.payment.store', $expense) }}" enctype="multipart/form-data" class="review-form">
                                             @csrf
                                             <label class="sr-only" for="paid-date-{{ $expense->id }}">Tanggal pembayaran</label>
                                             <input id="paid-date-{{ $expense->id }}" name="paid_date" type="date" max="{{ today()->toDateString() }}" value="{{ today()->toDateString() }}" required>
-                                            <label class="sr-only" for="payment-reference-{{ $expense->id }}">Referensi pembayaran</label>
-                                            <input id="payment-reference-{{ $expense->id }}" name="payment_reference" maxlength="255" placeholder="Nomor referensi pembayaran" required>
+                                            <label for="payment-evidence-{{ $expense->id }}">Bukti pembayaran (foto wajib)</label>
+                                            <input id="payment-evidence-{{ $expense->id }}" name="payment_evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
+                                            @error('payment_evidence')<small class="field-error">{{ $message }}</small>@enderror
                                             <button class="button button-small button-primary" type="submit">Catat pembayaran</button>
                                         </form>
                                     @endif

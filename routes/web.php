@@ -59,6 +59,8 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
             ->middleware('can:manage-delivery-orders')
             ->name('delivery-order-payments.store');
     });
+    Route::get('/pesanan/pembayaran/{payment}/bukti', [DeliveryOrderPaymentController::class, 'evidence'])
+        ->name('delivery-order-payments.evidence');
 
     Route::middleware('can:view-operational-records')->group(function (): void {
         Route::get('/pengiriman', [DeliveryController::class, 'index'])->name('deliveries.index');
@@ -98,6 +100,8 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         ->middleware('can:review-finance')
         ->name('expenses.payment.store');
     Route::get('/pengeluaran/{expense}/bukti', [ExpenseController::class, 'evidence'])->name('expenses.evidence');
+    Route::get('/pengeluaran/{expense}/bukti-pembayaran', [ExpenseController::class, 'paymentEvidence'])
+        ->name('expenses.payment-evidence');
 
     Route::middleware('can:view-fund-requests')->group(function (): void {
         Route::get('/permintaan-dana', [FundRequestController::class, 'index'])->name('fund-requests.index');
@@ -105,6 +109,8 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
             ->name('fund-requests.evidence');
         Route::get('/permintaan-dana/{fundRequest}/bukti-pencairan', [FundRequestController::class, 'disbursementEvidence'])
             ->name('fund-requests.disbursement-evidence');
+        Route::get('/permintaan-dana/{fundRequest}/bukti-pengembalian', [FundRequestController::class, 'returnEvidence'])
+            ->name('fund-requests.return-evidence');
     });
     Route::middleware('can:request-operational-funds')->group(function (): void {
         Route::get('/permintaan-dana/baru', [FundRequestController::class, 'create'])->name('fund-requests.create');

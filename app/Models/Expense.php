@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'review_note',
     'paid_date',
     'payment_reference',
+    'payment_evidence_path',
     'paid_by',
     'resubmitted_from_id',
 ])]

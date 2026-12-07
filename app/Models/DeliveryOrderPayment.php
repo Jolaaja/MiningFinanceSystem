@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'payment_date',
     'amount',
     'payment_reference',
+    'payment_evidence_path',
     'recorded_by',
 ])]
 class DeliveryOrderPayment extends Model

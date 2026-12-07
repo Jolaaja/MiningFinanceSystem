@@ -57,7 +57,6 @@ class PendingSubmissionEditTest extends TestCase
             'equipment_id' => '',
             'amount' => 250000,
             'description' => 'Rincian yang sudah diperbaiki',
-            'evidence_missing_reason' => 'Bukti masih diproses.',
             'evidence' => UploadedFile::fake()->image('nota.png'),
         ])->assertRedirect(route('expenses.index'));
 

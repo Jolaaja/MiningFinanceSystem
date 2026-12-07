@@ -187,12 +187,19 @@
             @else
                 <div class="table-wrap">
                     <table>
-                        <thead><tr><th>Tanggal diterima</th><th>Pesanan</th><th>Referensi</th><th>Dicatat oleh</th><th>Jumlah diterima</th></tr></thead>
+                        <thead><tr><th>Tanggal diterima</th><th>Pesanan</th><th>Referensi</th><th>Bukti</th><th>Dicatat oleh</th><th>Jumlah diterima</th></tr></thead>
                         <tbody>@foreach ($deliveryPaymentDetails as $payment)
                             <tr>
                                 <td>{{ $payment->payment_date->translatedFormat('d M Y') }}</td>
                                 <td><strong>{{ $payment->order->orderNumber() }}</strong><small>{{ $payment->order->customer_name }}</small></td>
                                 <td>{{ $payment->payment_reference ?? '—' }}</td>
+                                <td>
+                                    @if ($payment->payment_evidence_path)
+                                        <a class="text-link" href="{{ route('delivery-order-payments.evidence', $payment) }}" target="_blank" rel="noopener">Lihat foto bukti</a>
+                                    @else
+                                        <span class="evidence-note">Transaksi lama · bukti belum tersimpan</span>
+                                    @endif
+                                </td>
                                 <td>{{ $payment->recorder?->name ?? 'Pencatat dihapus' }}</td>
                                 <td class="amount">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
                             </tr>
@@ -253,6 +260,11 @@
                                     <span class="badge badge-approved">Sudah dibayar</span>
                                     <small>{{ $expense->paid_date->format('d M Y') }} · {{ $expense->payer?->name ?? 'Pencatat dihapus' }}</small>
                                     @if ($expense->payment_reference)<small>Ref: {{ $expense->payment_reference }}</small>@endif
+                                    @if ($expense->payment_evidence_path)
+                                        <a class="text-link" href="{{ route('expenses.payment-evidence', $expense) }}" target="_blank" rel="noopener">Lihat bukti pembayaran</a>
+                                    @else
+                                        <small class="evidence-note">Bukti pembayaran transaksi lama belum tersimpan.</small>
+                                    @endif
                                 @elseif ($expense->status === 'approved')
                                     <span class="badge badge-pending">Belum dibayar</span>
                                 @else

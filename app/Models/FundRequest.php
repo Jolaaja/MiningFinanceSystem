@@ -36,6 +36,7 @@ use Illuminate\Support\Arr;
     'settlement_submitted_at',
     'returned_amount',
     'return_reference',
+    'return_evidence_path',
     'settlement_note',
     'settlement_verified_by',
     'settlement_verified_at',

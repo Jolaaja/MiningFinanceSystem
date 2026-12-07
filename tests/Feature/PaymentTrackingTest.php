@@ -6,6 +6,8 @@ use App\Models\AuditLog;
 use App\Models\Expense;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PaymentTrackingTest extends TestCase
@@ -14,6 +16,7 @@ class PaymentTrackingTest extends TestCase
 
     public function test_finance_can_record_payment_without_changing_approval_status(): void
     {
+        Storage::fake('local');
         $finance = User::factory()->create(['name' => 'Staf Keuangan', 'role' => 'finance']);
         $expense = Expense::factory()->create([
             'status' => Expense::STATUS_APPROVED,
@@ -24,9 +27,14 @@ class PaymentTrackingTest extends TestCase
         $paidDate = today()->subDay()->toDateString();
 
         $this->actingAs($finance)
+            ->get(route('expenses.index'))
+            ->assertOk()
+            ->assertDontSee('name="payment_reference"', false);
+
+        $this->actingAs($finance)
             ->post(route('expenses.payment.store', $expense), [
                 'paid_date' => $paidDate,
-                'payment_reference' => 'TRF-2026-001',
+                'payment_evidence' => UploadedFile::fake()->image('transfer.png'),
             ])
             ->assertRedirect(route('expenses.index'))
             ->assertSessionHas('success', 'Pembayaran berhasil dicatat.');
@@ -34,24 +42,33 @@ class PaymentTrackingTest extends TestCase
         $expense->refresh();
         $this->assertSame(Expense::STATUS_APPROVED, $expense->status);
         $this->assertSame($paidDate, $expense->paid_date->toDateString());
-        $this->assertSame('TRF-2026-001', $expense->payment_reference);
+        $this->assertNull($expense->payment_reference);
         $this->assertSame($finance->id, $expense->paid_by);
+        $this->assertTrue(Storage::disk('local')->exists($expense->payment_evidence_path));
 
         $audit = AuditLog::query()->where('event', 'expense.paid')->sole();
         $this->assertSame($finance->id, $audit->actor_id);
         $this->assertSame('unpaid', $audit->changes['payment_status']['old']);
         $this->assertSame('paid', $audit->changes['payment_status']['new']);
-        $this->assertSame('TRF-2026-001', $audit->changes['payment_reference']['new']);
+        $this->assertTrue($audit->changes['payment_evidence_attached']['new']);
 
         $this->get(route('expenses.index'))
             ->assertOk()
             ->assertSee('Sudah dibayar')
-            ->assertSee('TRF-2026-001')
-            ->assertSee('Staf Keuangan');
+            ->assertSee('Staf Keuangan')
+            ->assertSee('Lihat bukti pembayaran');
+
+        $this->get(route('expenses.payment-evidence', $expense))
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->actingAs(User::factory()->create(['role' => 'operator']))
+            ->get(route('expenses.payment-evidence', $expense))
+            ->assertNotFound();
     }
 
     public function test_only_finance_can_pay_approved_expenses_and_payment_cannot_be_recorded_twice(): void
     {
+        Storage::fake('local');
         $director = User::factory()->create(['role' => 'owner']);
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
@@ -59,7 +76,6 @@ class PaymentTrackingTest extends TestCase
         $pendingExpense = Expense::factory()->create(['status' => Expense::STATUS_PENDING]);
         $payload = [
             'paid_date' => today()->toDateString(),
-            'payment_reference' => 'TRF-2026-002',
         ];
 
         $this->actingAs($operator)
@@ -71,18 +87,42 @@ class PaymentTrackingTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($finance)
-            ->post(route('expenses.payment.store', $pendingExpense), $payload)
+            ->post(route('expenses.payment.store', $pendingExpense), [
+                ...$payload,
+                'payment_evidence' => UploadedFile::fake()->image('pending.png'),
+            ])
             ->assertStatus(409);
 
-        $this->post(route('expenses.payment.store', $approvedExpense), $payload)
+        $this->post(route('expenses.payment.store', $approvedExpense), [
+            ...$payload,
+            'payment_evidence' => UploadedFile::fake()->image('payment.png'),
+        ])
             ->assertRedirect(route('expenses.index'));
 
-        $this->post(route('expenses.payment.store', $approvedExpense), $payload)
+        $this->post(route('expenses.payment.store', $approvedExpense), [
+            ...$payload,
+            'payment_evidence' => UploadedFile::fake()->image('duplicate.png'),
+        ])
             ->assertStatus(409);
 
         $this->assertSame(Expense::STATUS_APPROVED, $approvedExpense->fresh()->status);
         $this->assertSame(1, AuditLog::query()->where('event', 'expense.paid')->count());
         $this->assertNull($pendingExpense->fresh()->paid_date);
+    }
+
+    public function test_payment_cannot_be_recorded_without_a_photo_evidence(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $expense = Expense::factory()->create(['status' => Expense::STATUS_APPROVED]);
+
+        $this->actingAs($finance)
+            ->post(route('expenses.payment.store', $expense), [
+                'paid_date' => today()->toDateString(),
+            ])
+            ->assertSessionHasErrors('payment_evidence');
+
+        $this->assertNull($expense->fresh()->paid_date);
+        $this->assertDatabaseCount('audit_logs', 0);
     }
 
     public function test_report_separates_paid_and_unpaid_approved_totals_and_exports_payment_details(): void
@@ -129,7 +169,6 @@ class PaymentTrackingTest extends TestCase
 
         $this->post(route('expenses.payment.store', $expense), [
             'paid_date' => today()->toDateString(),
-            'payment_reference' => 'TRF-2026-003',
         ])->assertRedirect(route('login'));
     }
 }

@@ -896,6 +896,7 @@ class DeliveryOrderWorkflowTest extends TestCase
     public function test_manager_cannot_record_payment_above_completed_revenue(): void
     {
         $this->freezeTime();
+        Storage::fake('local');
         $finance = User::factory()->create(['role' => 'finance']);
         $manager = User::factory()->create(['role' => 'operator']);
         $order = DeliveryOrder::factory()->create();
@@ -907,8 +908,12 @@ class DeliveryOrderWorkflowTest extends TestCase
         $payment = [
             'payment_date' => today()->toDateString(),
             'amount' => 1500001,
-            'payment_reference' => 'TRF-001',
         ];
+
+        $this->actingAs($manager)
+            ->get(route('delivery-orders.show', $order))
+            ->assertOk()
+            ->assertDontSee('name="payment_reference"', false);
 
         $this->actingAs($finance)
             ->post(route('delivery-order-payments.store', $order), $payment)
@@ -916,7 +921,10 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $this->actingAs($manager)
             ->from(route('delivery-orders.show', $order))
-            ->post(route('delivery-order-payments.store', $order), $payment)
+            ->post(route('delivery-order-payments.store', $order), [
+                ...$payment,
+                'payment_evidence' => UploadedFile::fake()->image('too-much.png'),
+            ])
             ->assertSessionHasErrors('amount');
 
         $this->assertDatabaseCount('delivery_order_payments', 0);
@@ -924,13 +932,29 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->post(route('delivery-order-payments.store', $order), [
             ...$payment,
             'amount' => 1500000,
+        ])->assertSessionHasErrors('payment_evidence');
+
+        $this->post(route('delivery-order-payments.store', $order), [
+            ...$payment,
+            'amount' => 1500000,
+            'payment_evidence' => UploadedFile::fake()->image('customer-payment.png'),
         ])->assertRedirect(route('delivery-orders.show', $order));
 
+        $paymentRecord = DeliveryOrderPayment::query()->sole();
         $this->assertDatabaseHas('delivery_order_payments', [
             'delivery_order_id' => $order->id,
             'amount' => 1500000,
+            'payment_reference' => null,
             'recorded_by' => $manager->id,
         ]);
+        $this->assertTrue(Storage::disk('local')->exists($paymentRecord->payment_evidence_path));
+        $this->actingAs($manager)
+            ->get(route('delivery-order-payments.evidence', $paymentRecord))
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->actingAs($finance)
+            ->get(route('delivery-order-payments.evidence', $paymentRecord))
+            ->assertOk();
     }
 
     public function test_director_dashboard_does_not_expose_companywide_operational_data(): void

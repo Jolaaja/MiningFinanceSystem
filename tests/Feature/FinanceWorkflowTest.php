@@ -165,8 +165,17 @@ class FinanceWorkflowTest extends TestCase
                 'expense_category_id' => $category->id,
                 'amount' => 75000,
                 'expense_date' => today()->toDateString(),
+                'description' => 'Biaya operasional Direktur tanpa bukti',
+            ])
+            ->assertSessionHasErrors('evidence');
+
+        $this->actingAs($director)
+            ->post(route('expenses.store'), [
+                'expense_category_id' => $category->id,
+                'amount' => 75000,
+                'expense_date' => today()->toDateString(),
                 'description' => 'Biaya operasional Direktur',
-                'evidence_missing_reason' => 'Bukti transaksi tidak tersedia.',
+                'evidence' => UploadedFile::fake()->image('nota-direktur.png'),
             ])
             ->assertRedirect(route('expenses.index'));
 
@@ -192,7 +201,7 @@ class FinanceWorkflowTest extends TestCase
                 'description' => 'Biaya operasional',
                 'evidence_missing_reason' => 'Bukti transaksi tidak tersedia.',
             ])
-            ->assertSessionHasErrors('expense_type');
+            ->assertSessionHasErrors(['expense_type', 'evidence']);
 
         $this->assertDatabaseCount('expenses', 0);
     }
@@ -431,7 +440,7 @@ class FinanceWorkflowTest extends TestCase
         $this->actingAs($operator)
             ->get(route('expenses.create'))
             ->assertOk()
-            ->assertSee('* wajib untuk Manager Lapangan')
+            ->assertSee('* wajib')
             ->assertSee('required', false)
             ->assertSee('capture="environment"', false);
 
