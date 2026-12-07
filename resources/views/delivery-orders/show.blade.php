@@ -121,7 +121,7 @@
                                 <td>{{ $payment->payment_reference ?: '-' }}</td>
                                 <td>
                                     @if ($payment->payment_evidence_path)
-                                        <a class="text-link" href="{{ route('delivery-order-payments.evidence', $payment) }}" target="_blank" rel="noopener">Lihat foto bukti</a>
+                                        <a class="text-link" href="{{ route('delivery-order-payments.evidence', $payment) }}" data-evidence-preview data-evidence-label="Bukti pembayaran pesanan">Lihat foto bukti</a>
                                     @else
                                         <span class="evidence-note">Transaksi lama · bukti belum tersimpan</span>
                                     @endif

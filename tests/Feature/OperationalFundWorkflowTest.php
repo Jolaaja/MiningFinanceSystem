@@ -456,6 +456,13 @@ class OperationalFundWorkflowTest extends TestCase
         ]);
         $this->assertTrue(Storage::disk('local')->exists($fundRequest->return_evidence_path));
         $this->actingAs($finance)
+            ->get(route('fund-requests.index'))
+            ->assertOk()
+            ->assertSee('data-evidence-dialog', false)
+            ->assertSee('data-evidence-preview', false)
+            ->assertDontSee('target="_blank"', false);
+
+        $this->actingAs($finance)
             ->get(route('fund-requests.return-evidence', $fundRequest))
             ->assertOk()
             ->assertHeader('X-Content-Type-Options', 'nosniff');

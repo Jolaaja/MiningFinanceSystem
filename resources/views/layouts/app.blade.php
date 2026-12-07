@@ -154,6 +154,15 @@
         </main>
     </div>
 
+    <dialog class="evidence-preview-dialog" data-evidence-dialog aria-label="Pratinjau foto">
+        <div class="evidence-preview-content">
+            <button class="button button-secondary button-small" type="button" data-evidence-close>Tutup</button>
+            <img data-evidence-image alt="">
+            <p data-evidence-caption></p>
+            <p class="field-error" data-evidence-error role="alert" hidden>Foto tidak dapat dimuat. Periksa akses atau coba lagi.</p>
+        </div>
+    </dialog>
+
     <nav class="mobile-tabbar" aria-label="Navigasi cepat">
         <a class="mobile-tabbar-item {{ request()->routeIs('dashboard') ? 'active' : '' }}"
             aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}"

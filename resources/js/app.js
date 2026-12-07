@@ -456,6 +456,7 @@ const evidenceStatusRoot = document.querySelector('[data-evidence-status-url]');
 const evidencePreviewDialog = document.querySelector('[data-evidence-dialog]');
 const evidencePreviewImage = evidencePreviewDialog?.querySelector('[data-evidence-image]');
 const evidencePreviewCaption = evidencePreviewDialog?.querySelector('[data-evidence-caption]');
+const evidencePreviewError = evidencePreviewDialog?.querySelector('[data-evidence-error]');
 const evidenceUpdateFeedback = document.querySelector('[data-evidence-update-feedback]');
 let activeEvidenceType = null;
 
@@ -464,6 +465,22 @@ if (
     && evidencePreviewImage instanceof HTMLImageElement
     && evidencePreviewCaption instanceof HTMLElement
 ) {
+    evidencePreviewImage.addEventListener('load', () => {
+        evidencePreviewImage.hidden = false;
+
+        if (evidencePreviewError instanceof HTMLElement) {
+            evidencePreviewError.hidden = true;
+        }
+    });
+
+    evidencePreviewImage.addEventListener('error', () => {
+        evidencePreviewImage.hidden = true;
+
+        if (evidencePreviewError instanceof HTMLElement) {
+            evidencePreviewError.hidden = false;
+        }
+    });
+
     document.querySelectorAll('[data-evidence-preview]').forEach((previewLink) => {
         if (!(previewLink instanceof HTMLAnchorElement)) {
             return;
@@ -476,6 +493,12 @@ if (
 
             event.preventDefault();
             activeEvidenceType = previewLink.closest('[data-evidence-item]')?.dataset.evidenceType || null;
+            evidencePreviewImage.hidden = false;
+
+            if (evidencePreviewError instanceof HTMLElement) {
+                evidencePreviewError.hidden = true;
+            }
+
             evidencePreviewImage.src = previewLink.dataset.evidenceUrl || previewLink.href;
             evidencePreviewImage.alt = `Bukti foto ${previewLink.dataset.evidenceLabel || 'perjalanan'}`;
             evidencePreviewCaption.textContent = previewLink.dataset.evidenceLabel || 'Bukti foto perjalanan';
@@ -496,6 +519,11 @@ if (
     evidencePreviewDialog.addEventListener('close', () => {
         activeEvidenceType = null;
         evidencePreviewImage.removeAttribute('src');
+        evidencePreviewImage.hidden = false;
+
+        if (evidencePreviewError instanceof HTMLElement) {
+            evidencePreviewError.hidden = true;
+        }
     });
 }
 

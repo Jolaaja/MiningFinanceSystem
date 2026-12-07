@@ -136,7 +136,7 @@
                             <p class="review-note">{{ $fundRequest->review_note }}</p>
                         @endif
                         @if ($fundRequest->disbursement_evidence_path)
-                            <p><a class="text-link" href="{{ route('fund-requests.disbursement-evidence', $fundRequest) }}" target="_blank" rel="noopener">Lihat foto bukti pencairan</a></p>
+                            <p><a class="text-link" href="{{ route('fund-requests.disbursement-evidence', $fundRequest) }}" data-evidence-preview data-evidence-label="Bukti pencairan dana">Lihat foto bukti pencairan</a></p>
                         @elseif (in_array($fundRequest->status, ['disbursed', 'settlement_submitted', 'settled'], true))
                             <p class="evidence-note">Bukti pencairan transaksi lama belum tersimpan.</p>
                         @endif
@@ -230,7 +230,7 @@
                             <div class="panel compact-panel">
                                 <h3>Bukti pertanggungjawaban</h3>
                                 @if ($fundRequest->evidence_path)
-                                    <a class="text-link" href="{{ route('fund-requests.evidence', $fundRequest) }}" target="_blank" rel="noopener">Lihat foto bukti</a>
+                                    <a class="text-link" href="{{ route('fund-requests.evidence', $fundRequest) }}" data-evidence-preview data-evidence-label="Bukti pertanggungjawaban">Lihat foto bukti</a>
                                 @else
                                     <p class="evidence-note">Tanpa foto: {{ $fundRequest->evidence_missing_reason }}</p>
                                 @endif
@@ -266,10 +266,10 @@
 
                         @if ($fundRequest->status === 'settled')
                             @if ($fundRequest->evidence_path)
-                                <p><a class="text-link" href="{{ route('fund-requests.evidence', $fundRequest) }}" target="_blank" rel="noopener">Lihat foto nota LPJ</a></p>
+                                <p><a class="text-link" href="{{ route('fund-requests.evidence', $fundRequest) }}" data-evidence-preview data-evidence-label="Foto nota LPJ">Lihat foto nota LPJ</a></p>
                             @endif
                             @if ($fundRequest->return_evidence_path)
-                                <p><a class="text-link" href="{{ route('fund-requests.return-evidence', $fundRequest) }}" target="_blank" rel="noopener">Lihat foto bukti pengembalian</a></p>
+                                <p><a class="text-link" href="{{ route('fund-requests.return-evidence', $fundRequest) }}" data-evidence-preview data-evidence-label="Bukti pengembalian dana">Lihat foto bukti pengembalian</a></p>
                             @elseif ($fundRequest->returned_amount > 0)
                                 <p class="evidence-note">Bukti pengembalian transaksi lama belum tersimpan.</p>
                             @endif

@@ -195,7 +195,7 @@
                                 <td>{{ $payment->payment_reference ?? '—' }}</td>
                                 <td>
                                     @if ($payment->payment_evidence_path)
-                                        <a class="text-link" href="{{ route('delivery-order-payments.evidence', $payment) }}" target="_blank" rel="noopener">Lihat foto bukti</a>
+                                        <a class="text-link" href="{{ route('delivery-order-payments.evidence', $payment) }}" data-evidence-preview data-evidence-label="Bukti pembayaran pelanggan">Lihat foto bukti</a>
                                     @else
                                         <span class="evidence-note">Transaksi lama · bukti belum tersimpan</span>
                                     @endif
@@ -261,7 +261,7 @@
                                     <small>{{ $expense->paid_date->format('d M Y') }} · {{ $expense->payer?->name ?? 'Pencatat dihapus' }}</small>
                                     @if ($expense->payment_reference)<small>Ref: {{ $expense->payment_reference }}</small>@endif
                                     @if ($expense->payment_evidence_path)
-                                        <a class="text-link" href="{{ route('expenses.payment-evidence', $expense) }}" target="_blank" rel="noopener">Lihat bukti pembayaran</a>
+                                        <a class="text-link" href="{{ route('expenses.payment-evidence', $expense) }}" data-evidence-preview data-evidence-label="Bukti pembayaran pengeluaran">Lihat bukti pembayaran</a>
                                     @else
                                         <small class="evidence-note">Bukti pembayaran transaksi lama belum tersimpan.</small>
                                     @endif

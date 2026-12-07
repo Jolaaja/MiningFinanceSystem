@@ -84,7 +84,7 @@
                     <small class="form-hint">Setiap pengajuan, perubahan, dan pengajuan ulang wajib menyertakan foto bukti transaksi.</small>
                     @if ($hasReusableEvidence)
                         <small class="form-hint">Foto sebelumnya hanya untuk referensi dan tidak menggantikan foto baru.</small>
-                        <a class="text-link" href="{{ route('expenses.evidence', $formRecord) }}" target="_blank" rel="noopener">Lihat foto sebelumnya</a>
+                        <a class="text-link" href="{{ route('expenses.evidence', $formRecord) }}" data-evidence-preview data-evidence-label="Bukti pengeluaran sebelumnya">Lihat foto sebelumnya</a>
                     @endif
                     @error('evidence')<small class="field-error">{{ $message }}</small>@enderror
                 </div>

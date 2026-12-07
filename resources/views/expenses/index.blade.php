@@ -124,7 +124,7 @@
                                         <small>{{ $expense->paid_date->format('d M Y') }} · {{ $expense->payer?->name ?? 'Pencatat dihapus' }}</small>
                                         @if ($expense->payment_reference)<small>Ref: {{ $expense->payment_reference }}</small>@endif
                                         @if ($expense->payment_evidence_path)
-                                            <a class="text-link" href="{{ route('expenses.payment-evidence', $expense) }}" target="_blank" rel="noopener">Lihat bukti pembayaran</a>
+                                            <a class="text-link" href="{{ route('expenses.payment-evidence', $expense) }}" data-evidence-preview data-evidence-label="Bukti pembayaran pengeluaran">Lihat bukti pembayaran</a>
                                         @else
                                             <small class="evidence-note">Bukti pembayaran transaksi lama belum tersimpan.</small>
                                         @endif
@@ -138,7 +138,7 @@
                             <td>
                                 <div class="table-actions">
                                     @if ($expense->evidence_path)
-                                        <a class="text-link" href="{{ route('expenses.evidence', $expense) }}" target="_blank" rel="noopener">Lihat bukti</a>
+                                        <a class="text-link" href="{{ route('expenses.evidence', $expense) }}" data-evidence-preview data-evidence-label="Bukti pengeluaran">Lihat bukti</a>
                                     @elseif ($expense->evidence_missing_reason)
                                         <span class="evidence-note">Tanpa foto: {{ $expense->evidence_missing_reason }}</span>
                                     @else

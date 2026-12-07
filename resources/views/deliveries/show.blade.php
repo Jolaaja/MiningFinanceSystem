@@ -168,14 +168,6 @@
             @endif
         </section>
 
-        <dialog class="evidence-preview-dialog" data-evidence-dialog aria-label="Pratinjau foto perjalanan">
-            <div class="evidence-preview-content">
-                <button class="button button-secondary button-small" type="button" data-evidence-close>Tutup</button>
-                <img data-evidence-image alt="">
-                <p data-evidence-caption></p>
-            </div>
-        </dialog>
-
         @unless ($canReview)
             @if ($delivery->status === 'in_progress' && $delivery->submitted_by === auth()->id())
                 <form method="POST" action="{{ route('deliveries.complete', $delivery) }}" enctype="multipart/form-data" class="form-stack">

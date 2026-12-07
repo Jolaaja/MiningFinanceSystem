@@ -133,7 +133,7 @@
                     @endif
                     @if ($hasReusableEvidence)
                         <small class="form-hint">Foto sebelumnya hanya untuk referensi dan tidak menggantikan foto baru.</small>
-                        <a class="text-link" href="{{ route('work-logs.evidence', $formRecord) }}" target="_blank" rel="noopener">Lihat foto sebelumnya</a>
+                        <a class="text-link" href="{{ route('work-logs.evidence', $formRecord) }}" data-evidence-preview data-evidence-label="Foto aktivitas sebelumnya">Lihat foto sebelumnya</a>
                     @endif
                     @error('evidence')<small class="field-error">{{ $message }}</small>@enderror
                 </div>

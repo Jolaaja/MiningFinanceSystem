@@ -88,7 +88,7 @@
                             <td><span class="badge badge-{{ $log->status }}">{{ $statuses[$log->status] }}</span>@if ($log->review_note)<small class="review-note">{{ $log->review_note }}</small>@endif</td>
                             <td>
                                 <div class="table-actions">
-                                    @if ($log->evidence_path)<a class="text-link" href="{{ route('work-logs.evidence', $log) }}" target="_blank" rel="noopener">Lihat foto</a>@endif
+                                    @if ($log->evidence_path)<a class="text-link" href="{{ route('work-logs.evidence', $log) }}" data-evidence-preview data-evidence-label="Foto aktivitas alat">Lihat foto</a>@endif
                                     @if ($log->status === \App\Models\WorkLog::STATUS_IN_PROGRESS && $log->user_id === auth()->id())
                                         <a class="button button-small button-primary" href="{{ route('work-logs.finish', $log) }}">Selesaikan shift</a>
                                     @endif
