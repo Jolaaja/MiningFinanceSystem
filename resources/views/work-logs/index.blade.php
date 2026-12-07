@@ -65,15 +65,15 @@
                 @if ($hasFilters)<a class="button button-secondary button-small" href="{{ route('work-logs.index') }}">Hapus penyaringan</a>@endif
             </div>
         @else
-            <div class="table-wrap">
-                <table>
+            <div class="table-wrap mobile-card-table-wrap">
+                <table class="mobile-card-table">
                     <thead><tr><th>Tanggal mulai</th><th>Unit</th><th>Jam / durasi</th><th>Hour meter</th><th>Manager Lapangan</th><th>Kegiatan</th><th>Status</th><th>Bukti / tindakan</th></tr></thead>
                     <tbody>
                     @foreach ($workLogs as $log)
                         <tr id="work-log-{{ $log->id }}">
-                            <td>{{ $log->work_date->format('d M Y') }}</td>
-                            <td><strong>{{ $log->equipment->code }}</strong><small>{{ $log->equipment->name }}</small></td>
-                            <td>
+                            <td><span class="mobile-table-label" aria-hidden="true">Tanggal mulai</span>{{ $log->work_date->format('d M Y') }}</td>
+                            <td><span class="mobile-table-label" aria-hidden="true">Unit</span><strong>{{ $log->equipment->code }}</strong><small>{{ $log->equipment->name }}</small></td>
+                            <td><span class="mobile-table-label" aria-hidden="true">Jam / durasi</span>
                                 @if ($log->end_time !== null)
                                     {{ substr($log->start_time, 0, 5) }}–{{ $log->endDate()->format('d M') }} {{ substr($log->end_time, 0, 5) }}
                                     <small>{{ $log->durationLabel() }}@if ($log->endsNextDay()) · selesai esok hari @endif</small>
@@ -82,11 +82,12 @@
                                     <small>Jam selesai dicatat saat shift diakhiri.</small>
                                 @endif
                             </td>
-                            <td>@if ($log->meter_start !== null && $log->meter_end !== null){{ $log->meter_start }}–{{ $log->meter_end }} jam<small>Perubahan {{ number_format((float) $log->meter_end - (float) $log->meter_start, 1, ',', '.') }} jam</small>@else<span class="muted">-</span>@endif</td>
-                            <td>{{ $log->operator->name }}</td>
-                            <td>{{ $log->description }}@if ($log->resubmitted_from_id)<small>Pengajuan ulang · riwayat sebelumnya tersimpan</small>@endif</td>
-                            <td><span class="badge badge-{{ $log->status }}">{{ $statuses[$log->status] }}</span>@if ($log->review_note)<small class="review-note">{{ $log->review_note }}</small>@endif</td>
-                            <td>
+                            <td><span class="mobile-table-label" aria-hidden="true">Hour meter</span>@if ($log->meter_start !== null && $log->meter_end !== null){{ $log->meter_start }}–{{ $log->meter_end }} jam<small>Perubahan {{ number_format((float) $log->meter_end - (float) $log->meter_start, 1, ',', '.') }} jam</small>@else<span class="muted">-</span>@endif</td>
+                            <td><span class="mobile-table-label" aria-hidden="true">Manager Lapangan</span>{{ $log->operator->name }}</td>
+                            <td class="mobile-card-wide"><span class="mobile-table-label" aria-hidden="true">Kegiatan</span>{{ $log->description }}@if ($log->resubmitted_from_id)<small>Pengajuan ulang · riwayat sebelumnya tersimpan</small>@endif</td>
+                            <td><span class="mobile-table-label" aria-hidden="true">Status</span><span class="badge badge-{{ $log->status }}">{{ $statuses[$log->status] }}</span>@if ($log->review_note)<small class="review-note">{{ $log->review_note }}</small>@endif</td>
+                            <td class="mobile-card-actions">
+                                <span class="mobile-table-label" aria-hidden="true">Bukti / tindakan</span>
                                 <div class="table-actions">
                                     @if ($log->evidence_path)<x-photo-evidence :record="$log" type="work_log" label="aktivitas alat" />@endif
                                     @if ($log->status === \App\Models\WorkLog::STATUS_IN_PROGRESS && $log->user_id === auth()->id())

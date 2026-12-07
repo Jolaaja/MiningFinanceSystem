@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
     'delivery_order_id',
     'submitted_by',
     'delivery_date',
+    'vehicle_id',
     'vehicle_plate',
     'vehicle_type',
     'driver_name',
@@ -85,6 +86,11 @@ class Delivery extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function vehicle(): BelongsTo
+    {
+        return $this->belongsTo(Vehicle::class);
     }
 
     public function photoEvidences(): MorphMany

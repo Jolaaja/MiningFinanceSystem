@@ -91,6 +91,10 @@
                         </a>
                     @endcan
                     @can('review-finance')
+                            <a class="{{ request()->routeIs('vehicles.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicles.*') ? 'page' : 'false' }}" href="{{ route('vehicles.index') }}">
+                                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg></span>
+                                <span class="nav-label">Kendaraan</span>
+                            </a>
                             <a class="{{ request()->routeIs('equipment.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('equipment.*') ? 'page' : 'false' }}" href="{{ route('equipment.index') }}">
                                 <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h8l1 3 3 2v8h-3l-1 3H8l-1-3H4V9l3-2z"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v2m0 16v2M3 12h2m14 0h2"/></svg></span>
                                 <span class="nav-label">Data unit</span>

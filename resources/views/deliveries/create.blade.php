@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro">
-        <p class="muted">Catat pesanan, kendaraan, sopir, dan bukti keberangkatan. Setelah muatan diterima, unggah foto tiba dan serah-terima sekaligus dari satu formulir.</p>
+        <p class="muted">Catat pesanan, kendaraan terdaftar, sopir, dan bukti keberangkatan. Setelah muatan diterima, unggah foto tiba dan serah-terima sekaligus dari satu formulir.</p>
     </div>
 
     @if ($orders->isEmpty())
@@ -16,6 +16,12 @@
             @can('manage-delivery-orders')
                 <a class="button button-primary" href="{{ route('delivery-orders.create') }}">Catat pesanan</a>
             @endcan
+        </div>
+    @elseif ($vehicles->isEmpty())
+        <div class="panel empty-state">
+            <span>🚚</span>
+            <strong>Belum ada kendaraan aktif</strong>
+            <p>Minta Keuangan menambahkan atau mengaktifkan kendaraan sebelum mencatat perjalanan.</p>
         </div>
     @else
         <section class="panel form-panel">
@@ -46,20 +52,18 @@
                             @error('delivery_date')<small class="field-error">{{ $message }}</small>@enderror
                         @endif
                     </div>
-                    <div class="field">
-                        <label for="vehicle_type">Jenis kendaraan <span class="required">*</span></label>
-                        <select id="vehicle_type" name="vehicle_type" required>
-                            <option value="">Pilih jenis kendaraan</option>
-                            @foreach ($vehicleTypes as $value => $label)
-                                <option value="{{ $value }}" @selected(old('vehicle_type') === $value)>{{ $label }}</option>
+                    <div class="field field-full">
+                        <label for="vehicle_id">Kendaraan <span class="required">*</span></label>
+                        <select id="vehicle_id" name="vehicle_id" required>
+                            <option value="">Pilih kendaraan</option>
+                            @foreach ($vehicles as $vehicle)
+                                <option value="{{ $vehicle->id }}" @selected((string) old('vehicle_id') === (string) $vehicle->id)>
+                                    {{ $vehicleTypes[$vehicle->vehicle_type] ?? 'Jenis tidak valid' }} · {{ $vehicle->plate_number }}
+                                </option>
                             @endforeach
                         </select>
-                        @error('vehicle_type')<small class="field-error">{{ $message }}</small>@enderror
-                    </div>
-                    <div class="field">
-                        <label for="vehicle_plate">Nomor kendaraan <span class="required">*</span></label>
-                        <input id="vehicle_plate" name="vehicle_plate" value="{{ old('vehicle_plate') }}" maxlength="32" placeholder="Contoh: B 1234 XYZ" required>
-                        @error('vehicle_plate')<small class="field-error">{{ $message }}</small>@enderror
+                        <small class="form-hint">Jenis dan nomor kendaraan diambil dari daftar Keuangan.</small>
+                        @error('vehicle_id')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                     <div class="field">
                         <label for="driver_name">Nama sopir/operator <span class="required">*</span></label>

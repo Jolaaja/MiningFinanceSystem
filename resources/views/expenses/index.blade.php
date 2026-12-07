@@ -95,16 +95,16 @@
                 @if ($hasFilters)<a class="button button-secondary button-small" href="{{ route('expenses.index') }}">Hapus penyaringan</a>@endif
             </div>
         @else
-            <div class="table-wrap">
-                <table>
+            <div class="table-wrap mobile-card-table-wrap">
+                <table class="mobile-card-table">
                     <thead><tr><th>Tanggal</th><th>Kategori &amp; keterangan</th><th>Unit</th><th>Pengaju</th><th>Jumlah</th><th>Persetujuan</th><th>Pembayaran</th><th>Bukti / tindakan</th></tr></thead>
                     <tbody>
                     @foreach ($expenses as $expense)
                         <tr id="expense-{{ $expense->id }}">
-                            <td>{{ $expense->expense_date->format('d M Y') }}</td>
-                            <td><strong>{{ $expense->category->name }}</strong><small>{{ $expenseTypes[$expense->expense_type] ?? 'Pengeluaran operasional' }} · {{ $expense->description }}</small>@if ($expense->resubmitted_from_id)<small>Pengajuan ulang · riwayat sebelumnya tersimpan</small>@endif @if ($expense->evidence_missing_reason)<small class="evidence-note">Tanpa bukti: {{ $expense->evidence_missing_reason }}</small>@endif</td>
-                            <td>{{ $expense->equipment?->code ?? 'Umum' }}</td>
-                            <td>
+                            <td><span class="mobile-table-label" aria-hidden="true">Tanggal</span>{{ $expense->expense_date->format('d M Y') }}</td>
+                            <td class="mobile-card-wide"><span class="mobile-table-label" aria-hidden="true">Rincian</span><strong>{{ $expense->category->name }}</strong><small>{{ $expenseTypes[$expense->expense_type] ?? 'Pengeluaran operasional' }} · {{ $expense->description }}</small>@if ($expense->resubmitted_from_id)<small>Pengajuan ulang · riwayat sebelumnya tersimpan</small>@endif @if ($expense->evidence_missing_reason)<small class="evidence-note">Tanpa bukti: {{ $expense->evidence_missing_reason }}</small>@endif</td>
+                            <td><span class="mobile-table-label" aria-hidden="true">Unit</span>{{ $expense->equipment?->code ?? 'Umum' }}</td>
+                            <td><span class="mobile-table-label" aria-hidden="true">Pengaju</span>
                                 @can('view-operator-history')
                                     @if ($expense->submitter->role === 'operator')
                                         <a class="text-link" href="{{ route('operator-history.show', $expense->submitter) }}">{{ $expense->submitter->name }}</a>
@@ -115,9 +115,9 @@
                                     {{ $expense->submitter->name }}
                                 @endcan
                             </td>
-                            <td class="amount">Rp {{ number_format($expense->amount, 0, ',', '.') }}</td>
-                            <td><span class="badge badge-{{ $expense->status }}">{{ $statuses[$expense->status] }}</span>@if ($expense->review_note)<small class="review-note">{{ $expense->review_note }}</small>@endif</td>
-                            <td>
+                            <td class="amount"><span class="mobile-table-label" aria-hidden="true">Jumlah</span>Rp {{ number_format($expense->amount, 0, ',', '.') }}</td>
+                            <td><span class="mobile-table-label" aria-hidden="true">Persetujuan</span><span class="badge badge-{{ $expense->status }}">{{ $statuses[$expense->status] }}</span>@if ($expense->review_note)<small class="review-note">{{ $expense->review_note }}</small>@endif</td>
+                            <td><span class="mobile-table-label" aria-hidden="true">Pembayaran</span>
                                 @if ($expense->status === 'approved')
                                     @if ($expense->paid_date)
                                         <span class="badge badge-approved">Sudah dibayar</span>
@@ -135,7 +135,8 @@
                                     <span class="muted">Belum disetujui</span>
                                 @endif
                             </td>
-                            <td>
+                            <td class="mobile-card-actions">
+                                <span class="mobile-table-label" aria-hidden="true">Bukti / tindakan</span>
                                 <div class="table-actions">
                                     @if ($expense->evidence_path)
                                         <x-photo-evidence :record="$expense" type="expense" label="pengeluaran" />

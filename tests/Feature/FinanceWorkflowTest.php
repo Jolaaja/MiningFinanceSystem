@@ -10,6 +10,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\FundRequest;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Models\WorkLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -214,6 +215,7 @@ class FinanceWorkflowTest extends TestCase
         $category = ExpenseCategory::factory()->create();
         $equipment = Equipment::factory()->create();
         $order = DeliveryOrder::factory()->create();
+        $vehicle = Vehicle::factory()->create();
         $yesterday = today()->subDay()->toDateString();
 
         $this->actingAs($manager)
@@ -238,8 +240,7 @@ class FinanceWorkflowTest extends TestCase
         $this->post(route('deliveries.store'), [
             'delivery_order_id' => $order->id,
             'delivery_date' => $yesterday,
-            'vehicle_plate' => 'B 1234 XYZ',
-            'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
+            'vehicle_id' => $vehicle->id,
             'driver_name' => 'Manager Lapangan',
             'loaded_quantity' => 10,
             'unloaded_quantity' => 10,

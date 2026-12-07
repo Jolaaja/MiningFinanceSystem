@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\Delivery;
 use App\Models\Equipment;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Models\WorkLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -14,6 +16,58 @@ use Tests\TestCase;
 class MasterDataManagementTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_finance_can_update_and_deactivate_vehicles_without_changing_trip_history(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->post(route('vehicles.store'), [
+                'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
+                'plate_number' => ' kt 1234 ab ',
+            ])
+            ->assertRedirect(route('vehicles.index'));
+
+        $vehicle = Vehicle::query()->sole();
+        $this->assertSame('KT 1234 AB', $vehicle->plate_number);
+        $this->assertTrue($vehicle->is_active);
+
+        $this->get(route('vehicles.index'))
+            ->assertOk()
+            ->assertSee('Master kendaraan')
+            ->assertSee('KT 1234 AB')
+            ->assertSee('snapshot perjalanan lama');
+
+        $delivery = Delivery::factory()->create([
+            'vehicle_id' => $vehicle->id,
+            'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
+            'vehicle_plate' => 'KT 1234 AB',
+        ]);
+
+        $this->patch(route('vehicles.update', $vehicle), [
+            'vehicle_type' => Delivery::VEHICLE_COLT_DIESEL,
+            'plate_number' => 'KT 4321 BA',
+            'is_active' => '0',
+        ])->assertRedirect(route('vehicles.index'));
+
+        $vehicle->refresh();
+        $delivery->refresh();
+
+        $this->assertSame(Delivery::VEHICLE_COLT_DIESEL, $vehicle->vehicle_type);
+        $this->assertSame('KT 4321 BA', $vehicle->plate_number);
+        $this->assertFalse($vehicle->is_active);
+        $this->assertSame($vehicle->id, $delivery->vehicle_id);
+        $this->assertSame(Delivery::VEHICLE_DUMP_TRUCK, $delivery->vehicle_type);
+        $this->assertSame('KT 1234 AB', $delivery->vehicle_plate);
+
+        $logs = AuditLog::query()->where('auditable_type', Vehicle::class)->orderBy('id')->get();
+        $this->assertSame(2, $logs->count());
+        $this->assertSame('vehicle.created', $logs[0]->event);
+        $this->assertSame('vehicle.updated', $logs[1]->event);
+        $this->assertSame('KT 1234 AB', $logs[1]->changes['plate_number']['old']);
+        $this->assertSame('KT 4321 BA', $logs[1]->changes['plate_number']['new']);
+        $this->assertFalse($logs[1]->changes['is_active']['new']);
+    }
 
     public function test_finance_can_update_and_deactivate_equipment_without_losing_history(): void
     {
@@ -111,16 +165,39 @@ class MasterDataManagementTest extends TestCase
         $this->assertSame(1, ExpenseCategory::query()->where('name', 'Bahan Bakar')->count());
     }
 
+    public function test_vehicle_plate_numbers_are_normalized_before_duplicate_validation(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        Vehicle::factory()->create(['plate_number' => 'KT 1234 AB']);
+
+        $this->actingAs($finance)
+            ->post(route('vehicles.store'), [
+                'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
+                'plate_number' => 'kt 1234 ab',
+            ])
+            ->assertSessionHasErrors('plate_number');
+
+        $this->assertDatabaseCount('vehicles', 1);
+    }
+
     public function test_only_finance_can_manage_master_data(): void
     {
         $director = User::factory()->create(['role' => 'owner']);
         $operator = User::factory()->create(['role' => 'operator']);
         $equipment = Equipment::factory()->create();
         $category = ExpenseCategory::factory()->create();
+        $vehicle = Vehicle::factory()->create();
 
         $this->actingAs($director)
             ->get(route('equipment.index'))
             ->assertForbidden();
+
+        $this->get(route('vehicles.index'))->assertForbidden();
+
+        $this->post(route('vehicles.store'), [
+            'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
+            'plate_number' => 'KT 1234 AB',
+        ])->assertForbidden();
 
         $this->patch(route('equipment.update', $equipment), [
             'code' => $equipment->code,
@@ -136,6 +213,14 @@ class MasterDataManagementTest extends TestCase
         $this->actingAs($operator)
             ->get(route('expense-categories.index'))
             ->assertForbidden();
+
+        $this->get(route('vehicles.index'))->assertForbidden();
+
+        $this->patch(route('vehicles.update', $vehicle), [
+            'vehicle_type' => $vehicle->vehicle_type,
+            'plate_number' => $vehicle->plate_number,
+            'is_active' => '0',
+        ])->assertForbidden();
 
         $this->patch(route('equipment.update', $equipment), [
             'code' => $equipment->code,
@@ -153,5 +238,6 @@ class MasterDataManagementTest extends TestCase
 
         auth()->logout();
         $this->get(route('equipment.index'))->assertRedirect(route('login'));
+        $this->get(route('vehicles.index'))->assertRedirect(route('login'));
     }
 }

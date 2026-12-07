@@ -7,6 +7,7 @@ use App\Models\Delivery;
 use App\Models\DeliveryOrder;
 use App\Models\PhotoEvidence;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Notifications\SubmissionNotification;
 use App\Services\AuditTrail;
 use App\Services\PhotoEvidenceService;
@@ -193,6 +194,11 @@ class DeliveryController extends Controller
 
         return view('deliveries.create', [
             'orders' => $orders,
+            'vehicles' => Vehicle::query()
+                ->where('is_active', true)
+                ->orderBy('vehicle_type')
+                ->orderBy('plate_number')
+                ->get(),
             'isFieldManager' => $request->user()->role === 'operator',
             'vehicleTypes' => Delivery::vehicleTypes(),
             'quantityUnits' => [
@@ -210,14 +216,14 @@ class DeliveryController extends Controller
         $isFieldManager = $user->role === 'operator';
         $validated = $request->validate([
             'delivery_order_id' => ['required', 'integer', Rule::exists('delivery_orders', 'id')],
+            'vehicle_id' => [
+                'required',
+                'integer',
+                Rule::exists('vehicles', 'id')->where('is_active', true),
+            ],
             'delivery_date' => $isFieldManager
                 ? ['prohibited']
                 : ['required', 'date', 'before_or_equal:today'],
-            'vehicle_plate' => ['required', 'string', 'max:32'],
-            'vehicle_type' => ['required', Rule::in([
-                Delivery::VEHICLE_DUMP_TRUCK,
-                Delivery::VEHICLE_COLT_DIESEL,
-            ])],
             'driver_name' => ['required', 'string', 'max:255'],
             'loaded_quantity' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
             'unloaded_quantity' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
@@ -244,6 +250,14 @@ class DeliveryController extends Controller
                 );
 
                 $order = DeliveryOrder::query()->lockForUpdate()->findOrFail($validated['delivery_order_id']);
+                $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($validated['vehicle_id']);
+
+                if (! $vehicle->is_active) {
+                    throw ValidationException::withMessages([
+                        'vehicle_id' => 'Kendaraan sudah dinonaktifkan. Pilih kendaraan aktif yang lain.',
+                    ]);
+                }
+
                 $approvedQuantity = $order->deliveries()
                     ->where('status', Delivery::STATUS_APPROVED)
                     ->sum('billable_quantity');
@@ -264,8 +278,9 @@ class DeliveryController extends Controller
                     'delivery_order_id' => $order->id,
                     'submitted_by' => $user->id,
                     'delivery_date' => $validated['delivery_date'],
-                    'vehicle_plate' => mb_strtoupper(trim($validated['vehicle_plate'])),
-                    'vehicle_type' => $validated['vehicle_type'],
+                    'vehicle_id' => $vehicle->id,
+                    'vehicle_plate' => $vehicle->plate_number,
+                    'vehicle_type' => $vehicle->vehicle_type,
                     'driver_name' => trim($validated['driver_name']),
                     'loaded_quantity' => $loadedQuantity,
                     'unloaded_quantity' => $unloadedQuantity,
@@ -295,6 +310,7 @@ class DeliveryController extends Controller
                     [
                         'delivery_order_id' => ['old' => null, 'new' => $order->id],
                         'delivery_date' => ['old' => null, 'new' => $delivery->delivery_date->toDateString()],
+                        'vehicle_id' => ['old' => null, 'new' => $vehicle->id],
                         'vehicle_plate' => ['old' => null, 'new' => $delivery->vehicle_plate],
                         'vehicle_type' => ['old' => null, 'new' => $delivery->vehicle_type],
                         'driver_name' => ['old' => null, 'new' => $delivery->driver_name],

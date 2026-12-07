@@ -53,6 +53,7 @@ class UserGuideTest extends TestCase
                     route('work-logs.index'),
                     route('deliveries.index'),
                     route('fund-requests.index'),
+                    route('vehicles.index'),
                     route('equipment.index'),
                     route('budgets.index'),
                     route('reports.index'),
@@ -106,8 +107,11 @@ class UserGuideTest extends TestCase
             ->assertSee('tekan Mulai aktivitas')
             ->assertSee('tekan Selesaikan shift')
             ->assertSee('satu catatan untuk setiap kendaraan/perjalanan')
+            ->assertSee('kendaraan terdaftar')
+            ->assertSee('minta Keuangan menambahkan atau mengaktifkannya')
             ->assertSee('unggah foto saat tiba dan setelah serah-terima dalam satu formulir')
-            ->assertSee('pilih foto pengganti di bawah foto terkait')
+            ->assertSee('tanggal pertama foto tersebut diunggah')
+            ->assertSee('tanggal batasnya terlihat di bawah foto')
             ->assertSee('Ajukan dana operasional')
             ->assertSee('sopir/operator menghubungi Manager Lapangan')
             ->assertSee('setiap pembayaran wajib disertai foto bukti')
@@ -148,7 +152,9 @@ class UserGuideTest extends TestCase
             ->assertSee('Keuangan tidak mengubah atau menyetujui catatan perjalanan')
             ->assertSee('pengembalian Rp0 dikecualikan')
             ->assertSee('kuitansi serah-terima tunai')
+            ->assertSee('Daftar kendaraan aktif')
             ->assertSee('nama pengunggah terbaru akan diperbarui otomatis')
+            ->assertSee(route('vehicles.index'))
             ->assertSee(route('deliveries.index'))
             ->assertDontSee(route('delivery-orders.index'));
     }

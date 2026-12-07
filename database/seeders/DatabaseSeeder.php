@@ -10,6 +10,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             ExpenseCategorySeeder::class,
+            VehicleSeeder::class,
             PhotoEvidenceSeeder::class,
         ]);
     }

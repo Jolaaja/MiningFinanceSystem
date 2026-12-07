@@ -1776,6 +1776,10 @@ input[type=file] {
     gap: 8px;
 }
 
+.mobile-table-label {
+    display: none;
+}
+
 .review-form {
     display: flex;
     flex-wrap: wrap;
@@ -3255,6 +3259,93 @@ textarea:focus-visible {
 
     .table-wrap table {
         min-width: 620px;
+    }
+
+    .mobile-card-table-wrap {
+        overflow: visible;
+        contain: none;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .mobile-card-table-wrap .mobile-card-table {
+        display: block;
+        min-width: 0;
+    }
+
+    .mobile-card-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+
+    .mobile-card-table tbody {
+        display: grid;
+        gap: 12px;
+        padding: 2px;
+    }
+
+    .mobile-card-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 10px;
+        padding: 8px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+    }
+
+    .mobile-card-table tbody td {
+        display: block;
+        min-width: 0;
+        padding: 8px 6px;
+        border: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .mobile-card-table .mobile-card-wide,
+    .mobile-card-table .mobile-card-actions {
+        grid-column: 1 / -1;
+    }
+
+    .mobile-card-table .mobile-card-actions {
+        margin-top: 4px;
+        border-top: 1px solid var(--line);
+    }
+
+    .mobile-card-table .mobile-table-label {
+        display: block;
+        margin-bottom: 4px;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    .mobile-card-table .table-actions {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .mobile-card-table .review-form {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+    }
+
+    .mobile-card-table .review-form input {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    .mobile-card-table .review-form button {
+        min-height: 44px;
     }
 
     .fund-request-list-heading {

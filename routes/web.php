@@ -18,6 +18,7 @@ use App\Http\Controllers\PhotoEvidenceController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserGuideController;
+use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\WorkLogController;
 use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Support\Facades\Route;
@@ -189,6 +190,9 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     });
 
     Route::middleware('can:review-finance')->group(function (): void {
+        Route::get('/kendaraan', [VehicleController::class, 'index'])->name('vehicles.index');
+        Route::post('/kendaraan', [VehicleController::class, 'store'])->name('vehicles.store');
+        Route::patch('/kendaraan/{vehicle}', [VehicleController::class, 'update'])->name('vehicles.update');
         Route::get('/unit', [EquipmentController::class, 'index'])->name('equipment.index');
         Route::post('/unit', [EquipmentController::class, 'store'])->name('equipment.store');
         Route::get('/unit/import-template', [EquipmentController::class, 'downloadImportTemplate'])

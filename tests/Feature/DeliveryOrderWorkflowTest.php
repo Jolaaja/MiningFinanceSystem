@@ -8,6 +8,7 @@ use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderPayment;
 use App\Models\Expense;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Models\WorkLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -62,9 +63,14 @@ class DeliveryOrderWorkflowTest extends TestCase
             'customer_name' => 'Pelanggan Baru',
             'created_by' => $manager->id,
         ]);
+        $vehicle = Vehicle::factory()->create([
+            'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
+            'plate_number' => 'B 1234 XYZ',
+        ]);
 
         $this->get(route('deliveries.create'))
             ->assertOk()
+            ->assertSee('B 1234 XYZ')
             ->assertSee('Foto tiket timbang / surat jalan')
             ->assertSee('Foto muatan sebelum berangkat')
             ->assertSee('Upload foto dari perangkat')
@@ -72,8 +78,9 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $this->post(route('deliveries.store'), [
             'delivery_order_id' => $order->id,
-            'vehicle_plate' => 'b 1234 xyz',
-            'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
+            'vehicle_id' => $vehicle->id,
+            'vehicle_plate' => 'B 9999 XXX',
+            'vehicle_type' => Delivery::VEHICLE_COLT_DIESEL,
             'driver_name' => 'Sopir Lapangan',
             'loaded_quantity' => 12,
             'unloaded_quantity' => 10,
@@ -84,6 +91,7 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $delivery = Delivery::query()->sole();
         $this->assertSame($manager->id, $delivery->submitted_by);
+        $this->assertSame($vehicle->id, $delivery->vehicle_id);
         $this->assertSame('B 1234 XYZ', $delivery->vehicle_plate);
         $this->assertSame(Delivery::VEHICLE_DUMP_TRUCK, $delivery->vehicle_type);
         $this->assertSame('Dump Truck (DT)', $delivery->vehicleTypeLabel());
@@ -195,13 +203,13 @@ class DeliveryOrderWorkflowTest extends TestCase
         Storage::fake('local');
         $operator = User::factory()->create(['role' => 'operator']);
         $order = DeliveryOrder::factory()->create();
+        $vehicle = Vehicle::factory()->create();
 
         $this->actingAs($operator)
             ->from(route('deliveries.create'))
             ->post(route('deliveries.store'), [
                 'delivery_order_id' => $order->id,
-                'vehicle_plate' => 'B 1234 XYZ',
-                'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
+                'vehicle_id' => $vehicle->id,
                 'driver_name' => 'Operator Lapangan',
                 'loaded_quantity' => 12,
                 'unloaded_quantity' => 10,
@@ -220,12 +228,12 @@ class DeliveryOrderWorkflowTest extends TestCase
         Storage::fake('local');
         $operator = User::factory()->create(['role' => 'operator']);
         $order = DeliveryOrder::factory()->create();
+        $vehicle = Vehicle::factory()->create();
 
         $this->actingAs($operator)
             ->post(route('deliveries.store'), [
                 'delivery_order_id' => $order->id,
-                'vehicle_plate' => 'B 1234 XYZ',
-                'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
+                'vehicle_id' => $vehicle->id,
                 'driver_name' => 'Operator Lapangan',
                 'loaded_quantity' => 12,
                 'unloaded_quantity' => 10,
@@ -238,7 +246,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         Storage::disk('local')->assertEmpty();
     }
 
-    public function test_new_deliveries_require_a_vehicle_type(): void
+    public function test_new_deliveries_require_an_active_registered_vehicle(): void
     {
         Storage::fake('local');
         $operator = User::factory()->create(['role' => 'operator']);
@@ -247,16 +255,50 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->actingAs($operator)
             ->post(route('deliveries.store'), [
                 'delivery_order_id' => $order->id,
-                'vehicle_plate' => 'B 1234 XYZ',
                 'driver_name' => 'Manager Lapangan',
                 'loaded_quantity' => 12,
                 'unloaded_quantity' => 10,
                 ...$this->initialDeliveryEvidence(),
             ])
-            ->assertSessionHasErrors('vehicle_type');
+            ->assertSessionHasErrors('vehicle_id');
 
         $this->assertDatabaseCount('deliveries', 0);
         Storage::disk('local')->assertEmpty();
+    }
+
+    public function test_inactive_vehicles_cannot_be_used_to_start_a_delivery(): void
+    {
+        Storage::fake('local');
+        $operator = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create();
+        $vehicle = Vehicle::factory()->inactive()->create();
+
+        $this->actingAs($operator)
+            ->post(route('deliveries.store'), [
+                'delivery_order_id' => $order->id,
+                'vehicle_id' => $vehicle->id,
+                'driver_name' => 'Manager Lapangan',
+                'loaded_quantity' => 12,
+                'unloaded_quantity' => 10,
+                ...$this->initialDeliveryEvidence(),
+            ])
+            ->assertSessionHasErrors('vehicle_id');
+
+        $this->assertDatabaseCount('deliveries', 0);
+        Storage::disk('local')->assertEmpty();
+    }
+
+    public function test_delivery_form_explains_when_no_active_vehicle_is_available(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        DeliveryOrder::factory()->create();
+
+        $this->actingAs($operator)
+            ->get(route('deliveries.create'))
+            ->assertOk()
+            ->assertSee('Belum ada kendaraan aktif')
+            ->assertSee('Minta Keuangan menambahkan atau mengaktifkan kendaraan')
+            ->assertDontSee('name="vehicle_id"', false);
     }
 
     public function test_delivery_evidence_can_be_submitted_after_midnight(): void
@@ -265,6 +307,10 @@ class DeliveryOrderWorkflowTest extends TestCase
         Storage::fake('local');
         $operator = User::factory()->create(['role' => 'operator']);
         $order = DeliveryOrder::factory()->create();
+        $vehicle = Vehicle::factory()->create([
+            'vehicle_type' => Delivery::VEHICLE_COLT_DIESEL,
+            'plate_number' => 'B 5678 CD',
+        ]);
         $startedAt = now();
 
         $this->actingAs($operator)
@@ -274,8 +320,7 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $this->post(route('deliveries.store'), [
             'delivery_order_id' => $order->id,
-            'vehicle_plate' => 'B 5678 CD',
-            'vehicle_type' => Delivery::VEHICLE_COLT_DIESEL,
+            'vehicle_id' => $vehicle->id,
             'driver_name' => 'Manager Lapangan',
             'loaded_quantity' => 12,
             'unloaded_quantity' => 10,
@@ -283,6 +328,8 @@ class DeliveryOrderWorkflowTest extends TestCase
         ])->assertRedirect(route('deliveries.index'));
 
         $delivery = Delivery::query()->sole();
+        $this->assertSame($vehicle->id, $delivery->vehicle_id);
+        $this->assertSame('B 5678 CD', $delivery->vehicle_plate);
         $this->travelTo($startedAt->copy()->addDay());
 
         $this->post(route('deliveries.complete', $delivery), [
@@ -777,12 +824,15 @@ class DeliveryOrderWorkflowTest extends TestCase
         $director = User::factory()->create(['role' => 'owner']);
         $inactiveFinance = User::factory()->create(['role' => 'finance', 'is_active' => false]);
         $order = DeliveryOrder::factory()->create();
+        $vehicle = Vehicle::factory()->create([
+            'vehicle_type' => Delivery::VEHICLE_COLT_DIESEL,
+            'plate_number' => 'B 1234 XYZ',
+        ]);
 
         $this->actingAs($operator)
             ->post(route('deliveries.store'), [
                 'delivery_order_id' => $order->id,
-                'vehicle_plate' => 'B 1234 XYZ',
-                'vehicle_type' => Delivery::VEHICLE_COLT_DIESEL,
+                'vehicle_id' => $vehicle->id,
                 'driver_name' => 'Operator Lapangan',
                 'loaded_quantity' => 12,
                 'unloaded_quantity' => 10,
@@ -887,6 +937,8 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $this->assertSame(Delivery::STATUS_IN_PROGRESS, $delivery->fresh()->status);
         $this->assertSame(0, $delivery->fresh()->revenue_amount);
+
+        Vehicle::factory()->create();
 
         $this->get(route('deliveries.create'))
             ->assertOk()
