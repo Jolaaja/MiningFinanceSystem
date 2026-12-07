@@ -479,14 +479,14 @@ class OperationalFundWorkflowTest extends TestCase
         $this->actingAs($finance)
             ->get(route('fund-requests.index'))
             ->assertOk()
-            ->assertSee('Lihat foto bukti pencairan')
-            ->assertSee('Lihat foto bukti pengembalian')
+            ->assertSee('Lihat foto pencairan dana')
+            ->assertSee('Lihat foto pengembalian dana')
             ->assertSee('Lihat foto nota LPJ');
         $this->actingAs($finance)
             ->get(route('operator-history.show', $operator))
             ->assertOk()
-            ->assertSee('Lihat foto bukti pencairan')
-            ->assertSee('Lihat foto bukti pengembalian');
+            ->assertSee('Lihat foto pencairan dana')
+            ->assertSee('Lihat foto pengembalian dana');
     }
 
     public function test_zero_fund_return_does_not_require_a_photo(): void

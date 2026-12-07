@@ -43,7 +43,15 @@ class FundRequestController extends Controller
         $canViewAll = $user->role === 'finance';
 
         $fundRequests = FundRequest::query()
-            ->with(['requester', 'category', 'equipment', 'reviewer', 'disburser', 'settlementVerifier'])
+            ->with([
+                'requester',
+                'category',
+                'equipment',
+                'reviewer',
+                'disburser',
+                'settlementVerifier',
+                'photoEvidences.lastUploader',
+            ])
             ->when(! $canViewAll, fn (Builder $query) => $query->where('user_id', $user->id))
             ->when(
                 ($filters['status'] ?? null) !== null,

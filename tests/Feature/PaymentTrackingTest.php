@@ -56,7 +56,7 @@ class PaymentTrackingTest extends TestCase
             ->assertOk()
             ->assertSee('Sudah dibayar')
             ->assertSee('Staf Keuangan')
-            ->assertSee('Lihat bukti pembayaran')
+            ->assertSee('Lihat foto pembayaran pengeluaran')
             ->assertSee('data-evidence-dialog', false)
             ->assertSee('data-evidence-preview', false)
             ->assertDontSee('target="_blank"', false);

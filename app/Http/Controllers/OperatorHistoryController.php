@@ -15,7 +15,7 @@ class OperatorHistoryController extends Controller
         abort_unless($user->role === 'operator', 404);
 
         $expenses = Expense::query()
-            ->with(['category', 'equipment', 'reviewer', 'payer'])
+            ->with(['category', 'equipment', 'reviewer', 'payer', 'photoEvidences.lastUploader'])
             ->where('user_id', $user->id)
             ->latest('expense_date')
             ->latest('id')
@@ -23,7 +23,14 @@ class OperatorHistoryController extends Controller
             ->withQueryString();
 
         $fundRequests = FundRequest::query()
-            ->with(['category', 'equipment', 'reviewer', 'disburser', 'settlementVerifier'])
+            ->with([
+                'category',
+                'equipment',
+                'reviewer',
+                'disburser',
+                'settlementVerifier',
+                'photoEvidences.lastUploader',
+            ])
             ->where('user_id', $user->id)
             ->latest('created_at')
             ->latest('id')

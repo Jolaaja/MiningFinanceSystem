@@ -1430,18 +1430,21 @@ input[type=file] {
     gap: 6px;
 }
 
-.delivery-evidence-item {
+.photo-evidence-item {
+    display: grid;
     width: min(100%, 360px);
     align-content: start;
+    justify-items: start;
+    gap: 6px;
 }
 
-.delivery-evidence-edit {
+.photo-evidence-edit {
     width: 100%;
     gap: 8px;
     margin-top: 4px;
 }
 
-.delivery-evidence-edit input[type=file] {
+.photo-evidence-edit input[type=file] {
     width: 100%;
     min-width: 0;
 }

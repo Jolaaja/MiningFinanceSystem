@@ -8,7 +8,7 @@
         <p class="muted">
             Klik foto untuk melihat tanpa meninggalkan halaman.
             @if ($canEditEvidence)
-                Foto dapat diganti sampai hari ini berakhir; foto lama akan dihapus.
+                Foto dapat diganti oleh pengunggah awal pada tanggal pertama foto tersebut diunggah.
             @endif
         </p>
         <a class="button button-secondary" href="{{ route('deliveries.index') }}">← Semua perjalanan</a>
@@ -16,9 +16,6 @@
 
     <article
         class="panel delivery-detail-card"
-        @if ($canReview || $delivery->submitted_by === auth()->id())
-            data-evidence-status-url="{{ route('deliveries.evidence-status', $delivery) }}"
-        @endif
     >
         <div class="record-heading">
             <div>
@@ -105,67 +102,20 @@
         <section class="delivery-evidence-section" aria-label="Foto bukti perjalanan">
             <h3>Foto perjalanan</h3>
             @if ($canReview)
-                <p class="form-hint" role="note">Mode lihat saja: Keuangan dapat memeriksa bukti dan waktu unggah. Penggantian foto hanya tersedia bagi Manager Lapangan yang membuat catatan pada hari perjalanan.</p>
+                <p class="form-hint" role="note">Mode lihat saja: Keuangan dapat memeriksa foto dan riwayat unggah. Hanya pengunggah awal yang dapat mengganti foto pada hari pertama foto tersebut diunggah.</p>
             @endif
-            <p class="form-hint" data-evidence-update-feedback aria-live="polite"></p>
             <div class="action-row">
                 @php($hasEvidence = false)
                 @foreach ($evidenceLinks as $evidenceType => $evidence)
                     @if ($delivery->{$evidence['column']})
                         @php($hasEvidence = true)
-                        @php($uploadedAt = $delivery->{$evidence['captured_at']})
-                        @php($uploadedBy = $latestEvidenceUpdates[$evidenceType]['actor_name'] ?? $delivery->submitter?->name ?? 'akun dihapus')
-                        @php($evidenceVersion = $latestEvidenceUpdates[$evidenceType]['version'] ?? $uploadedAt?->timestamp ?? 0)
-                        <span class="delivery-evidence-item" data-evidence-item data-evidence-type="{{ $evidenceType }}">
-                            <a
-                                class="button button-secondary button-small"
-                                href="{{ route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => $evidenceType, 'v' => $evidenceVersion]) }}"
-                                data-evidence-preview
-                                data-evidence-url="{{ route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => $evidenceType, 'v' => $evidenceVersion]) }}"
-                                data-evidence-label="{{ $evidence['label'] }}"
-                            >Lihat foto {{ $evidence['label'] }} →</a>
-                            <small class="form-hint" data-evidence-meta>
-                                Unggah terakhir:
-                                <span data-evidence-uploaded-at="{{ $uploadedAt?->toIso8601String() }}" data-evidence-version="{{ $evidenceVersion }}">{{ $uploadedAt?->translatedFormat('d M Y, H:i') ?? 'Waktu unggah belum tercatat' }}</span>
-                                · oleh <span data-evidence-uploaded-by>{{ $uploadedBy }}</span>
-                            </small>
-                            @if ($canEditEvidence)
-                                <form
-                                    method="POST"
-                                    action="{{ route('deliveries.evidence.update', ['delivery' => $delivery, 'evidenceType' => $evidenceType]) }}"
-                                    enctype="multipart/form-data"
-                                    class="form-stack delivery-evidence-edit"
-                                >
-                                    @csrf
-                                    @method('PUT')
-                                    <label for="replacement-{{ $evidenceType }}">Pilih foto pengganti</label>
-                                    <input
-                                        id="replacement-{{ $evidenceType }}"
-                                        name="evidence"
-                                        type="file"
-                                        accept="image/jpeg,image/png,image/webp"
-                                        required
-                                    >
-                                    @error('evidence')<small class="field-error">{{ $message }}</small>@enderror
-                                    <button class="button button-secondary button-small" type="submit">Simpan foto pengganti</button>
-                                </form>
-                            @endif
-                        </span>
+                        <x-photo-evidence :record="$delivery" :type="'delivery_'.$evidenceType" :label="$evidence['label']" />
                     @endif
                 @endforeach
                 @unless ($hasEvidence)
                     <small class="muted">Foto bukti belum tersedia untuk catatan lama ini.</small>
                 @endunless
             </div>
-            @if ($isDeliveryOwner && $hasEvidence && ! $canEditEvidence)
-                <p class="form-hint" role="note">
-                    @if ($isEvidenceEditExpired)
-                        Batas penggantian foto sudah lewat. Foto hanya dapat diganti oleh Manager Lapangan yang membuat catatan pada hari perjalanan ({{ $delivery->delivery_date->translatedFormat('d M Y') }}).
-                    @else
-                        Foto dapat diganti oleh Manager Lapangan yang membuat catatan pada hari perjalanan ({{ $delivery->delivery_date->translatedFormat('d M Y') }}).
-                    @endif
-                </p>
-            @endif
         </section>
 
         @unless ($canReview)

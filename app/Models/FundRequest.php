@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Arr;
 
 #[Fillable([
@@ -120,5 +121,10 @@ class FundRequest extends Model
     public function settlementVerifier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'settlement_verified_by');
+    }
+
+    public function photoEvidences(): MorphMany
+    {
+        return $this->morphMany(PhotoEvidence::class, 'evidenceable');
     }
 }

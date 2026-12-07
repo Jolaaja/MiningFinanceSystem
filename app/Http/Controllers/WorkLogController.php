@@ -48,7 +48,7 @@ class WorkLogController extends Controller
         $search = trim($filters['q'] ?? '');
         $status = $filters['status'] ?? null;
         $workLogs = WorkLog::query()
-            ->with(['equipment', 'operator'])
+            ->with(['equipment', 'operator', 'photoEvidences.lastUploader'])
             ->withCount('resubmissions')
             ->when(! $canViewAll, fn (Builder $query) => $query->where('user_id', $user->id))
             ->when(
@@ -131,6 +131,7 @@ class WorkLogController extends Controller
     private function workLogForm(Request $request, ?WorkLog $resubmission, ?WorkLog $editing = null): View
     {
         $formRecord = $editing ?? $resubmission;
+        $formRecord?->loadMissing('photoEvidences.lastUploader');
 
         return view('work-logs.create', [
             'equipment' => Equipment::query()
@@ -419,7 +420,11 @@ class WorkLogController extends Controller
             'meter_start' => $meterRules,
             'meter_end' => [...$meterRules, 'gte:meter_start'],
             'evidence' => [
-                Rule::requiredIf($request->user()->role === 'operator'),
+                Rule::requiredIf(
+                    $request->user()->role === 'operator'
+                    && ($editing === null || $editing->evidence_path === null),
+                ),
+                'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
                 'max:5120',

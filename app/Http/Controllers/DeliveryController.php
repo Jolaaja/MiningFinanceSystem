@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Delivery;
 use App\Models\DeliveryOrder;
+use App\Models\PhotoEvidence;
 use App\Models\User;
 use App\Notifications\SubmissionNotification;
 use App\Services\AuditTrail;
+use App\Services\PhotoEvidenceService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -58,7 +60,10 @@ class DeliveryController extends Controller
         ],
     ];
 
-    public function __construct(private AuditTrail $auditTrail) {}
+    public function __construct(
+        private AuditTrail $auditTrail,
+        private PhotoEvidenceService $photoEvidenceService,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -117,20 +122,20 @@ class DeliveryController extends Controller
         $canReview = $user->canReviewFinance();
 
         $this->ensureCanViewDelivery($user, $delivery);
-        $delivery->load(['submitter', 'order']);
+        $delivery->load(['submitter', 'order', 'photoEvidences.lastUploader']);
 
         $isDeliveryOwner = $user->role === 'operator' && $delivery->submitted_by === $user->id;
-        $today = today()->toDateString();
+        $canEditEvidence = $delivery->photoEvidences
+            ->contains(fn ($photoEvidence): bool => $this->photoEvidenceService->canEdit($user, $photoEvidence));
 
         return view('deliveries.show', [
             'delivery' => $delivery,
             'canReview' => $canReview,
             'canViewFinancials' => $user->can('manage-delivery-orders'),
-            'canEditEvidence' => $isDeliveryOwner && $delivery->delivery_date->toDateString() === $today,
+            'canEditEvidence' => $canEditEvidence,
             'isDeliveryOwner' => $isDeliveryOwner,
-            'isEvidenceEditExpired' => $delivery->delivery_date->toDateString() < $today,
+            'isEvidenceEditExpired' => ! $canEditEvidence,
             'evidenceLinks' => self::EVIDENCE_FIELDS,
-            'latestEvidenceUpdates' => $this->latestEvidenceUpdates($delivery),
         ]);
     }
 
@@ -139,7 +144,7 @@ class DeliveryController extends Controller
         /** @var User $user */
         $user = $request->user();
         $this->ensureCanViewDelivery($user, $delivery);
-        $delivery->loadMissing('submitter');
+        $delivery->loadMissing(['submitter', 'photoEvidences.lastUploader']);
         $latestEvidenceUpdates = $this->latestEvidenceUpdates($delivery);
         $evidence = [];
 
@@ -148,18 +153,21 @@ class DeliveryController extends Controller
                 continue;
             }
 
-            $uploadedAt = $delivery->{$evidenceField['captured_at']};
+            $photoEvidence = $delivery->photoEvidences
+                ->firstWhere('evidence_type', 'delivery_'.$evidenceType);
+            $uploadedAt = $photoEvidence?->uploaded_at ?? $delivery->{$evidenceField['captured_at']};
             $evidence[$evidenceType] = [
                 'url' => route('deliveries.evidence', [
                     'delivery' => $delivery,
                     'evidenceType' => $evidenceType,
-                    'v' => $latestEvidenceUpdates[$evidenceType]['version'] ?? $uploadedAt?->timestamp ?? 0,
+                    'v' => $latestEvidenceUpdates[$evidenceType]['version'] ?? $photoEvidence?->version ?? $uploadedAt?->timestamp ?? 0,
                 ]),
-                'version' => $latestEvidenceUpdates[$evidenceType]['version'] ?? $uploadedAt?->timestamp ?? 0,
+                'version' => $latestEvidenceUpdates[$evidenceType]['version'] ?? $photoEvidence?->version ?? $uploadedAt?->timestamp ?? 0,
                 'uploaded_at' => $uploadedAt?->toIso8601String(),
                 'uploaded_at_label' => $uploadedAt?->translatedFormat('d M Y, H:i')
                     ?? 'Waktu unggah belum tercatat',
                 'uploaded_by' => $latestEvidenceUpdates[$evidenceType]['actor_name']
+                    ?? $photoEvidence?->lastUploader?->name
                     ?? $delivery->submitter?->name
                     ?? 'akun dihapus',
             ];
@@ -468,7 +476,7 @@ class DeliveryController extends Controller
         /** @var User $user */
         $user = $request->user();
         abort_unless($user->role === 'operator' && $delivery->submitted_by === $user->id, 404);
-        $this->ensureEvidenceCanBeUpdatedToday($delivery);
+        $this->ensureEvidenceCanBeUpdatedToday($delivery, $user, $evidenceType);
 
         $validated = $request->validate([
             'evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
@@ -497,7 +505,7 @@ class DeliveryController extends Controller
                     $lockedDelivery->submitted_by === $user->id && $user->role === 'operator',
                     404,
                 );
-                $this->ensureEvidenceCanBeUpdatedToday($lockedDelivery);
+                $this->ensureEvidenceCanBeUpdatedToday($lockedDelivery, $user, $evidenceType);
 
                 $evidenceField = self::EVIDENCE_FIELDS[$evidenceType];
                 $previousEvidencePath = $lockedDelivery->{$evidenceField['column']};
@@ -579,13 +587,15 @@ class DeliveryController extends Controller
         );
     }
 
-    private function ensureEvidenceCanBeUpdatedToday(Delivery $delivery): void
+    private function ensureEvidenceCanBeUpdatedToday(Delivery $delivery, User $user, string $evidenceType): void
     {
-        if ($delivery->delivery_date->toDateString() !== today()->toDateString()) {
-            throw ValidationException::withMessages([
-                'evidence' => 'Foto hanya dapat diganti pada tanggal perjalanan.',
-            ]);
-        }
+        $photoEvidence = PhotoEvidence::query()
+            ->where('evidenceable_type', $delivery->getMorphClass())
+            ->where('evidenceable_id', $delivery->id)
+            ->where('evidence_type', 'delivery_'.$evidenceType)
+            ->firstOrFail();
+
+        $this->photoEvidenceService->assertCanEdit($user, $photoEvidence);
     }
 
     /**
@@ -598,12 +608,15 @@ class DeliveryController extends Controller
         AuditLog::query()
             ->where('auditable_type', $delivery->getMorphClass())
             ->where('auditable_id', $delivery->id)
-            ->where('event', 'delivery.evidence_updated')
+            ->whereIn('event', ['delivery.evidence_updated', 'photo_evidence.updated'])
             ->with('actor:id,name')
             ->latest('id')
             ->get()
             ->each(function (AuditLog $auditLog) use (&$updates): void {
                 $evidenceType = $auditLog->changes['evidence_type']['new'] ?? null;
+                $evidenceType = is_string($evidenceType)
+                    ? str_replace('delivery_', '', $evidenceType)
+                    : null;
 
                 if (is_string($evidenceType) && ! isset($updates[$evidenceType])) {
                     $updates[$evidenceType] = [

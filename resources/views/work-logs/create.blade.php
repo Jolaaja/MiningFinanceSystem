@@ -119,6 +119,12 @@
                 </div>
                 @if (! ($isFieldManager && ! $editing && ! $resubmission))
                 <div class="field field-full evidence-upload-field">
+                    @php
+                        $existingPhotoEvidence = $formRecord?->photoEvidences->firstWhere('evidence_type', 'work_log');
+                        $canReplaceExistingPhoto = $editing
+                            && $existingPhotoEvidence
+                            && app(\App\Services\PhotoEvidenceService::class)->canEdit(auth()->user(), $existingPhotoEvidence);
+                    @endphp
                     <label for="evidence">
                         Foto dokumentasi
                         @if ($requiresPhotoEvidence)
@@ -127,13 +133,27 @@
                             <span class="optional">(opsional · JPG, PNG, WebP maks. 5 MB)</span>
                         @endif
                     </label>
-                    <input id="evidence" name="evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" @required($requiresPhotoEvidence)>
+                    <input id="evidence" name="evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" @required($requiresPhotoEvidence && ! ($editing && $formRecord?->evidence_path)) @disabled($editing && $formRecord?->evidence_path && ! $canReplaceExistingPhoto)>
                     @if ($requiresPhotoEvidence)
-                        <small class="form-hint">Unggah foto aktivitas unit ini. Foto wajib baru di setiap pengajuan, termasuk saat mengubah atau mengajukan ulang.</small>
+                        <small class="form-hint">
+                            @if ($editing && $formRecord?->evidence_path)
+                                @if ($canReplaceExistingPhoto)
+                                    Foto pengganti opsional. Jika tidak memilih foto baru, bukti yang ada tetap dipakai.
+                                @else
+                                    Foto yang ada tetap dipakai. Penggantian hanya tersedia bagi pengunggah awal pada tanggal pertama diunggah.
+                                @endif
+                            @else
+                                Unggah foto aktivitas unit ini. Foto wajib baru di setiap pengajuan dan pengajuan ulang.
+                            @endif
+                        </small>
                     @endif
                     @if ($hasReusableEvidence)
-                        <small class="form-hint">Foto sebelumnya hanya untuk referensi dan tidak menggantikan foto baru.</small>
-                        <a class="text-link" href="{{ route('work-logs.evidence', $formRecord) }}" data-evidence-preview data-evidence-label="Foto aktivitas sebelumnya">Lihat foto sebelumnya</a>
+                        @if ($editing && $formRecord->photoEvidences->firstWhere('evidence_type', 'work_log'))
+                            <x-photo-evidence :record="$formRecord" type="work_log" label="aktivitas alat saat ini" :editable="false" />
+                        @else
+                            <small class="form-hint">Foto sebelumnya hanya untuk referensi dan tidak menggantikan foto baru.</small>
+                            <a class="text-link" href="{{ route('work-logs.evidence', $formRecord) }}" data-evidence-preview data-evidence-label="Foto aktivitas sebelumnya">Lihat foto sebelumnya</a>
+                        @endif
                     @endif
                     @error('evidence')<small class="field-error">{{ $message }}</small>@enderror
                 </div>

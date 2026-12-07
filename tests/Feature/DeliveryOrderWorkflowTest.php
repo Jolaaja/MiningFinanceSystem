@@ -336,7 +336,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         $delivery = Delivery::factory()->for(DeliveryOrder::factory(), 'order')->create([
             'submitted_by' => $manager->id,
             'status' => Delivery::STATUS_APPROVED,
-            'delivery_date' => today(),
+            'delivery_date' => today()->subDay(),
         ]);
         $previousUpload = now()->subHour();
         $previousPath = UploadedFile::fake()
@@ -352,7 +352,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('data-evidence-dialog', false)
             ->assertSee('data-evidence-preview', false)
-            ->assertSee('Pilih foto pengganti')
+            ->assertSee('Ganti foto hari ini')
             ->assertDontSee('target="_blank"', false);
 
         $this->put(route('deliveries.evidence.update', [
@@ -475,7 +475,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertDontSeeText('12,50 ton');
     }
 
-    public function test_manager_cannot_replace_delivery_photo_after_delivery_day(): void
+    public function test_manager_cannot_replace_delivery_photo_after_first_upload_day(): void
     {
         $this->freezeTime();
         Storage::fake('local');
@@ -493,8 +493,8 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->actingAs($manager)
             ->get(route('deliveries.show', $delivery))
             ->assertOk()
-            ->assertSee('Batas penggantian foto sudah lewat.')
-            ->assertDontSee('Pilih foto pengganti');
+            ->assertSee('Foto hanya dapat diganti pada hari pertama diunggah')
+            ->assertDontSee('Ganti foto hari ini');
 
         $this->actingAs($manager)
             ->from(route('deliveries.show', $delivery))
@@ -506,7 +506,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             ])
             ->assertRedirect(route('deliveries.show', $delivery))
             ->assertSessionHasErrors([
-                'evidence' => 'Foto hanya dapat diganti pada tanggal perjalanan.',
+                'evidence' => 'Foto hanya dapat diganti pada tanggal pertama foto tersebut diunggah.',
             ]);
 
         $this->assertSame($previousPath, $delivery->fresh()->ticket_evidence_path);

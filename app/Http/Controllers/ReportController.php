@@ -43,7 +43,7 @@ class ReportController extends Controller
             : null;
         $deliveryPaymentDetails = $canReviewFinance
             ? (clone $receivedPayments)
-                ->with(['order', 'recorder'])
+                ->with(['order', 'recorder', 'photoEvidences.lastUploader'])
                 ->latest('payment_date')
                 ->latest('id')
                 ->paginate(25, ['*'], 'report_payments_page')
@@ -121,7 +121,7 @@ class ReportController extends Controller
                 ->orderBy('delivery_date')
                 ->get(),
             'expenses' => $this->expensesForPeriod($startDate, $endDate)
-                ->with(['category', 'equipment', 'submitter', 'payer'])
+                ->with(['category', 'equipment', 'submitter', 'payer', 'photoEvidences.lastUploader'])
                 ->latest('expense_date')
                 ->latest('id')
                 ->paginate(25)

@@ -459,6 +459,7 @@ const evidencePreviewCaption = evidencePreviewDialog?.querySelector('[data-evide
 const evidencePreviewError = evidencePreviewDialog?.querySelector('[data-evidence-error]');
 const evidenceUpdateFeedback = document.querySelector('[data-evidence-update-feedback]');
 let activeEvidenceType = null;
+let activePhotoEvidenceId = null;
 
 if (
     evidencePreviewDialog instanceof HTMLDialogElement
@@ -493,6 +494,7 @@ if (
 
             event.preventDefault();
             activeEvidenceType = previewLink.closest('[data-evidence-item]')?.dataset.evidenceType || null;
+            activePhotoEvidenceId = previewLink.closest('[data-photo-evidence]')?.dataset.photoEvidenceId || null;
             evidencePreviewImage.hidden = false;
 
             if (evidencePreviewError instanceof HTMLElement) {
@@ -518,6 +520,7 @@ if (
 
     evidencePreviewDialog.addEventListener('close', () => {
         activeEvidenceType = null;
+        activePhotoEvidenceId = null;
         evidencePreviewImage.removeAttribute('src');
         evidencePreviewImage.hidden = false;
 
@@ -525,6 +528,96 @@ if (
             evidencePreviewError.hidden = true;
         }
     });
+}
+
+const photoEvidenceItems = Array.from(document.querySelectorAll('[data-photo-evidence]'));
+
+if (photoEvidenceItems.length > 0) {
+    let photoEvidenceRefreshInProgress = false;
+
+    const refreshPhotoEvidence = async () => {
+        if (document.visibilityState === 'hidden' || photoEvidenceRefreshInProgress) {
+            return;
+        }
+
+        photoEvidenceRefreshInProgress = true;
+
+        try {
+            await Promise.all(photoEvidenceItems.map(async (item) => {
+                if (!(item instanceof HTMLElement)) {
+                    return;
+                }
+
+                const statusUrl = item.dataset.photoEvidenceStatusUrl;
+                const response = await fetch(statusUrl, {
+                    headers: { Accept: 'application/json' },
+                    credentials: 'same-origin',
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Status bukti foto gagal diperbarui (HTTP ${response.status}).`);
+                }
+
+                const evidence = await response.json();
+                const previewLink = item.querySelector('[data-evidence-preview]');
+                const uploadedAt = item.querySelector('[data-evidence-uploaded-at]');
+                const uploadedBy = item.querySelector('[data-evidence-uploaded-by]');
+                const feedback = item.querySelector('[data-photo-evidence-feedback]');
+
+                if (
+                    !(previewLink instanceof HTMLAnchorElement)
+                    || !(uploadedAt instanceof HTMLElement)
+                    || !(uploadedBy instanceof HTMLElement)
+                    || typeof evidence.url !== 'string'
+                    || (typeof evidence.version !== 'number' && typeof evidence.version !== 'string')
+                    || typeof evidence.uploaded_by !== 'string'
+                    || typeof evidence.uploaded_at_label !== 'string'
+                    || typeof evidence.can_edit !== 'boolean'
+                ) {
+                    throw new Error('Informasi status bukti foto yang diterima tidak valid.');
+                }
+
+                const previousVersion = uploadedAt.dataset.evidenceVersion || '';
+                const nextVersion = String(evidence.version);
+                const nextUploadAt = typeof evidence.uploaded_at === 'string' ? evidence.uploaded_at : '';
+
+                previewLink.href = evidence.url;
+                previewLink.dataset.evidenceUrl = evidence.url;
+                uploadedAt.textContent = evidence.uploaded_at_label;
+                uploadedAt.dataset.evidenceUploadedAt = nextUploadAt;
+                uploadedAt.dataset.evidenceVersion = nextVersion;
+                uploadedBy.textContent = evidence.uploaded_by;
+
+                if (!evidence.can_edit) {
+                    item.querySelector('[data-photo-evidence-edit]')?.setAttribute('hidden', '');
+                }
+
+                if (previousVersion !== '' && previousVersion !== nextVersion) {
+                    const message = `Foto diperbarui oleh ${evidence.uploaded_by} pada ${evidence.uploaded_at_label}.`;
+
+                    if (feedback instanceof HTMLElement) {
+                        feedback.textContent = message;
+                        feedback.hidden = false;
+                    }
+
+                    if (
+                        activePhotoEvidenceId === item.dataset.photoEvidenceId
+                        && evidencePreviewDialog instanceof HTMLDialogElement
+                        && evidencePreviewImage instanceof HTMLImageElement
+                    ) {
+                        evidencePreviewImage.src = evidence.url;
+                    }
+                }
+            }));
+        } catch (error) {
+            console.error('Gagal memperbarui informasi bukti foto:', error);
+        } finally {
+            photoEvidenceRefreshInProgress = false;
+        }
+    };
+
+    window.setInterval(refreshPhotoEvidence, 10_000);
+    document.addEventListener('visibilitychange', refreshPhotoEvidence);
 }
 
 if (evidenceStatusRoot instanceof HTMLElement && evidenceUpdateFeedback instanceof HTMLElement) {

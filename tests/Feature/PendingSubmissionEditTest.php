@@ -43,14 +43,8 @@ class PendingSubmissionEditTest extends TestCase
             ->assertOk()
             ->assertSee('Rincian sebelumnya')
             ->assertSee('Ubah pengajuan pengeluaran')
-            ->assertSee('Foto sebelumnya hanya untuk referensi');
-
-        $this->put(route('expenses.update', $expense), [
-            'expense_category_id' => $category->id,
-            'equipment_id' => '',
-            'amount' => 250000,
-            'description' => 'Perubahan tanpa foto baru',
-        ])->assertSessionHasErrors('evidence');
+            ->assertSee('Foto pengganti opsional')
+            ->assertSee('Lihat foto pengeluaran saat ini');
 
         $this->put(route('expenses.update', $expense), [
             'expense_category_id' => $category->id,
@@ -77,6 +71,16 @@ class PendingSubmissionEditTest extends TestCase
         $notification = $finance->notifications()->sole();
         $this->assertSame(Expense::STATUS_PENDING, $notification->data['status']);
         $this->assertSame('Pengeluaran diperbarui, perlu ditinjau', $notification->data['title']);
+
+        $replacementEvidencePath = $expense->evidence_path;
+        $this->put(route('expenses.update', $expense), [
+            'expense_category_id' => $category->id,
+            'equipment_id' => '',
+            'amount' => 300000,
+            'description' => 'Ubah rincian tanpa mengganti foto',
+        ])->assertRedirect(route('expenses.index'));
+
+        $this->assertSame($replacementEvidencePath, $expense->fresh()->evidence_path);
     }
 
     public function test_field_manager_can_edit_a_pending_work_log_and_finance_is_notified(): void
@@ -105,7 +109,8 @@ class PendingSubmissionEditTest extends TestCase
             ->assertSee('Ubah aktivitas alat')
             ->assertDontSee('name="start_time"', false)
             ->assertDontSee('name="end_time"', false)
-            ->assertSee('Foto sebelumnya hanya untuk referensi');
+            ->assertSee('Foto pengganti opsional')
+            ->assertSee('Lihat foto aktivitas alat saat ini');
 
         $this->put(route('work-logs.update', $workLog), [
             'equipment_id' => $equipment->id,
@@ -113,11 +118,6 @@ class PendingSubmissionEditTest extends TestCase
             'end_time' => '17:00',
             'description' => 'Perubahan tanpa foto baru',
         ])->assertSessionHasErrors(['start_time', 'end_time']);
-
-        $this->put(route('work-logs.update', $workLog), [
-            'equipment_id' => $equipment->id,
-            'description' => 'Perubahan tanpa foto baru',
-        ])->assertSessionHasErrors('evidence');
 
         $this->put(route('work-logs.update', $workLog), [
             'equipment_id' => $equipment->id,
@@ -144,6 +144,14 @@ class PendingSubmissionEditTest extends TestCase
         $notification = $finance->notifications()->sole();
         $this->assertSame(WorkLog::STATUS_PENDING, $notification->data['status']);
         $this->assertSame('Aktivitas alat diperbarui, perlu ditinjau', $notification->data['title']);
+
+        $replacementEvidencePath = $workLog->evidence_path;
+        $this->put(route('work-logs.update', $workLog), [
+            'equipment_id' => $equipment->id,
+            'description' => 'Ubah keterangan tanpa mengganti foto',
+        ])->assertRedirect(route('work-logs.index'));
+
+        $this->assertSame($replacementEvidencePath, $workLog->fresh()->evidence_path);
     }
 
     public function test_users_cannot_edit_another_operators_submission_or_any_reviewed_submission(): void

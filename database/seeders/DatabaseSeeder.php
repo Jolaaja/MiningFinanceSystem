@@ -8,6 +8,9 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(ExpenseCategorySeeder::class);
+        $this->call([
+            ExpenseCategorySeeder::class,
+            PhotoEvidenceSeeder::class,
+        ]);
     }
 }

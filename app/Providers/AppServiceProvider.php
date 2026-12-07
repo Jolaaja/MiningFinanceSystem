@@ -2,7 +2,13 @@
 
 namespace App\Providers;
 
+use App\Models\Delivery;
+use App\Models\DeliveryOrderPayment;
+use App\Models\Expense;
+use App\Models\FundRequest;
 use App\Models\User;
+use App\Models\WorkLog;
+use App\Observers\PhotoEvidenceObserver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Http\Request;
@@ -28,6 +34,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Expense::observe(PhotoEvidenceObserver::class);
+        WorkLog::observe(PhotoEvidenceObserver::class);
+        FundRequest::observe(PhotoEvidenceObserver::class);
+        Delivery::observe(PhotoEvidenceObserver::class);
+        DeliveryOrderPayment::observe(PhotoEvidenceObserver::class);
+
         Gate::define('review-finance', fn (User $user): bool => $user->canReviewFinance());
         Gate::define('view-business-reports', fn (User $user): bool => $user->canViewBusinessReports());
         Gate::define('manage-delivery-orders', fn (User $user): bool => $user->role === 'operator');

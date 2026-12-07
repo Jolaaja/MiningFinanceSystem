@@ -157,7 +157,7 @@ class DeliveryOrderController extends Controller
                 ->withQueryString(),
             'payments' => $canViewFinancials
                 ? $deliveryOrder->payments()
-                    ->with('recorder')
+                    ->with(['recorder', 'photoEvidences.lastUploader'])
                     ->latest('payment_date')
                     ->latest('id')
                     ->paginate(10, ['*'], 'payments_page')

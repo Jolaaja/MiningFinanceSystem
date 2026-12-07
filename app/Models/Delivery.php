@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 #[Fillable([
     'delivery_order_id',
@@ -84,6 +85,11 @@ class Delivery extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function photoEvidences(): MorphMany
+    {
+        return $this->morphMany(PhotoEvidence::class, 'evidenceable');
     }
 
     public function vehicleTypeLabel(): string

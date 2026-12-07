@@ -77,14 +77,34 @@
                     @error('description')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field field-full evidence-upload-field">
+                    @php
+                        $existingPhotoEvidence = $formRecord?->photoEvidences->firstWhere('evidence_type', 'expense');
+                        $canReplaceExistingPhoto = $editing
+                            && $existingPhotoEvidence
+                            && app(\App\Services\PhotoEvidenceService::class)->canEdit(auth()->user(), $existingPhotoEvidence);
+                    @endphp
                     <label for="evidence">
                         Foto nota / bukti transaksi <span class="required">* wajib</span>
                     </label>
-                    <input id="evidence" name="evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
-                    <small class="form-hint">Setiap pengajuan, perubahan, dan pengajuan ulang wajib menyertakan foto bukti transaksi.</small>
+                    <input id="evidence" name="evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" @required(! ($editing && $formRecord?->evidence_path)) @disabled($editing && $formRecord?->evidence_path && ! $canReplaceExistingPhoto)>
+                    <small class="form-hint">
+                        @if ($editing && $formRecord?->evidence_path)
+                            @if ($canReplaceExistingPhoto)
+                                Foto pengganti opsional. Jika tidak memilih foto baru, bukti yang ada tetap dipakai.
+                            @else
+                                Foto yang ada tetap dipakai. Penggantian hanya tersedia bagi pengunggah awal pada tanggal pertama diunggah.
+                            @endif
+                        @else
+                            Setiap pengajuan dan pengajuan ulang wajib menyertakan foto bukti transaksi.
+                        @endif
+                    </small>
                     @if ($hasReusableEvidence)
-                        <small class="form-hint">Foto sebelumnya hanya untuk referensi dan tidak menggantikan foto baru.</small>
-                        <a class="text-link" href="{{ route('expenses.evidence', $formRecord) }}" data-evidence-preview data-evidence-label="Bukti pengeluaran sebelumnya">Lihat foto sebelumnya</a>
+                        @if ($editing && $formRecord->photoEvidences->firstWhere('evidence_type', 'expense'))
+                            <x-photo-evidence :record="$formRecord" type="expense" label="pengeluaran saat ini" :editable="false" />
+                        @else
+                            <small class="form-hint">Foto sebelumnya hanya untuk referensi dan tidak menggantikan foto baru.</small>
+                            <a class="text-link" href="{{ route('expenses.evidence', $formRecord) }}" data-evidence-preview data-evidence-label="Bukti pengeluaran sebelumnya">Lihat foto sebelumnya</a>
+                        @endif
                     @endif
                     @error('evidence')<small class="field-error">{{ $message }}</small>@enderror
                 </div>

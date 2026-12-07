@@ -18,6 +18,7 @@ class AuditLog extends Model
             'delivery.arrived' => 'Foto kedatangan muat-bongkar dicatat',
             'monthly_budget.created' => 'Anggaran kategori dibuat',
             'monthly_budget.updated' => 'Anggaran kategori diperbarui',
+            'photo_evidence.updated' => 'Bukti foto diperbarui',
             'delivery.submitted' => 'Catatan muat-bongkar dikirim',
             'delivery.reviewed' => 'Catatan muat-bongkar diperiksa',
             'delivery.completed' => 'Perjalanan muat-bongkar diselesaikan',

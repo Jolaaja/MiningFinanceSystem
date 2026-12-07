@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 #[Fillable([
     'equipment_id',
@@ -67,6 +68,11 @@ class WorkLog extends Model
     public function resubmissions(): HasMany
     {
         return $this->hasMany(self::class, 'resubmitted_from_id');
+    }
+
+    public function photoEvidences(): MorphMany
+    {
+        return $this->morphMany(PhotoEvidence::class, 'evidenceable');
     }
 
     public function endsNextDay(): bool

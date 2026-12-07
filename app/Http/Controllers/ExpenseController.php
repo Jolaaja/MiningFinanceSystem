@@ -45,7 +45,7 @@ class ExpenseController extends Controller
         $search = trim($filters['q'] ?? '');
         $status = $filters['status'] ?? null;
         $expenses = Expense::query()
-            ->with(['category', 'equipment', 'submitter', 'payer'])
+            ->with(['category', 'equipment', 'submitter', 'payer', 'photoEvidences.lastUploader'])
             ->withCount('resubmissions')
             ->when(! $canViewAll, fn (Builder $query) => $query->where('user_id', $user->id))
             ->when(
@@ -136,6 +136,7 @@ class ExpenseController extends Controller
     private function expenseForm(Request $request, ?Expense $resubmission, ?Expense $editing = null): View
     {
         $formRecord = $editing ?? $resubmission;
+        $formRecord?->loadMissing('photoEvidences.lastUploader');
 
         return view('expenses.create', [
             'categories' => ExpenseCategory::query()
@@ -216,7 +217,8 @@ class ExpenseController extends Controller
             'expense_type' => ['prohibited'],
             'description' => ['required', 'string', 'max:2000'],
             'evidence' => [
-                'required',
+                Rule::requiredIf($editing === null || $editing->evidence_path === null),
+                'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
                 'max:5120',

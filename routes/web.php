@@ -14,6 +14,7 @@ use App\Http\Controllers\FundRequestController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperatorHistoryController;
 use App\Http\Controllers\PayoutAccountController;
+use App\Http\Controllers\PhotoEvidenceController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserGuideController;
@@ -61,6 +62,10 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     });
     Route::get('/pesanan/pembayaran/{payment}/bukti', [DeliveryOrderPaymentController::class, 'evidence'])
         ->name('delivery-order-payments.evidence');
+    Route::get('/bukti-foto/{photoEvidence}/status', [PhotoEvidenceController::class, 'status'])
+        ->name('photo-evidences.status');
+    Route::put('/bukti-foto/{photoEvidence}', [PhotoEvidenceController::class, 'update'])
+        ->name('photo-evidences.update');
 
     Route::middleware('can:view-operational-records')->group(function (): void {
         Route::get('/pengiriman', [DeliveryController::class, 'index'])->name('deliveries.index');
