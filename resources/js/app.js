@@ -822,6 +822,14 @@ const mobileMenuToggle = document.querySelector('[data-mobile-menu-toggle]');
 const mobileMenuBackdrop = document.querySelector('[data-mobile-menu-close]');
 const primaryNavigation = document.querySelector('#primary-navigation');
 
+if (window.matchMedia('(max-width: 800px)').matches) {
+    document.querySelectorAll('[data-dashboard-mobile-collapse]').forEach((disclosure) => {
+        if (disclosure instanceof HTMLDetailsElement) {
+            disclosure.open = false;
+        }
+    });
+}
+
 if (mobileMenuToggle && mobileMenuBackdrop && primaryNavigation) {
     const closeMobileMenu = (restoreFocus = false) => {
         document.body.classList.remove('mobile-menu-open');

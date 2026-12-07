@@ -112,6 +112,36 @@ class FinanceWorkflowTest extends TestCase
             ->assertSeeText('1 pengeluaran · 1 aktivitas alat');
     }
 
+    public function test_operator_dashboard_keeps_secondary_actions_and_recent_data_in_disclosures(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($operator)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-dashboard-mobile-collapse', false)
+            ->assertSeeText('Catat muat-bongkar')
+            ->assertSeeText('Aksi lainnya')
+            ->assertSeeText('Catat pesanan')
+            ->assertSeeText('Catat aktivitas')
+            ->assertSeeText('Catat pengeluaran')
+            ->assertSeeText('Ajukan dana operasional')
+            ->assertSeeText('Ringkasan cepat')
+            ->assertSeeText('Catatan terbaru');
+    }
+
+    public function test_director_dashboard_keeps_fund_request_action_available_in_disclosure(): void
+    {
+        $owner = User::factory()->create(['role' => 'owner']);
+
+        $this->actingAs($owner)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSeeText('Catat pengeluaran Direktur')
+            ->assertSeeText('Aksi lainnya')
+            ->assertSeeText('Ajukan dana operasional');
+    }
+
     public function test_director_can_view_business_reports_without_operational_management_access(): void
     {
         $this->freezeTime();

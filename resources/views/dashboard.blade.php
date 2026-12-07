@@ -23,24 +23,47 @@
             </p>
             <a class="text-link" href="{{ route('user-guide.index') }}">Lihat panduan penggunaan sesuai peran →</a>
         </div>
-        <div class="action-row">
+        <div class="dashboard-actions">
             @can('submit-deliveries')
-                <a class="button button-secondary" href="{{ route('deliveries.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg>Catat muat-bongkar</a>
+                <a class="button button-primary dashboard-primary-action" href="{{ route('deliveries.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg>Catat muat-bongkar</a>
+            @else
+                <a class="button button-primary dashboard-primary-action" href="{{ route('expenses.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6"/></svg>{{ auth()->user()->role === 'owner' ? 'Catat pengeluaran Direktur' : 'Catat pengeluaran' }}</a>
             @endcan
-            @if ($canManageOrders)
-                <a class="button button-secondary" href="{{ route('delivery-orders.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M12 9v6m-3-3h6"/></svg>Catat pesanan</a>
+
+            @if ($canManageOrders || auth()->user()->can('submit-work-logs') || auth()->user()->can('submit-deliveries') || auth()->user()->can('request-operational-funds'))
+                <details class="dashboard-action-disclosure" open data-dashboard-mobile-collapse>
+                    <summary class="button button-secondary dashboard-action-summary">
+                        Aksi lainnya
+                        <span aria-hidden="true">⌄</span>
+                    </summary>
+                    <div class="dashboard-action-list">
+                        @if ($canManageOrders)
+                            <a class="button button-secondary" href="{{ route('delivery-orders.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M12 9v6m-3-3h6"/></svg>Catat pesanan</a>
+                        @endif
+                        @can('submit-work-logs')
+                            <a class="button button-secondary" href="{{ route('work-logs.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>Catat aktivitas</a>
+                        @endcan
+                        @can('submit-deliveries')
+                            <a class="button button-secondary" href="{{ route('expenses.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6"/></svg>Catat pengeluaran</a>
+                        @endcan
+                        @can('request-operational-funds')
+                            <a class="button button-secondary" href="{{ route('fund-requests.create') }}">Ajukan dana operasional</a>
+                        @endcan
+                    </div>
+                </details>
             @endif
-            @can('submit-work-logs')
-                <a class="button button-secondary" href="{{ route('work-logs.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>Catat aktivitas</a>
-            @endcan
-            <a class="button button-primary" href="{{ route('expenses.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6"/></svg>{{ auth()->user()->role === 'owner' ? 'Catat pengeluaran Direktur' : 'Catat pengeluaran' }}</a>
-            @can('request-operational-funds')
-                <a class="button button-secondary" href="{{ route('fund-requests.create') }}">Ajukan dana operasional</a>
-            @endcan
         </div>
     </section>
 
-    <section class="stat-grid" aria-label="Statistik ringkasan">
+    <details class="dashboard-stats" open data-dashboard-mobile-collapse>
+        <summary class="dashboard-disclosure-summary">
+            <span class="dashboard-disclosure-copy">
+                <strong>Ringkasan cepat</strong>
+                <small>{{ number_format($pendingExpenseCount + ($canViewOperationalRecords ? $pendingWorkLogCount + $pendingDeliveryCount : 0), 0, ',', '.') }} catatan perlu ditindaklanjuti</small>
+            </span>
+            <span class="dashboard-disclosure-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <section class="stat-grid" aria-label="Statistik ringkasan">
         @if ($canViewBusinessReports)
             <article class="stat-card">
                 <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m5-14.5c0-1.4-2-2.5-5-2.5s-5 1.1-5 2.5 2 2.5 5 2.5 5 1.1 5 2.5-2 2.5-5 2.5-5 1.1-5 2.5 2 2.5 5 2.5 5-1.1 5-2.5"/></svg></div>
@@ -91,7 +114,8 @@
                 <div class="stat-note">{{ number_format($todayWorkLogCount, 0, ',', '.') }} aktivitas alat dilaporkan hari ini</div>
             </article>
         @endcan
-    </section>
+        </section>
+    </details>
 
     @if ($canViewBusinessReports && $budgetAlerts->isNotEmpty())
         <section class="panel" aria-labelledby="budget-alerts-heading">
@@ -116,7 +140,15 @@
         </section>
     @endif
 
-    <section class="content-grid">
+    <details class="dashboard-recent" open data-dashboard-mobile-collapse>
+        <summary class="dashboard-disclosure-summary">
+            <span class="dashboard-disclosure-copy">
+                <strong>Catatan terbaru</strong>
+                <small>Perjalanan, pengeluaran, dan aktivitas sesuai peran Anda</small>
+            </span>
+            <span class="dashboard-disclosure-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <section class="content-grid">
         @can('submit-deliveries')
         <article class="panel">
             <div class="panel-heading">
@@ -211,5 +243,6 @@
             @endif
         </article>
         @endcan
-    </section>
+        </section>
+    </details>
 @endsection
