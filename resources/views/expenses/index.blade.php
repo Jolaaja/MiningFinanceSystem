@@ -122,7 +122,6 @@
                                     @if ($expense->paid_date)
                                         <span class="badge badge-approved">Sudah dibayar</span>
                                         <small>{{ $expense->paid_date->format('d M Y') }} · {{ $expense->payer?->name ?? 'Pencatat dihapus' }}</small>
-                                        @if ($expense->payment_reference)<small>Ref: {{ $expense->payment_reference }}</small>@endif
                                         @if ($expense->payment_evidence_path)
                                             <x-photo-evidence :record="$expense" type="expense_payment" label="pembayaran pengeluaran" />
                                         @else

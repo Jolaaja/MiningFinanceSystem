@@ -6,6 +6,7 @@ use App\Models\Delivery;
 use App\Models\DeliveryOrderPayment;
 use App\Models\Expense;
 use App\Models\FundRequest;
+use App\Models\OtherIncome;
 use App\Models\PhotoEvidence;
 use App\Models\User;
 use App\Models\WorkLog;
@@ -52,6 +53,11 @@ class PhotoEvidenceService
             'model' => DeliveryOrderPayment::class,
             'path' => 'payment_evidence_path',
             'uploader' => 'recorded_by',
+        ],
+        'other_income' => [
+            'model' => OtherIncome::class,
+            'path' => 'evidence_path',
+            'uploader' => 'submitted_by',
         ],
         'delivery_ticket' => [
             'model' => Delivery::class,
@@ -115,6 +121,7 @@ class PhotoEvidenceService
                     || $record->submitted_by === $user->id),
             $record instanceof DeliveryOrderPayment => $user->can('manage-delivery-orders')
                 || $user->can('view-business-reports'),
+            $record instanceof OtherIncome => $user->role === 'finance' || $user->id === $record->submitted_by,
             default => false,
         };
     }
@@ -167,6 +174,7 @@ class PhotoEvidenceService
             'fund_disbursement' => route('fund-requests.disbursement-evidence', ['fundRequest' => $record, 'v' => $photoEvidence->version]),
             'fund_return' => route('fund-requests.return-evidence', ['fundRequest' => $record, 'v' => $photoEvidence->version]),
             'delivery_order_payment' => route('delivery-order-payments.evidence', ['payment' => $record, 'v' => $photoEvidence->version]),
+            'other_income' => route('other-incomes.evidence', ['otherIncome' => $record, 'v' => $photoEvidence->version]),
             'delivery_ticket' => route('deliveries.evidence', ['delivery' => $record, 'evidenceType' => 'ticket', 'v' => $photoEvidence->version]),
             'delivery_departure' => route('deliveries.evidence', ['delivery' => $record, 'evidenceType' => 'departure', 'v' => $photoEvidence->version]),
             'delivery_arrival' => route('deliveries.evidence', ['delivery' => $record, 'evidenceType' => 'arrival', 'v' => $photoEvidence->version]),
@@ -187,6 +195,7 @@ class PhotoEvidenceService
             WorkLog::class => 'work-logs/'.$record->id,
             FundRequest::class => 'fund-requests/'.$record->id,
             DeliveryOrderPayment::class => 'delivery-order-payments/'.$record->delivery_order_id,
+            OtherIncome::class => 'other-incomes',
             Delivery::class => 'deliveries/'.$record->id,
             default => abort(404),
         };

@@ -36,15 +36,15 @@ class DeliveryOrderPaymentController extends Controller
         try {
             DB::transaction(function () use ($deliveryOrder, $validated, $user, $request, &$storedEvidencePath): void {
                 $order = DeliveryOrder::query()->lockForUpdate()->findOrFail($deliveryOrder->id);
-                $approvedRevenue = (int) $order->deliveries()
+                $recognizedValue = (int) $order->deliveries()
                     ->where('status', Delivery::STATUS_APPROVED)
                     ->sum('revenue_amount');
                 $receivedAmount = (int) $order->payments()->sum('amount');
-                $remainingAmount = max(0, $approvedRevenue - $receivedAmount);
+                $remainingAmount = $order->remainingCollectionAmount($recognizedValue, $receivedAmount);
 
                 if ($validated['amount'] > $remainingAmount) {
                     throw ValidationException::withMessages([
-                        'amount' => 'Pembayaran tidak boleh melebihi sisa tagihan pesanan.',
+                        'amount' => 'Pembayaran melebihi DP yang disepakati atau nilai perjalanan yang sudah diselesaikan.',
                     ]);
                 }
 

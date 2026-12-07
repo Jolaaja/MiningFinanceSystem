@@ -6,6 +6,7 @@ use App\Models\Delivery;
 use App\Models\DeliveryOrderPayment;
 use App\Models\Expense;
 use App\Models\FundRequest;
+use App\Models\OtherIncome;
 use App\Models\User;
 use App\Models\WorkLog;
 use App\Observers\PhotoEvidenceObserver;
@@ -39,6 +40,7 @@ class AppServiceProvider extends ServiceProvider
         FundRequest::observe(PhotoEvidenceObserver::class);
         Delivery::observe(PhotoEvidenceObserver::class);
         DeliveryOrderPayment::observe(PhotoEvidenceObserver::class);
+        OtherIncome::observe(PhotoEvidenceObserver::class);
 
         Gate::define('review-finance', fn (User $user): bool => $user->canReviewFinance());
         Gate::define('view-business-reports', fn (User $user): bool => $user->canViewBusinessReports());
@@ -47,6 +49,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('view-operational-records', fn (User $user): bool => $user->canViewOperationalRecords());
         Gate::define('submit-work-logs', fn (User $user): bool => $user->canSubmitWorkLogs());
         Gate::define('submit-deliveries', fn (User $user): bool => $user->role === 'operator');
+        Gate::define('view-other-incomes', fn (User $user): bool => in_array($user->role, ['finance', 'operator'], true));
+        Gate::define('submit-other-incomes', fn (User $user): bool => $user->role === 'operator');
         Gate::define('manage-users', fn (User $user): bool => $user->role === 'finance');
         Gate::define('request-operational-funds', fn (User $user): bool => in_array($user->role, ['owner', 'operator'], true));
         Gate::define('view-fund-requests', fn (User $user): bool => in_array($user->role, ['finance', 'owner', 'operator'], true));

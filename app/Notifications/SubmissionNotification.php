@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Delivery;
 use App\Models\Expense;
 use App\Models\FundRequest;
+use App\Models\OtherIncome;
 use App\Models\WorkLog;
 use Illuminate\Notifications\Notification;
 
@@ -103,6 +104,35 @@ class SubmissionNotification extends Notification
             $expense->id,
             $expense->status,
             'Pengeluaran '.$statusLabel,
+            $message,
+        );
+    }
+
+    public static function otherIncomeSubmitted(OtherIncome $income, string $submitterName): self
+    {
+        return new self(
+            'other_income',
+            $income->id,
+            OtherIncome::STATUS_PENDING,
+            'Pemasukan lain perlu ditinjau',
+            $submitterName.' mencatat pemasukan '.$income->incomeTypeLabel().' sebesar Rp '.number_format($income->amount, 0, ',', '.').'.',
+        );
+    }
+
+    public static function otherIncomeReviewed(OtherIncome $income): self
+    {
+        $statusLabel = $income->status === OtherIncome::STATUS_APPROVED ? 'disetujui' : 'ditolak';
+        $message = 'Pemasukan '.$income->incomeNumber().' '.$statusLabel.'.';
+
+        if (filled($income->review_note)) {
+            $message .= ' Catatan Keuangan: '.$income->review_note;
+        }
+
+        return new self(
+            'other_income',
+            $income->id,
+            $income->status,
+            'Pemasukan lain '.$statusLabel,
             $message,
         );
     }

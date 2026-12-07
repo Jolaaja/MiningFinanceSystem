@@ -57,6 +57,12 @@
                     <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/><path d="M7 7.5V5.8a1.8 1.8 0 0 1 1.8-1.8H18"/></svg></span>
                     <span class="nav-label">Pengeluaran</span>
                 </a>
+                @can('view-other-incomes')
+                    <a class="{{ request()->routeIs('other-incomes.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('other-incomes.*') ? 'page' : 'false' }}" href="{{ route('other-incomes.index') }}">
+                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.4-2.2-2.5-5-2.5S7 6.1 7 7.5 9.2 10 12 10s5 1.1 5 2.5S14.8 15 12 15s-5 1.1-5 2.5S9.2 20 12 20s5-1.1 5-2.5"/></svg></span>
+                        <span class="nav-label">Pemasukan lainnya</span>
+                    </a>
+                @endcan
                 @can('view-fund-requests')
                     <a class="{{ request()->routeIs('fund-requests.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('fund-requests.*') ? 'page' : 'false' }}" href="{{ route('fund-requests.index') }}">
                         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4z"/><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7"/><path d="M8 12h8m-8 3h5"/></svg></span>

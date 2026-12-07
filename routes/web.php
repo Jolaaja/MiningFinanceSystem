@@ -13,6 +13,7 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FundRequestController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperatorHistoryController;
+use App\Http\Controllers\OtherIncomeController;
 use App\Http\Controllers\PayoutAccountController;
 use App\Http\Controllers\PhotoEvidenceController;
 use App\Http\Controllers\ReportController;
@@ -108,6 +109,21 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::get('/pengeluaran/{expense}/bukti', [ExpenseController::class, 'evidence'])->name('expenses.evidence');
     Route::get('/pengeluaran/{expense}/bukti-pembayaran', [ExpenseController::class, 'paymentEvidence'])
         ->name('expenses.payment-evidence');
+
+    Route::middleware('can:view-other-incomes')->group(function (): void {
+        Route::get('/pemasukan-lain', [OtherIncomeController::class, 'index'])->name('other-incomes.index');
+        Route::get('/pemasukan-lain/baru', [OtherIncomeController::class, 'create'])
+            ->middleware('can:submit-other-incomes')
+            ->name('other-incomes.create');
+        Route::post('/pemasukan-lain', [OtherIncomeController::class, 'store'])
+            ->middleware('can:submit-other-incomes')
+            ->name('other-incomes.store');
+        Route::post('/pemasukan-lain/{otherIncome}/tinjau', [OtherIncomeController::class, 'review'])
+            ->middleware('can:review-finance')
+            ->name('other-incomes.review');
+        Route::get('/pemasukan-lain/{otherIncome}/bukti', [OtherIncomeController::class, 'evidence'])
+            ->name('other-incomes.evidence');
+    });
 
     Route::middleware('can:view-fund-requests')->group(function (): void {
         Route::get('/permintaan-dana', [FundRequestController::class, 'index'])->name('fund-requests.index');

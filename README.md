@@ -90,6 +90,13 @@ Pengujian otomatis memakai SQLite in-memory agar tidak menyentuh database kerja.
 
 ## Kesiapan produksi dan backup
 
+### Hostinger Unlimited
+
+- Berdasarkan rincian hPanel yang dikonfirmasi pemilik, paket aktif sampai 7 Desember 2028 menyediakan PHP 8.3, MariaDB 10.5, cron, dan GitHub auto-deployment; resource tercatat 50 GB, 2 CPU core, 3 GB memory, dan 60 PHP workers. Shell/SSH belum aktif.
+- Repository `Jolaaja/MiningFinanceSystem` memakai branch `main`, sedangkan deteksi awal hosting menganggap proyek Vite/Node dengan output `dist`. Ubah runtime/framework menjadi Laravel/PHP; jangan deploy sebagai situs statis. Folder hosting saat ini `public_html`, jadi pastikan document root hanya menunjuk ke folder Laravel `public` dan source aplikasi tetap di luar area yang dapat diakses web.
+- Pastikan pipeline deployment memasang dependency PHP dengan Composer dan membangun asset dengan `npm run build`. Push GitHub hanya menerbitkan file yang sudah di-commit; pengaturan environment dan migrasi database perlu ditangani terpisah. Jangan arahkan domain produksi ke rilis baru sebelum pipeline mendukung migrasi Laravel secara aman.
+- Backup aplikasi terenkripsi mengandalkan executable `mysqldump`, `mysql`, dan `sftp` beserta kunci SFTP. Karena SSH belum aktif, jangan anggap backup off-site aplikasi berfungsi sebelum ketersediaan executable dan SFTP diverifikasi di hosting. Backup harian Hostinger bukan pengganti uji pemulihan database dan foto bukti.
+
 - Atur `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` ke domain HTTPS, `SESSION_SECURE_COOKIE=true`, dan kredensial MySQL/MariaDB melalui panel hosting atau secret store. Jangan menyalin `.env` lokal ke repository.
 - Arahkan document root ke folder `public`; pastikan direktori `storage` dan `bootstrap/cache` dapat ditulis oleh aplikasi.
 - Bukti transaksi berada di `storage/app/private`; pastikan penyimpanan tersebut persisten dan aksesnya tidak dipublikasikan.

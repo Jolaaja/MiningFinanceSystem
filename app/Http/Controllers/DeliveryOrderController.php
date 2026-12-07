@@ -91,6 +91,7 @@ class DeliveryOrderController extends Controller
                 ]),
             ],
             'unit_price' => ['required', 'integer', 'min:1', 'max:999999999'],
+            'deposit_percentage' => ['required', 'integer', 'between:0,100'],
             'revenue_trigger' => [
                 'required',
                 Rule::in([
@@ -120,6 +121,7 @@ class DeliveryOrderController extends Controller
                     'ordered_quantity' => ['old' => null, 'new' => $order->ordered_quantity],
                     'quantity_unit' => ['old' => null, 'new' => $order->quantity_unit],
                     'unit_price' => ['old' => null, 'new' => $order->unit_price],
+                    'deposit_percentage' => ['old' => null, 'new' => $order->deposit_percentage],
                     'revenue_trigger' => ['old' => null, 'new' => $order->revenue_trigger],
                 ],
             );
@@ -141,6 +143,13 @@ class DeliveryOrderController extends Controller
         $approvedRevenue = (int) (clone $approvedDeliveries)->sum('revenue_amount');
         $receivedAmount = $canViewFinancials
             ? (int) $deliveryOrder->payments()->sum('amount')
+            : null;
+        $depositTargetAmount = $deliveryOrder->depositTarget();
+        $depositBalanceAmount = $canViewFinancials
+            ? max(0, $depositTargetAmount - $receivedAmount)
+            : null;
+        $collectionDueAmount = $canViewFinancials
+            ? $deliveryOrder->remainingCollectionAmount($approvedRevenue, $receivedAmount)
             : null;
 
         return view('delivery-orders.show', [
@@ -167,9 +176,14 @@ class DeliveryOrderController extends Controller
             'remainingQuantity' => max(0, (float) $deliveryOrder->ordered_quantity - $approvedQuantity),
             'approvedRevenue' => $canViewFinancials ? $approvedRevenue : null,
             'receivedAmount' => $receivedAmount,
-            'outstandingAmount' => $canViewFinancials ? max(0, $approvedRevenue - $receivedAmount) : null,
+            'depositTargetAmount' => $depositTargetAmount,
+            'depositBalanceAmount' => $depositBalanceAmount,
+            'outstandingAmount' => $collectionDueAmount,
             'canViewFinancials' => $canViewFinancials,
             'canRecordPayments' => $user->can('manage-delivery-orders'),
+            'canStartDelivery' => $user->can('submit-deliveries')
+                && $receivedAmount !== null
+                && $receivedAmount >= $depositTargetAmount,
         ]);
     }
 }

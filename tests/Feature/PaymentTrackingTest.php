@@ -156,14 +156,14 @@ class PaymentTrackingTest extends TestCase
             ->assertSee('400.000')
             ->assertSee('350.000')
             ->assertSee('50.000')
-            ->assertSee('TRF-REPORT-001')
+            ->assertDontSee('TRF-REPORT-001')
             ->assertSee($payer->name);
 
         $response = $this->get(route('reports.export', ['month' => today()->format('Y-m')]))
             ->assertDownload();
 
         $this->assertStringContainsString('Tanggal pembayaran', $response->streamedContent());
-        $this->assertStringContainsString('TRF-REPORT-001', $response->streamedContent());
+        $this->assertStringNotContainsString('TRF-REPORT-001', $response->streamedContent());
     }
 
     public function test_guests_cannot_record_payment(): void

@@ -12,7 +12,7 @@
         </div>
         <div class="action-row">
             <a class="button button-secondary" href="{{ route('delivery-orders.index') }}">← Semua pesanan</a>
-            @if ($remainingQuantity > 0)
+            @if ($remainingQuantity > 0 && $canStartDelivery)
                 @can('submit-deliveries')
                     <a class="button button-primary" href="{{ route('deliveries.create', ['delivery_order_id' => $order->id]) }}">＋ Catat perjalanan</a>
                 @endcan
@@ -38,9 +38,10 @@
         </article>
         @if ($canViewFinancials)
             <article class="stat-card">
-                <div class="stat-label">Pemasukan / diterima</div>
+                <div class="stat-label">Nilai perjalanan selesai</div>
                 <div class="stat-value">Rp {{ number_format($approvedRevenue, 0, ',', '.') }}</div>
-                <div class="stat-note">Diterima Rp {{ number_format($receivedAmount, 0, ',', '.') }} · sisa Rp {{ number_format($outstandingAmount, 0, ',', '.') }}</div>
+                <div class="stat-note">Diterima Rp {{ number_format($receivedAmount, 0, ',', '.') }} · masih dapat ditagih Rp {{ number_format($outstandingAmount, 0, ',', '.') }}</div>
+                <div class="stat-note">DP {{ $order->deposit_percentage }}% · target Rp {{ number_format($depositTargetAmount, 0, ',', '.') }} · {{ $depositBalanceAmount > 0 ? 'kurang Rp '.number_format($depositBalanceAmount, 0, ',', '.') : 'terpenuhi' }}</div>
             </article>
         @endif
     </section>
@@ -81,8 +82,13 @@
     @if ($canViewFinancials)
         <section class="panel">
             <div class="panel-heading">
-                <div><h3>Penerimaan pembayaran</h3><p class="muted">Nilai pesanan dan uang yang benar-benar diterima dicatat terpisah.</p></div>
+                <div><h3>Penerimaan pembayaran</h3><p class="muted">Nilai perjalanan dan uang yang benar-benar diterima dicatat terpisah. DP dapat dicatat sebelum perjalanan dimulai.</p></div>
             </div>
+            @if ($canStartDelivery && $receivedAmount > $approvedRevenue)
+                <p class="form-hint">Uang muka yang belum tertutup nilai perjalanan: Rp {{ number_format($receivedAmount - $approvedRevenue, 0, ',', '.') }}. Uang muka bukan nilai penjualan sampai perjalanan selesai.</p>
+            @elseif (! $canStartDelivery && $canRecordPayments && $depositBalanceAmount > 0)
+                <p class="evidence-note">Catat DP sebesar Rp {{ number_format($depositBalanceAmount, 0, ',', '.') }} beserta foto bukti sebelum memulai perjalanan.</p>
+            @endif
             @if ($canRecordPayments && $outstandingAmount > 0)
                 <form method="POST" action="{{ route('delivery-order-payments.store', $order) }}" enctype="multipart/form-data" class="form-stack payment-entry-form">
                     @csrf
@@ -112,13 +118,12 @@
             @else
                 <div class="table-wrap">
                     <table>
-                        <thead><tr><th>Tanggal</th><th>Jumlah</th><th>Referensi</th><th>Bukti</th><th>Dicatat oleh</th></tr></thead>
+                        <thead><tr><th>Tanggal</th><th>Jumlah</th><th>Bukti</th><th>Dicatat oleh</th></tr></thead>
                         <tbody>
                         @foreach ($payments as $payment)
                             <tr>
                                 <td>{{ $payment->payment_date->format('d M Y') }}</td>
                                 <td class="amount">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
-                                <td>{{ $payment->payment_reference ?: '-' }}</td>
                                 <td>
                                     @if ($payment->payment_evidence_path)
                                         <x-photo-evidence :record="$payment" type="delivery_order_payment" label="pembayaran pesanan" />

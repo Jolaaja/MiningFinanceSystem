@@ -12,7 +12,12 @@
         <div class="panel empty-state">
             <span>▤</span>
             <strong>Belum ada pesanan yang bisa dikirim</strong>
-            <p>Pesanan perlu dicatat terlebih dahulu sebelum perjalanan muat-bongkar dapat dilaporkan.</p>
+            @if ($ordersAwaitingDepositCount > 0)
+                <p>DP untuk {{ number_format($ordersAwaitingDepositCount, 0, ',', '.') }} pesanan belum terpenuhi. Catat penerimaan DP dan foto buktinya pada rincian pesanan sebelum memulai perjalanan.</p>
+                <a class="button button-secondary" href="{{ route('delivery-orders.index') }}">Periksa pesanan dan DP</a>
+            @else
+                <p>Pesanan perlu dicatat terlebih dahulu sebelum perjalanan muat-bongkar dapat dilaporkan.</p>
+            @endif
             @can('manage-delivery-orders')
                 <a class="button button-primary" href="{{ route('delivery-orders.create') }}">Catat pesanan</a>
             @endcan

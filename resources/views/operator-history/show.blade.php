@@ -105,7 +105,7 @@
                     @endif
                     @if ($expense->review_note)<p class="review-note">Catatan Keuangan: {{ $expense->review_note }}</p>@endif
                     @if ($expense->paid_date)
-                        <p class="muted">Dibayar {{ $expense->paid_date->translatedFormat('d M Y') }} · Referensi {{ $expense->payment_reference }}</p>
+                        <p class="muted">Dibayar {{ $expense->paid_date->translatedFormat('d M Y') }}</p>
                         @if ($expense->payment_evidence_path)
                             <x-photo-evidence :record="$expense" type="expense_payment" label="pembayaran pengeluaran" />
                         @else

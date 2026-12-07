@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'ordered_quantity',
     'quantity_unit',
     'unit_price',
+    'deposit_percentage',
     'revenue_trigger',
     'created_by',
 ])]
@@ -43,6 +44,7 @@ class DeliveryOrder extends Model
             'order_date' => 'date',
             'ordered_quantity' => 'decimal:2',
             'unit_price' => 'integer',
+            'deposit_percentage' => 'integer',
         ];
     }
 
@@ -74,5 +76,27 @@ class DeliveryOrder extends Model
             self::UNIT_TRIP => 'ritase',
             default => $this->quantity_unit,
         };
+    }
+
+    public function contractValue(): int
+    {
+        $quantityInHundredths = (int) round((float) $this->ordered_quantity * 100);
+
+        return intdiv($quantityInHundredths * $this->unit_price + 50, 100);
+    }
+
+    public function depositTarget(): int
+    {
+        return intdiv($this->contractValue() * $this->deposit_percentage + 50, 100);
+    }
+
+    public function remainingCollectionAmount(int $recognizedValue, int $receivedAmount): int
+    {
+        $collectionCeiling = min(
+            $this->contractValue(),
+            $recognizedValue + max(0, $this->depositTarget() - $receivedAmount),
+        );
+
+        return max(0, $collectionCeiling - $receivedAmount);
     }
 }

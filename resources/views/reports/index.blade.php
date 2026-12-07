@@ -65,7 +65,13 @@
             <div class="stat-icon icon-blue">↓</div>
             <div class="stat-label">Uang masuk</div>
             <div class="stat-value">Rp {{ number_format($cashReceivedTotal, 0, ',', '.') }}</div>
-            <div class="stat-note">Pembayaran pelanggan dan pengembalian sisa LPJ yang diverifikasi</div>
+            <div class="stat-note">Pembayaran pelanggan, pemasukan lain disetujui, dan pengembalian sisa LPJ</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-icon icon-blue">↗</div>
+            <div class="stat-label">Pemasukan lain disetujui</div>
+            <div class="stat-value">Rp {{ number_format($otherIncomeTotal, 0, ',', '.') }}</div>
+            <div class="stat-note">Penerimaan di luar pesanan pelanggan; tidak menambah nilai perjalanan</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon {{ $netOperatingResult >= 0 ? 'icon-green' : 'icon-amber' }}">±</div>
@@ -187,12 +193,11 @@
             @else
                 <div class="table-wrap">
                     <table>
-                        <thead><tr><th>Tanggal diterima</th><th>Pesanan</th><th>Referensi</th><th>Bukti</th><th>Dicatat oleh</th><th>Jumlah diterima</th></tr></thead>
+                        <thead><tr><th>Tanggal diterima</th><th>Pesanan</th><th>Bukti</th><th>Dicatat oleh</th><th>Jumlah diterima</th></tr></thead>
                         <tbody>@foreach ($deliveryPaymentDetails as $payment)
                             <tr>
                                 <td>{{ $payment->payment_date->translatedFormat('d M Y') }}</td>
                                 <td><strong>{{ $payment->order->orderNumber() }}</strong><small>{{ $payment->order->customer_name }}</small></td>
-                                <td>{{ $payment->payment_reference ?? '—' }}</td>
                                 <td>
                                     @if ($payment->payment_evidence_path)
                                         <x-photo-evidence :record="$payment" type="delivery_order_payment" label="pembayaran pelanggan" />
@@ -207,6 +212,36 @@
                     </table>
                 </div>
                 <div class="pagination-wrap">{{ $deliveryPaymentDetails->links() }}</div>
+            @endif
+        </section>
+
+        <section class="panel">
+            <div class="panel-heading">
+                <div>
+                    <h3>Pemasukan lain yang disetujui</h3>
+                    <p class="muted">Penerimaan di luar pesanan pelanggan. Nilai ini masuk ke kas, bukan ke penjualan perjalanan.</p>
+                </div>
+                <a class="button button-secondary" href="{{ route('other-incomes.index', ['status' => 'approved']) }}">Lihat semua pemasukan lain</a>
+            </div>
+            @if ($otherIncomeDetails->isEmpty())
+                <div class="empty-state"><span>↗</span><strong>Belum ada pemasukan lain disetujui</strong><p>Pemasukan lain yang disetujui pada periode ini akan muncul di sini.</p></div>
+            @else
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Tanggal</th><th>Asal pemasukan</th><th>Diterima dari</th><th>Bukti</th><th>Dicatat oleh</th><th>Jumlah</th></tr></thead>
+                        <tbody>@foreach ($otherIncomeDetails as $income)
+                            <tr id="other-income-{{ $income->id }}">
+                                <td>{{ $income->income_date->translatedFormat('d M Y') }}<small>{{ $income->incomeNumber() }}</small></td>
+                                <td><strong>{{ $income->incomeTypeLabel() }}</strong><small>{{ $income->source }}</small><small>{{ $income->description }}</small></td>
+                                <td>{{ $income->received_from ?: 'Tidak dicatat' }}</td>
+                                <td><x-photo-evidence :record="$income" type="other_income" label="pemasukan lain" /></td>
+                                <td>{{ $income->submitter?->name ?? 'Pencatat dihapus' }}</td>
+                                <td class="amount">Rp {{ number_format($income->amount, 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach</tbody>
+                    </table>
+                </div>
+                <div class="pagination-wrap">{{ $otherIncomeDetails->links() }}</div>
             @endif
         </section>
     @endcan
@@ -259,7 +294,6 @@
                                 @if ($expense->status === 'approved' && $expense->paid_date)
                                     <span class="badge badge-approved">Sudah dibayar</span>
                                     <small>{{ $expense->paid_date->format('d M Y') }} · {{ $expense->payer?->name ?? 'Pencatat dihapus' }}</small>
-                                    @if ($expense->payment_reference)<small>Ref: {{ $expense->payment_reference }}</small>@endif
                                     @if ($expense->payment_evidence_path)
                                         <x-photo-evidence :record="$expense" type="expense_payment" label="pembayaran pengeluaran" />
                                     @else

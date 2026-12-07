@@ -41,6 +41,8 @@ class UserGuideTest extends TestCase
                     route('work-logs.create'),
                     route('expenses.create'),
                     route('delivery-orders.create'),
+                    route('other-incomes.create'),
+                    route('other-incomes.index'),
                     route('deliveries.create'),
                     route('fund-requests.create'),
                     route('payout-account.edit'),
@@ -57,6 +59,7 @@ class UserGuideTest extends TestCase
                     route('equipment.index'),
                     route('budgets.index'),
                     route('reports.index'),
+                    route('other-incomes.index'),
                     route('users.index'),
                     route('audit-logs.index'),
                 ],
@@ -114,7 +117,9 @@ class UserGuideTest extends TestCase
             ->assertSee('tanggal batasnya terlihat di bawah foto')
             ->assertSee('Ajukan dana operasional')
             ->assertSee('sopir/operator menghubungi Manager Lapangan')
-            ->assertSee('setiap pembayaran wajib disertai foto bukti')
+            ->assertSee('Setiap penerimaan adalah transaksi terpisah')
+            ->assertSee('persentase DP yang disepakati')
+            ->assertSee('Pemasukan lainnya')
             ->assertSee('data pelapor/kendaraan')
             ->assertSee(route('work-logs.index'))
             ->assertSee(route('deliveries.index'))
@@ -151,6 +156,8 @@ class UserGuideTest extends TestCase
             ->assertSee(route('users.index'))
             ->assertSee('Keuangan tidak mengubah atau menyetujui catatan perjalanan')
             ->assertSee('pengembalian Rp0 dikecualikan')
+            ->assertSee('Tinjau pemasukan lainnya')
+            ->assertSee(route('other-incomes.index'))
             ->assertSee('kuitansi serah-terima tunai')
             ->assertSee('Daftar kendaraan aktif')
             ->assertSee('nama pengunggah terbaru akan diperbarui otomatis')

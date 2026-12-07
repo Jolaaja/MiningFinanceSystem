@@ -7,6 +7,7 @@ use App\Models\Equipment;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\FundRequest;
+use App\Models\OtherIncome;
 use App\Models\User;
 use App\Models\WorkLog;
 use App\Notifications\SubmissionNotification;
@@ -328,5 +329,28 @@ class NotificationWorkflowTest extends TestCase
 
         $this->assertSame(Expense::STATUS_PENDING, $expense->fresh()->status);
         $this->assertDatabaseCount('notifications', 0);
+    }
+
+    public function test_other_income_notifications_open_the_filtered_income_record(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $income = OtherIncome::factory()->create([
+            'submitted_by' => $operator->id,
+            'status' => OtherIncome::STATUS_PENDING,
+        ]);
+        $operator->notify(new SubmissionNotification(
+            'other_income',
+            $income->id,
+            OtherIncome::STATUS_PENDING,
+            'Pemasukan lain perlu ditinjau',
+            'Pemasukan menunggu tinjauan Keuangan.',
+        ));
+        $notification = $operator->notifications()->sole();
+
+        $this->actingAs($operator)
+            ->post(route('notifications.open', $notification->id))
+            ->assertRedirect(route('other-incomes.index', ['status' => OtherIncome::STATUS_PENDING]).'#other-income-'.$income->id);
+
+        $this->assertNotNull($notification->fresh()->read_at);
     }
 }

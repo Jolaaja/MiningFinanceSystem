@@ -43,6 +43,7 @@ class DeliveryOrderWorkflowTest extends TestCase
                 'ordered_quantity' => 80,
                 'quantity_unit' => DeliveryOrder::UNIT_TON,
                 'unit_price' => 175000,
+                'deposit_percentage' => 0,
                 'revenue_trigger' => DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
             ])->assertForbidden();
 
@@ -55,12 +56,14 @@ class DeliveryOrderWorkflowTest extends TestCase
                 'ordered_quantity' => 80,
                 'quantity_unit' => DeliveryOrder::UNIT_TON,
                 'unit_price' => 175000,
+                'deposit_percentage' => 0,
                 'revenue_trigger' => DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
             ])->assertRedirect();
 
         $order = DeliveryOrder::query()->sole();
         $this->assertDatabaseHas('delivery_orders', [
             'customer_name' => 'Pelanggan Baru',
+            'deposit_percentage' => 0,
             'created_by' => $manager->id,
         ]);
         $vehicle = Vehicle::factory()->create([
@@ -196,6 +199,26 @@ class DeliveryOrderWorkflowTest extends TestCase
             'auditable_id' => $delivery->id,
             'event' => 'delivery.completed',
         ]);
+    }
+
+    public function test_order_requires_an_explicit_deposit_percentage_between_zero_and_one_hundred(): void
+    {
+        $manager = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($manager)
+            ->post(route('delivery-orders.store'), [
+                'customer_name' => 'Pelanggan Baru',
+                'material_name' => 'Pasir beton',
+                'order_date' => today()->toDateString(),
+                'ordered_quantity' => 10,
+                'quantity_unit' => DeliveryOrder::UNIT_TON,
+                'unit_price' => 150000,
+                'deposit_percentage' => 101,
+                'revenue_trigger' => DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
+            ])
+            ->assertRedirectBackWithErrors(['deposit_percentage']);
+
+        $this->assertDatabaseCount('delivery_orders', 0);
     }
 
     public function test_starting_a_delivery_requires_ticket_and_departure_evidence(): void
@@ -1007,6 +1030,153 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->actingAs($finance)
             ->get(route('delivery-order-payments.evidence', $paymentRecord))
             ->assertOk();
+    }
+
+    public function test_manager_must_record_agreed_deposit_before_starting_a_delivery(): void
+    {
+        $this->freezeTime();
+        Storage::fake('local');
+        $manager = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create([
+            'ordered_quantity' => 10,
+            'unit_price' => 150000,
+            'deposit_percentage' => 30,
+        ]);
+        $vehicle = Vehicle::factory()->create();
+        $deliveryPayload = [
+            'delivery_order_id' => $order->id,
+            'vehicle_id' => $vehicle->id,
+            'driver_name' => 'Sopir Lapangan',
+            'loaded_quantity' => 10,
+            'unloaded_quantity' => 10,
+            ...$this->initialDeliveryEvidence(),
+        ];
+
+        $this->actingAs($manager)
+            ->get(route('deliveries.create'))
+            ->assertOk()
+            ->assertSeeText('DP untuk 1 pesanan belum terpenuhi')
+            ->assertDontSeeText($order->orderNumber());
+
+        $this->post(route('deliveries.store'), $deliveryPayload)
+            ->assertSessionHasErrors([
+                'delivery_order_id' => 'DP pesanan belum terpenuhi. Catat penerimaan DP beserta foto bukti sebelum memulai perjalanan.',
+            ]);
+
+        $this->assertDatabaseCount('deliveries', 0);
+
+        $this->post(route('delivery-order-payments.store', $order), [
+            'payment_date' => today()->toDateString(),
+            'amount' => 450000,
+            'payment_evidence' => UploadedFile::fake()->image('deposit.png'),
+        ])->assertRedirect(route('delivery-orders.show', $order));
+
+        $this->post(route('deliveries.store'), $deliveryPayload)
+            ->assertRedirect(route('deliveries.index'));
+
+        $this->assertDatabaseHas('deliveries', [
+            'delivery_order_id' => $order->id,
+            'status' => Delivery::STATUS_IN_PROGRESS,
+        ]);
+    }
+
+    public function test_customer_payments_are_limited_to_agreed_deposit_and_completed_delivery_value(): void
+    {
+        $this->freezeTime();
+        Storage::fake('local');
+        $manager = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create([
+            'ordered_quantity' => 10,
+            'unit_price' => 150000,
+            'deposit_percentage' => 30,
+        ]);
+
+        $this->actingAs($manager)
+            ->post(route('delivery-order-payments.store', $order), [
+                'payment_date' => today()->toDateString(),
+                'amount' => 450001,
+                'payment_evidence' => UploadedFile::fake()->image('over-deposit.png'),
+            ])
+            ->assertSessionHasErrors('amount');
+
+        $this->post(route('delivery-order-payments.store', $order), [
+            'payment_date' => today()->toDateString(),
+            'amount' => 450000,
+            'payment_evidence' => UploadedFile::fake()->image('deposit.png'),
+        ])->assertRedirect(route('delivery-orders.show', $order));
+
+        Delivery::factory()->for($order, 'order')->create([
+            'status' => Delivery::STATUS_APPROVED,
+            'billable_quantity' => 4,
+            'revenue_amount' => 600000,
+        ]);
+
+        $this->post(route('delivery-order-payments.store', $order), [
+            'payment_date' => today()->toDateString(),
+            'amount' => 150001,
+            'payment_evidence' => UploadedFile::fake()->image('over-delivery.png'),
+        ])->assertSessionHasErrors('amount');
+
+        $this->post(route('delivery-order-payments.store', $order), [
+            'payment_date' => today()->toDateString(),
+            'amount' => 150000,
+            'payment_evidence' => UploadedFile::fake()->image('delivery-payment.png'),
+        ])->assertRedirect(route('delivery-orders.show', $order));
+
+        $this->assertDatabaseHas('delivery_order_payments', [
+            'delivery_order_id' => $order->id,
+            'amount' => 450000,
+        ]);
+        $this->assertDatabaseHas('delivery_order_payments', [
+            'delivery_order_id' => $order->id,
+            'amount' => 150000,
+        ]);
+        $this->assertSame(600000, (int) $order->payments()->sum('amount'));
+    }
+
+    public function test_full_upfront_payment_allows_dispatch_without_recognizing_sales_early(): void
+    {
+        $this->freezeTime();
+        Storage::fake('local');
+        $manager = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create([
+            'ordered_quantity' => 10,
+            'unit_price' => 150000,
+            'deposit_percentage' => 100,
+        ]);
+        $vehicle = Vehicle::factory()->create();
+
+        $this->actingAs($manager)
+            ->get(route('delivery-orders.show', $order))
+            ->assertOk()
+            ->assertViewHas('approvedRevenue', 0)
+            ->assertViewHas('outstandingAmount', 1500000);
+
+        $this->post(route('delivery-order-payments.store', $order), [
+            'payment_date' => today()->toDateString(),
+            'amount' => 1500000,
+            'payment_evidence' => UploadedFile::fake()->image('full-payment.png'),
+        ])->assertRedirect(route('delivery-orders.show', $order));
+
+        $this->get(route('delivery-orders.show', $order))
+            ->assertOk()
+            ->assertViewHas('approvedRevenue', 0)
+            ->assertViewHas('receivedAmount', 1500000)
+            ->assertViewHas('outstandingAmount', 0);
+
+        $this->post(route('deliveries.store'), [
+            'delivery_order_id' => $order->id,
+            'vehicle_id' => $vehicle->id,
+            'driver_name' => 'Sopir Lapangan',
+            'loaded_quantity' => 10,
+            'unloaded_quantity' => 10,
+            ...$this->initialDeliveryEvidence(),
+        ])->assertRedirect(route('deliveries.index'));
+
+        $this->assertDatabaseHas('deliveries', [
+            'delivery_order_id' => $order->id,
+            'status' => Delivery::STATUS_IN_PROGRESS,
+        ]);
     }
 
     public function test_director_dashboard_does_not_expose_companywide_operational_data(): void

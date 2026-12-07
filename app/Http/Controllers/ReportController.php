@@ -6,6 +6,7 @@ use App\Models\Delivery;
 use App\Models\DeliveryOrderPayment;
 use App\Models\Expense;
 use App\Models\FundRequest;
+use App\Models\OtherIncome;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,6 +31,9 @@ class ReportController extends Controller
             ->where('status', Delivery::STATUS_APPROVED);
         $receivedPayments = DeliveryOrderPayment::query()
             ->whereBetween('payment_date', [$startDate, $endDate]);
+        $approvedOtherIncomes = OtherIncome::query()
+            ->where('status', OtherIncome::STATUS_APPROVED)
+            ->whereBetween('income_date', [$startDate, $endDate]);
         /** @var User $user */
         $user = $request->user();
         $canReviewFinance = $user->canReviewFinance();
@@ -47,6 +51,14 @@ class ReportController extends Controller
                 ->latest('payment_date')
                 ->latest('id')
                 ->paginate(25, ['*'], 'report_payments_page')
+                ->withQueryString()
+            : null;
+        $otherIncomeDetails = $canReviewFinance
+            ? (clone $approvedOtherIncomes)
+                ->with(['submitter', 'reviewer', 'photoEvidences.lastUploader'])
+                ->latest('income_date')
+                ->latest('id')
+                ->paginate(25, ['*'], 'report_other_incomes_page')
                 ->withQueryString()
             : null;
         $approvedRevenueTotal = (clone $approvedDeliveries)->sum('revenue_amount');
@@ -92,11 +104,15 @@ class ReportController extends Controller
             'approvedDeliveryCount' => (clone $approvedDeliveries)->count(),
             'deliveryRevenueDetails' => $deliveryRevenueDetails,
             'deliveryPaymentDetails' => $deliveryPaymentDetails,
+            'otherIncomeDetails' => $otherIncomeDetails,
+            'otherIncomeTotal' => (int) (clone $approvedOtherIncomes)->sum('amount'),
             'pendingDeliveryCount' => Delivery::query()
                 ->whereBetween('delivery_date', [$startDate, $endDate])
                 ->where('status', Delivery::STATUS_PENDING)
                 ->count(),
-            'cashReceivedTotal' => $receivedPayments->sum('amount') + (int) $fundSettlementVerificationSummary->returned_total,
+            'cashReceivedTotal' => $receivedPayments->sum('amount')
+                + (int) (clone $approvedOtherIncomes)->sum('amount')
+                + (int) $fundSettlementVerificationSummary->returned_total,
             'netOperatingResult' => $approvedRevenueTotal - $approvedExpenseTotal,
             'fundDisbursedTotal' => (int) $fundDisbursementSummary->total,
             'fundDisbursementCount' => (int) $fundDisbursementSummary->request_count,
@@ -168,7 +184,6 @@ class ReportController extends Controller
                     'Jumlah (Rp)',
                     'Status',
                     'Tanggal pembayaran',
-                    'Referensi pembayaran',
                     'Dicatat oleh',
                     'Alasan tanpa bukti',
                     'Catatan tinjauan',
@@ -192,7 +207,6 @@ class ReportController extends Controller
                                 $expense->amount,
                                 ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'][$expense->status],
                                 $expense->paid_date?->format('Y-m-d') ?? '',
-                                $this->safeCell($expense->payment_reference ?? ''),
                                 $this->safeCell($expense->payer?->name ?? ''),
                                 $this->safeCell($expense->evidence_missing_reason ?? ''),
                                 $this->safeCell($expense->review_note ?? ''),
@@ -226,8 +240,8 @@ class ReportController extends Controller
                     'Jenis transaksi',
                     'Tanggal',
                     'Nomor transaksi terkait',
-                    'Pelanggan',
-                    'Material',
+                    'Pelanggan / pihak',
+                    'Material / sumber',
                     'Kendaraan',
                     'Jumlah ditagihkan',
                     'Jumlah (Rp)',
@@ -282,8 +296,34 @@ class ReportController extends Controller
                                 '',
                                 '',
                                 $payment->amount,
-                                $this->safeCell($payment->payment_reference ?? ''),
+                                '',
                                 'Diterima',
+                            ], ',', '"', '\\');
+                        }
+                    });
+
+                $otherIncomes = OtherIncome::query()
+                    ->where('status', OtherIncome::STATUS_APPROVED)
+                    ->whereBetween('income_date', [$startDate, $endDate]);
+                $maximumOtherIncomeId = (clone $otherIncomes)->max('id');
+
+                $otherIncomes
+                    ->where('id', '<=', $maximumOtherIncomeId ?? 0)
+                    ->orderBy('income_date')
+                    ->orderBy('id')
+                    ->chunk(250, function ($otherIncomes) use ($stream): void {
+                        foreach ($otherIncomes as $income) {
+                            fputcsv($stream, [
+                                'Pemasukan lain disetujui',
+                                $income->income_date->format('Y-m-d'),
+                                $income->incomeNumber(),
+                                $this->safeCell($income->received_from ?? ''),
+                                $this->safeCell($income->incomeTypeLabel()),
+                                '',
+                                '',
+                                $income->amount,
+                                $this->safeCell($income->source.': '.$income->description),
+                                'Disetujui',
                             ], ',', '"', '\\');
                         }
                     });

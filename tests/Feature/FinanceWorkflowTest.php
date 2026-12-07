@@ -762,7 +762,7 @@ class FinanceWorkflowTest extends TestCase
             ->assertSeeText('Rp 2.450.000')
             ->assertSeeText('Rp 1.225.000')
             ->assertSeeText('Pembayaran pelanggan')
-            ->assertSeeText('TRF-REPORT-001')
+            ->assertDontSeeText('TRF-REPORT-001')
             ->assertSeeText('Rp 1.000.000')
             ->assertSeeText('Keuangan NKM')
             ->assertDontSeeText('PENDING-TRIP')
@@ -976,6 +976,7 @@ class FinanceWorkflowTest extends TestCase
         $this->assertStringContainsString('PG-002', $incomeCsv);
         $this->assertStringContainsString('RET-REPORT-002', $incomeCsv);
         $this->assertStringContainsString("'=HYPERLINK", $incomeCsv);
+        $this->assertStringNotContainsString("'=HYPERLINK(\"https://example.invalid\",\"payment\")", $incomeCsv);
 
         $fundResponse = $this->get(route('reports.fund-requests.export', $period))
             ->assertDownload('laporan-dana-operasional-'.today()->format('Y-m').'.csv');

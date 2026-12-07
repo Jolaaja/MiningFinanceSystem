@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Delivery;
 use App\Models\Expense;
 use App\Models\FundRequest;
+use App\Models\OtherIncome;
 use App\Models\User;
 use App\Models\WorkLog;
 use Illuminate\Database\Eloquent\Builder;
@@ -116,6 +117,11 @@ class NotificationController extends Controller
                 Delivery::STATUS_APPROVED,
                 Delivery::STATUS_REJECTED,
             ],
+            'other_income' => [
+                OtherIncome::STATUS_PENDING,
+                OtherIncome::STATUS_APPROVED,
+                OtherIncome::STATUS_REJECTED,
+            ],
             default => [],
         };
         abort_unless(is_string($status) && in_array($status, $validStatuses, true), 404);
@@ -126,6 +132,7 @@ class NotificationController extends Controller
             'fund_request' => route('fund-requests.index', ['status' => $status]).'#fund-request-'.$subjectId,
             'work_log' => route('work-logs.index', ['status' => $status]).'#work-log-'.$subjectId,
             'delivery' => route('deliveries.index', ['status' => $status]).'#delivery-'.$subjectId,
+            'other_income' => route('other-incomes.index', ['status' => $status]).'#other-income-'.$subjectId,
             default => abort(404),
         };
     }

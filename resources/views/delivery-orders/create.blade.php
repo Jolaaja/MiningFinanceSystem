@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro">
-        <p class="muted">Masukkan jumlah dan tarif sesuai kesepakatan pelanggan. Satuan dan cara menghitung pemasukan berlaku untuk pesanan ini.</p>
+        <p class="muted">Masukkan jumlah, tarif, dan persentase DP sesuai kesepakatan pelanggan. DP harus tercatat sebelum perjalanan pertama dimulai.</p>
     </div>
 
     <section class="panel form-panel">
@@ -52,6 +52,12 @@
                     <label for="unit_price">Tarif per satuan (Rp) <span class="required">*</span></label>
                     <input id="unit_price" name="unit_price" type="number" min="1" max="999999999" step="1" value="{{ old('unit_price') }}" placeholder="Contoh: 150000" required>
                     @error('unit_price')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field">
+                    <label for="deposit_percentage">DP sebelum pengiriman (%) <span class="required">*</span></label>
+                    <input id="deposit_percentage" name="deposit_percentage" type="number" min="0" max="100" step="1" value="{{ old('deposit_percentage') }}" placeholder="Contoh: 30" required>
+                    <small class="form-hint">0% berarti bayar sesuai perjalanan yang selesai; 1–99% perlu dicatat sebelum perjalanan pertama; 100% berarti lunas sebelum pengiriman.</small>
+                    @error('deposit_percentage')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
                     <label for="revenue_trigger">Pemasukan dihitung saat <span class="required">*</span></label>

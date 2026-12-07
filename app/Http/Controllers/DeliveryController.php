@@ -179,11 +179,12 @@ class DeliveryController extends Controller
 
     public function create(Request $request): View
     {
-        $orders = DeliveryOrder::query()
+        $openOrders = DeliveryOrder::query()
             ->withSum([
                 'deliveries as approved_deliveries_sum_billable_quantity' => fn (Builder $query) => $query
                     ->where('status', Delivery::STATUS_APPROVED),
             ], 'billable_quantity')
+            ->withSum('payments as received_amount', 'amount')
             ->whereRaw(
                 'ordered_quantity > COALESCE((SELECT SUM(deliveries.billable_quantity) FROM deliveries WHERE deliveries.delivery_order_id = delivery_orders.id AND deliveries.status = ?), 0)',
                 [Delivery::STATUS_APPROVED],
@@ -191,9 +192,13 @@ class DeliveryController extends Controller
             ->latest('order_date')
             ->latest('id')
             ->get();
+        $orders = $openOrders
+            ->filter(fn (DeliveryOrder $order): bool => (int) $order->received_amount >= $order->depositTarget())
+            ->values();
 
         return view('deliveries.create', [
             'orders' => $orders,
+            'ordersAwaitingDepositCount' => $openOrders->count() - $orders->count(),
             'vehicles' => Vehicle::query()
                 ->where('is_active', true)
                 ->orderBy('vehicle_type')
@@ -251,6 +256,12 @@ class DeliveryController extends Controller
 
                 $order = DeliveryOrder::query()->lockForUpdate()->findOrFail($validated['delivery_order_id']);
                 $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($validated['vehicle_id']);
+
+                if ((int) $order->payments()->sum('amount') < $order->depositTarget()) {
+                    throw ValidationException::withMessages([
+                        'delivery_order_id' => 'DP pesanan belum terpenuhi. Catat penerimaan DP beserta foto bukti sebelum memulai perjalanan.',
+                    ]);
+                }
 
                 if (! $vehicle->is_active) {
                     throw ValidationException::withMessages([

@@ -18,7 +18,7 @@ class UserGuideController extends Controller
             'operator' => [
                 'roleLabel' => 'Manager Lapangan',
                 'roleAvatar' => '🚜',
-                'intro' => 'Kelola pesanan, pembayaran pelanggan, dan kegiatan lapangan dari ponsel. Setiap pembayaran pelanggan wajib disertai foto bukti transfer atau kuitansi/serah-terima tunai. Tanggal aktivitas, pengeluaran, dan awal perjalanan mengikuti tanggal server sehingga tidak dapat dimundurkan. Setiap perjalanan kendaraan dicatat tersendiri beserta sopirnya.',
+                'intro' => 'Kelola pesanan, pembayaran pelanggan, pemasukan lain, dan kegiatan lapangan dari ponsel. Setiap penerimaan uang wajib disertai foto bukti transfer atau kuitansi/serah-terima tunai. Tanggal aktivitas dan awal perjalanan mengikuti tanggal server. Setiap perjalanan kendaraan dicatat tersendiri beserta sopirnya.',
                 'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Foto aktivitas wajib dikirim saat shift diselesaikan. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Jika foto perjalanan salah, Manager Lapangan yang membuat catatan dapat menggantinya hanya pada tanggal pertama foto tersebut diunggah. Tanggal batas penggantian ditampilkan di bawah foto; setelah tanggal itu tombol penggantian tidak tersedia. Shift aktivitas yang sudah dimulai dapat diselesaikan setelah tengah malam tanpa mengubah tanggal mulai. Tahap tiba dan bongkar juga boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Jenis dan nomor kendaraan dipilih dari daftar yang dikelola Keuangan; jika kendaraan belum tersedia, minta Keuangan menambahkan atau mengaktifkannya. Untuk kebutuhan dana mendadak seperti ban bocor, sopir/operator menghubungi Manager Lapangan; Manager mengajukan dana ke Keuangan dan mengisi nama pelapor serta kendaraan terkait. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang pada hari pencatatan dengan bukti foto baru.',
                 'steps' => [
                     [
@@ -42,10 +42,19 @@ class UserGuideController extends Controller
                     [
                         'icon' => '📦',
                         'title' => 'Kelola pesanan pelanggan',
-                        'description' => 'Buat pesanan dengan data pelanggan, material, jumlah, harga, dan tanggal. Catat pembayaran pelanggan pada pesanan yang sesuai agar sisa tagihan dan penerimaan tercatat; setiap pembayaran wajib disertai foto bukti transfer atau kuitansi tunai. Pesanan yang sama digunakan saat mencatat setiap perjalanan.',
+                        'description' => 'Buat pesanan dengan data pelanggan, material, jumlah, harga, dan persentase DP yang disepakati. Catat DP sebelum perjalanan pertama dimulai; sistem menahan pencatatan perjalanan sampai DP terpenuhi. Catat pelunasan berdasarkan nilai perjalanan yang selesai. Setiap penerimaan adalah transaksi terpisah dan wajib disertai foto bukti. Uang muka yang belum tertutup perjalanan tetap tercatat sebagai kas, bukan penjualan.',
                         'links' => [
                             ['label' => 'Buat pesanan', 'url' => route('delivery-orders.create')],
                             ['label' => 'Lihat pesanan', 'url' => route('delivery-orders.index')],
+                        ],
+                    ],
+                    [
+                        'icon' => '↗',
+                        'title' => 'Catat pemasukan di luar pesanan',
+                        'description' => 'Gunakan menu Pemasukan lainnya untuk uang masuk yang tidak terkait pesanan pelanggan. Isi asal, tanggal, jumlah, dan foto bukti. Keuangan harus meninjau catatan sebelum nilainya masuk laporan kas.',
+                        'links' => [
+                            ['label' => 'Catat pemasukan lain', 'url' => route('other-incomes.create')],
+                            ['label' => 'Lihat status pemasukan', 'url' => route('other-incomes.index')],
                         ],
                     ],
                     [
@@ -84,7 +93,7 @@ class UserGuideController extends Controller
             'finance' => [
                 'roleLabel' => 'Keuangan',
                 'roleAvatar' => '💼',
-                'intro' => 'Kelola akun pengguna dan pengajuan keuangan. Pesanan serta pembayaran pelanggan dikelola Manager Lapangan; pembayaran pelanggan wajib disertai foto bukti. Pada menu Muat-bongkar, Keuangan dapat melihat bukti foto dan rincian nilai perjalanan.',
+                'intro' => 'Kelola akun pengguna dan tinjau pengajuan keuangan. Pesanan serta pembayaran pelanggan dikelola Manager Lapangan; setiap transaksi wajib disertai foto bukti. Pemasukan di luar pesanan juga harus ditinjau sebelum masuk laporan kas.',
                 'notice' => 'Lihat foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah serah-terima beserta waktu penerimaan yang dicatat server. Rincian nilai perjalanan tampil setelah catatan disetujui; pembayaran aktual memiliki bukti foto tersendiri. Jika foto perjalanan diganti oleh pengunggah awal pada tanggal pertama foto itu diunggah, waktu dan nama pengunggah terbaru akan diperbarui otomatis. Keuangan tidak mengubah atau menyetujui catatan perjalanan. Foto bukti wajib disimpan saat mencatat pembayaran pengeluaran dan pencairan dana, baik transfer maupun tunai. Pengembalian sisa di atas Rp0 juga wajib memiliki foto bukti; pengembalian Rp0 dikecualikan. Pengajuan pengeluaran Direktur tersedia melalui bagian dan filter khusus pada halaman Pengeluaran. Saat meminta perbaikan pengajuan lain, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
                 'steps' => [
                     [
@@ -114,6 +123,14 @@ class UserGuideController extends Controller
                         ],
                     ],
                     [
+                        'icon' => '↗',
+                        'title' => 'Tinjau pemasukan lainnya',
+                        'description' => 'Periksa asal, tanggal, jumlah, pihak yang membayar, dan foto bukti. Setujui catatan yang cocok atau tolak dengan alasan yang jelas. Pemasukan lain yang disetujui menambah uang masuk, tetapi tidak menambah nilai penjualan perjalanan.',
+                        'links' => [
+                            ['label' => 'Tinjau pemasukan lainnya', 'url' => route('other-incomes.index')],
+                        ],
+                    ],
+                    [
                         'icon' => '🧾',
                         'title' => 'Tinjau pengeluaran Direktur',
                         'description' => 'Gunakan bagian Pengeluaran Operasional Direktur atau filter jenis pengeluaran untuk memisahkan pengajuan Direktur dari biaya operasional tambang.',
@@ -135,7 +152,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '📊',
                         'title' => 'Pantau dan unduh laporan',
-                        'description' => 'Pilih periode mingguan atau bulanan untuk melihat pemasukan, biaya, pembayaran, pencairan, pemakaian LPJ, dan pengembalian sisa dana. Pengembalian yang diverifikasi masuk ke total uang masuk.',
+                        'description' => 'Pilih periode mingguan atau bulanan untuk melihat nilai perjalanan, uang pelanggan yang diterima, pemasukan lain yang disetujui, biaya, pencairan, pemakaian LPJ, dan pengembalian sisa dana. Komponen kas ditampilkan terpisah agar DP tidak dihitung sebagai penjualan dan transaksi tidak terhitung ganda.',
                         'links' => [
                             ['label' => 'Buka laporan usaha', 'url' => route('reports.index')],
                         ],
@@ -168,7 +185,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '📈',
                         'title' => 'Lihat laporan usaha',
-                        'description' => 'Pantau seluruh pemasukan dan pengeluaran melalui laporan mingguan atau bulanan. Direktur dapat melihat data, tetapi tidak menyetujui transaksi atau mengelola akun.',
+                        'description' => 'Pantau nilai perjalanan selesai, uang pelanggan yang diterima, pemasukan lain yang disetujui, dan pengeluaran melalui laporan mingguan atau bulanan. DP yang belum tertutup perjalanan tetap terlihat sebagai kas, bukan nilai penjualan. Direktur dapat melihat data, tetapi tidak menyetujui transaksi atau mengelola akun.',
                         'links' => [
                             ['label' => 'Buka laporan usaha', 'url' => route('reports.index')],
                             ['label' => 'Lihat pengeluaran', 'url' => route('expenses.index')],

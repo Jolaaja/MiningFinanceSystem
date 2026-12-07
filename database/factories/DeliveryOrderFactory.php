@@ -26,6 +26,7 @@ class DeliveryOrderFactory extends Factory
             'ordered_quantity' => 100,
             'quantity_unit' => DeliveryOrder::UNIT_TON,
             'unit_price' => 150000,
+            'deposit_percentage' => 0,
             'revenue_trigger' => DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
             'created_by' => User::factory()->state(['role' => 'finance']),
         ];
