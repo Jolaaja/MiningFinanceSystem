@@ -6,10 +6,12 @@
     <meta name="theme-color" content="#233e3a">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="NKM Finance">
+    <meta name="description" content="NKM Finance adalah sistem operasional CV Nadia Karya Mandiri untuk mencatat aktivitas alat, perjalanan, pengeluaran, dan memantau laporan usaha.">
+    <link rel="canonical" href="{{ route('login') }}">
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}?v={{ filemtime(public_path('manifest.webmanifest')) }}">
     <link rel="apple-touch-icon" href="{{ asset('images/nkm-pwa-icon-192.png') }}?v={{ filemtime(public_path('images/nkm-pwa-icon-192.png')) }}">
     <link rel="icon" type="image/svg+xml" href="{{ asset('images/nkm-mark.svg') }}?v={{ filemtime(public_path('images/nkm-mark.svg')) }}">
-    <title>Masuk - {{ config('app.name') }}</title>
+    <title>NKM Finance | Sistem Operasional Tambang</title>
     <x-theme-init />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
