@@ -3845,6 +3845,19 @@ textarea:focus-visible {
     }
 }
 
+@media (min-width: 901px) and (max-width: 1050px) {
+    .content-grid,
+    .guide-steps.content-grid,
+    .report-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .content-grid,
+    .report-grid {
+        gap: 14px;
+    }
+}
+
 @media (max-width: 420px) {
     .topbar-heading-row {
         gap: 6px;
@@ -3893,6 +3906,11 @@ textarea:focus-visible {
     .login-card {
         padding: 24px 18px;
         border-radius: 17px;
+    }
+
+    .login-brand small {
+        font-size: 9px;
+        white-space: nowrap;
     }
 
     .main-content {
