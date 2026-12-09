@@ -30,10 +30,6 @@
                     <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>
                     <span class="nav-label">Ringkasan</span>
                 </a>
-                <a class="notification-link {{ request()->routeIs('notifications.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('notifications.*') ? 'page' : 'false' }}" aria-label="Notifikasi, {{ $unreadNotificationCount }} belum dibaca" href="{{ route('notifications.index') }}">
-                    <span class="nav-link-label"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span class="nav-label">Notifikasi</span></span>
-                    <span class="notification-count" data-unread-notification-count data-count-url="{{ route('notifications.unread-count', [], false) }}" aria-live="polite" @if ($unreadNotificationCount === 0) hidden @endif>{{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}</span>
-                </a>
                 <a class="{{ request()->routeIs('user-guide.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('user-guide.*') ? 'page' : 'false' }}" href="{{ route('user-guide.index') }}">
                     <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.7 9a2.4 2.4 0 1 1 4.3 1.5c-1.1 1.2-2 1.4-2 3"/><path d="M12 17h.01"/></svg></span>
                     <span class="nav-label">Panduan penggunaan</span>
@@ -130,8 +126,8 @@
                 </div>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button class="logout-button" type="submit" aria-label="Keluar dari akun">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3m9-7h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6"/></svg>
+                    <button class="logout-button" type="submit" aria-label="Keluar dari akun" title="Keluar dari akun">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
                         <span>Keluar dari akun</span>
                     </button>
                 </form>
@@ -140,19 +136,26 @@
 
         <main class="main-content" id="main-content">
             <header class="topbar">
-                <div>
-                    <span class="eyebrow">SISTEM OPERASIONAL TAMBANG</span>
+                <div class="topbar-heading">
+                    <div class="topbar-heading-row">
+                        <span class="eyebrow">SISTEM OPERASIONAL TAMBANG</span>
+                        <div class="topbar-actions">
+                            <a class="topbar-notification {{ request()->routeIs('notifications.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('notifications.*') ? 'page' : 'false' }}" aria-label="Notifikasi, {{ $unreadNotificationCount }} belum dibaca" title="Notifikasi" href="{{ route('notifications.index') }}">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+                                <span class="notification-count" data-unread-notification-count data-count-url="{{ route('notifications.unread-count', [], false) }}" aria-live="polite" @if ($unreadNotificationCount === 0) hidden @endif>{{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}</span>
+                            </a>
+                            @if (request()->routeIs('dashboard'))
+                                @can('review-finance')
+                                    <button class="button button-quiet button-small" type="button" data-notification-sound-toggle aria-pressed="true" aria-label="Matikan suara notifikasi" title="Notif ON">
+                                        Notif ON
+                                    </button>
+                                @endcan
+                                <x-theme-toggle />
+                            @endif
+                            <div class="topbar-date">{{ now()->translatedFormat('l, d F Y') }}</div>
+                        </div>
+                    </div>
                     <h1>@yield('heading', 'Ringkasan')</h1>
-                </div>
-                <div class="topbar-actions">
-                    @can('review-finance')
-                        <button class="button button-quiet button-small" type="button" data-notification-sound-toggle aria-pressed="false">
-                            Aktifkan bunyi notifikasi
-                        </button>
-                    @endcan
-                    <x-theme-toggle />
-                    <x-install-app-button />
-                    <div class="topbar-date">{{ now()->translatedFormat('l, d F Y') }}</div>
                 </div>
             </header>
 

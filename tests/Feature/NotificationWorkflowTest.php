@@ -20,6 +20,39 @@ class NotificationWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_notification_link_is_rendered_in_the_topbar_and_removed_from_primary_navigation(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSeeInOrder([
+                '<header class="topbar">',
+                '<a class="topbar-notification',
+                'data-unread-notification-count',
+                '</header>',
+            ], false)
+            ->assertSee('data-notification-sound-toggle aria-pressed="true"', false)
+            ->assertSeeText('Notif ON')
+            ->assertSee('data-theme-toggle', false)
+            ->assertDontSee('class="notification-link ', false);
+    }
+
+    public function test_header_preferences_are_only_rendered_on_the_dashboard(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        foreach ([route('work-logs.index'), route('deliveries.index')] as $url) {
+            $this->actingAs($finance)
+                ->get($url)
+                ->assertOk()
+                ->assertSee('class="topbar-notification', false)
+                ->assertDontSee('data-notification-sound-toggle', false)
+                ->assertDontSee('data-theme-toggle', false);
+        }
+    }
+
     public function test_new_expenses_notify_active_finance_users_only(): void
     {
         Storage::fake('local');

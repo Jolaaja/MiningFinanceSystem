@@ -105,8 +105,15 @@ class WorkLogController extends Controller
         ]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request): View|RedirectResponse
     {
+        /** @var User $user */
+        $user = $request->user();
+
+        if (! $user->canSubmitWorkLogs()) {
+            return redirect()->route('work-logs.index');
+        }
+
         return $this->workLogForm($request, null);
     }
 

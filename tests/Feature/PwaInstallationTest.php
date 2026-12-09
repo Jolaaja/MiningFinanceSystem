@@ -10,7 +10,7 @@ class PwaInstallationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_login_and_authenticated_pages_offer_installation_controls(): void
+    public function test_only_the_login_page_offers_installation_controls(): void
     {
         $this->get(route('login'))
             ->assertOk()
@@ -18,11 +18,18 @@ class PwaInstallationTest extends TestCase
             ->assertSee('data-pwa-install', false)
             ->assertSee('Install aplikasi');
 
-        $this->actingAs(User::factory()->create(['role' => 'finance']))
-            ->get(route('dashboard'))
-            ->assertOk()
-            ->assertSee('manifest.webmanifest')
-            ->assertSee('data-pwa-install', false)
-            ->assertSee('Install aplikasi');
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        foreach ([
+            route('dashboard'),
+            route('work-logs.index'),
+            route('deliveries.index'),
+        ] as $url) {
+            $this->actingAs($finance)
+                ->get($url)
+                ->assertOk()
+                ->assertDontSee('data-pwa-install', false)
+                ->assertDontSee('Install aplikasi');
+        }
     }
 }

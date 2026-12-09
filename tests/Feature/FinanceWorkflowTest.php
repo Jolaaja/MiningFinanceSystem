@@ -124,6 +124,11 @@ class FinanceWorkflowTest extends TestCase
             ->assertSeeText('Aksi lainnya')
             ->assertSeeText('Catat pesanan')
             ->assertSeeText('Catat aktivitas')
+            ->assertSeeInOrder([
+                '<div class="dashboard-actions">',
+                '<a class="button button-secondary dashboard-activity-action" href="'.route('work-logs.create').'"',
+                '<details class="dashboard-action-disclosure"',
+            ], false)
             ->assertSeeText('Catat pengeluaran')
             ->assertSeeText('Ajukan dana operasional')
             ->assertSeeText('Ringkasan cepat')
@@ -445,6 +450,35 @@ class FinanceWorkflowTest extends TestCase
             ->assertSee('Mengangkut material area utara')
             ->assertSeeText('1 aktivitas ditemukan')
             ->assertDontSee('area selatan');
+    }
+
+    public function test_finance_is_redirected_to_the_activity_list_instead_of_the_submit_form(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->get(route('work-logs.create'))
+            ->assertRedirect(route('work-logs.index'));
+
+        $this->get(route('work-logs.index'))
+            ->assertOk()
+            ->assertSeeText('Belum ada aktivitas')
+            ->assertDontSee(route('work-logs.create'), false)
+            ->assertDontSeeText('Catat aktivitas');
+
+        $this->post(route('work-logs.store'), [])
+            ->assertForbidden();
+    }
+
+    public function test_manager_can_start_an_activity_from_the_activity_list(): void
+    {
+        $manager = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($manager)
+            ->get(route('work-logs.index'))
+            ->assertOk()
+            ->assertSee(route('work-logs.create'), false)
+            ->assertSeeText('Mulai aktivitas');
     }
 
     public function test_user_supplied_expense_description_is_escaped_in_the_html_response(): void

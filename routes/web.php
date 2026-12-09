@@ -176,7 +176,6 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::middleware('can:view-operational-records')->group(function (): void {
         Route::get('/aktivitas-alat', [WorkLogController::class, 'index'])->name('work-logs.index');
         Route::get('/aktivitas-alat/baru', [WorkLogController::class, 'create'])
-            ->middleware('can:submit-work-logs')
             ->name('work-logs.create');
         Route::post('/aktivitas-alat', [WorkLogController::class, 'store'])
             ->middleware('can:submit-work-logs')

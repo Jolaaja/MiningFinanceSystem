@@ -30,6 +30,10 @@
                 <a class="button button-primary dashboard-primary-action" href="{{ route('expenses.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6"/></svg>{{ auth()->user()->role === 'owner' ? 'Catat pengeluaran Direktur' : 'Catat pengeluaran' }}</a>
             @endcan
 
+            @can('submit-work-logs')
+                <a class="button button-secondary dashboard-activity-action" href="{{ route('work-logs.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>Catat aktivitas</a>
+            @endcan
+
             @if ($canManageOrders || auth()->user()->can('submit-work-logs') || auth()->user()->can('submit-deliveries') || auth()->user()->can('request-operational-funds'))
                 <details class="dashboard-action-disclosure" open data-dashboard-mobile-collapse>
                     <summary class="button button-secondary dashboard-action-summary">
@@ -40,9 +44,6 @@
                         @if ($canManageOrders)
                             <a class="button button-secondary" href="{{ route('delivery-orders.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M12 9v6m-3-3h6"/></svg>Catat pesanan</a>
                         @endif
-                        @can('submit-work-logs')
-                            <a class="button button-secondary" href="{{ route('work-logs.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>Catat aktivitas</a>
-                        @endcan
                         @can('submit-deliveries')
                             <a class="button button-secondary" href="{{ route('expenses.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6"/></svg>Catat pengeluaran</a>
                         @endcan

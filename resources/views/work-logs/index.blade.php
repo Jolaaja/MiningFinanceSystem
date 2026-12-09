@@ -12,7 +12,9 @@
                 Riwayat jam operasi, Manager Lapangan, dan dokumentasi unit.
             @endif
         </p>
-        <a class="button button-primary" href="{{ route('work-logs.create') }}">＋ {{ auth()->user()->role === 'operator' ? 'Mulai aktivitas' : 'Catat aktivitas' }}</a>
+        @can('submit-work-logs')
+            <a class="button button-primary" href="{{ route('work-logs.create') }}">＋ Mulai aktivitas</a>
+        @endcan
     </div>
     <section class="panel">
         <form method="GET" action="{{ route('work-logs.index') }}" class="filter-row" role="search" aria-label="Cari dan saring aktivitas alat">
@@ -60,7 +62,7 @@
         @if ($workLogs->isEmpty())
             <div class="empty-state">
                 <span>◷</span>
-                <strong>{{ $hasFilters ? 'Tidak ada aktivitas yang cocok' : 'Belum ada aktivitas alat' }}</strong>
+                <strong>{{ $hasFilters ? 'Tidak ada aktivitas yang cocok' : 'Belum ada aktivitas' }}</strong>
                 <p>{{ $hasFilters ? 'Coba ubah kata kunci atau hapus penyaringan untuk melihat data lainnya.' : 'Catatan Manager Lapangan akan ditampilkan di sini.' }}</p>
                 @if ($hasFilters)<a class="button button-secondary button-small" href="{{ route('work-logs.index') }}">Hapus penyaringan</a>@endif
             </div>

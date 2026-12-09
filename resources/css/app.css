@@ -235,14 +235,6 @@ select {
     white-space: nowrap;
 }
 
-.main-nav .nav-link-label {
-    min-width: 0;
-    flex: 1;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
 .main-nav a:hover {
     transform: translateX(2px);
     border-color: #ffffff38;
@@ -265,10 +257,6 @@ select {
 .main-nav a:focus-visible {
     outline: 2px solid #fff;
     outline-offset: 2px;
-}
-
-.notification-link {
-    justify-content: space-between;
 }
 
 .notification-count {
@@ -375,13 +363,22 @@ select {
 }
 
 .topbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: end;
-    gap: 20px;
+    display: block;
     margin-bottom: 27px;
     padding-bottom: 20px;
     border-bottom: 1px solid var(--line);
+}
+
+.topbar-heading-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.topbar-heading-row .eyebrow {
+    margin-bottom: 0;
+    flex: 0 0 auto;
 }
 
 .eyebrow {
@@ -394,7 +391,7 @@ select {
 }
 
 .topbar h1 {
-    margin: 0;
+    margin: 8px 0 0;
     color: var(--ink);
     font-size: clamp(27px, 3vw, 36px);
     font-weight: 800;
@@ -427,7 +424,56 @@ select {
 .topbar-actions {
     display: flex;
     align-items: center;
+    flex-wrap: nowrap;
     gap: 8px;
+}
+
+.topbar-notification {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    color: var(--ink);
+    background: var(--surface);
+    box-shadow: var(--shadow-raised);
+    transition: color .16s ease, background .16s ease, border-color .16s ease, transform .16s ease;
+}
+
+.topbar-notification:hover {
+    transform: translateY(-1px);
+    border-color: #c9c4b7;
+}
+
+.topbar-notification.active {
+    border-color: var(--focus);
+    color: var(--success-ink);
+    background: var(--success-surface);
+}
+
+.topbar-notification svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.topbar-notification .notification-count {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 19px;
+    min-height: 19px;
+    padding: 0 4px;
+    border: 2px solid var(--page-bg);
+    font-size: 9px;
 }
 
 .theme-toggle {
@@ -2804,6 +2850,16 @@ textarea:focus-visible {
         display: block;
     }
 
+    .topbar-heading-row {
+        gap: 12px;
+    }
+
+    .topbar-actions {
+        max-width: 100%;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
     .sidebar {
         position: sticky;
         top: 0;
@@ -2974,7 +3030,7 @@ textarea:focus-visible {
     }
 
     .brand {
-        max-width: calc(100% - 102px);
+        max-width: calc(100% - 148px);
         gap: 8px;
     }
 
@@ -3078,10 +3134,6 @@ textarea:focus-visible {
         height: 17px;
     }
 
-    .main-nav .nav-link-label {
-        gap: 7px;
-    }
-
     .sidebar-bottom {
         position: absolute;
         top: 8px;
@@ -3102,8 +3154,12 @@ textarea:focus-visible {
 
     .logout-button {
         width: 40px;
+        min-height: 40px;
         justify-content: center;
         padding: 8px;
+        border: 1px solid #ffffff3d;
+        border-radius: 11px;
+        background: #ffffff14;
     }
 
     .logout-button span {
@@ -3113,6 +3169,37 @@ textarea:focus-visible {
     .logout-button svg {
         width: 18px;
         height: 18px;
+    }
+
+    .topbar-notification {
+        position: fixed;
+        z-index: 26;
+        top: 10px;
+        right: 102px;
+        width: 40px;
+        height: 40px;
+        flex-basis: 40px;
+        border-color: #ffffff3d;
+        border-radius: 11px;
+        color: #fff;
+        background: #ffffff14;
+        box-shadow: none;
+    }
+
+    .topbar-notification svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    .topbar-notification:hover,
+    .topbar-notification.active {
+        border-color: #ffffff70;
+        color: #fff;
+        background: #ffffff26;
+    }
+
+    .topbar-notification .notification-count {
+        border-color: var(--brand-dark);
     }
 
     .main-content {
@@ -3203,20 +3290,73 @@ textarea:focus-visible {
     }
 
     .topbar {
-        align-items: flex-start;
-        flex-wrap: wrap;
-        gap: 12px;
         margin-bottom: 23px;
     }
 
+    .topbar-heading-row {
+        gap: 10px;
+    }
+
+    .topbar-heading-row .eyebrow {
+        font-size: 9px;
+        letter-spacing: 1px;
+        white-space: nowrap;
+    }
+
     .topbar-actions {
-        flex-wrap: wrap;
+        max-width: none;
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
         justify-content: flex-end;
-        margin-left: auto;
+        gap: 6px;
     }
 
     .topbar-date {
         display: none;
+    }
+
+    .topbar-notification {
+        width: 40px;
+        height: 40px;
+        flex-basis: 40px;
+        border-color: var(--line);
+        border-radius: 11px;
+        color: var(--ink);
+        background: var(--surface);
+        box-shadow: var(--shadow-raised);
+    }
+
+    .topbar-notification:hover,
+    .topbar-notification.active {
+        border-color: var(--focus);
+        color: var(--success-ink);
+        background: var(--success-surface);
+    }
+
+    .topbar-notification .notification-count {
+        border-color: var(--page-bg);
+    }
+
+    .topbar-actions .button-small,
+    .theme-toggle {
+        min-height: 32px;
+        border-radius: 8px;
+    }
+
+    .topbar-actions .button-small {
+        padding-inline: 8px;
+        font-size: 10px;
+    }
+
+    .theme-toggle {
+        width: 32px;
+        flex-basis: 32px;
+    }
+
+    .theme-toggle svg {
+        width: 14px;
+        height: 14px;
+        flex-basis: 14px;
     }
 
     .welcome-row {
@@ -3289,11 +3429,13 @@ textarea:focus-visible {
     }
 
     .dashboard-primary-action,
+    .dashboard-activity-action,
     .dashboard-action-disclosure {
         width: 100%;
     }
 
-    .dashboard-primary-action {
+    .dashboard-primary-action,
+    .dashboard-activity-action {
         min-height: 50px;
     }
 
@@ -3704,6 +3846,42 @@ textarea:focus-visible {
 }
 
 @media (max-width: 420px) {
+    .topbar-heading-row {
+        gap: 6px;
+    }
+
+    .topbar-heading-row .eyebrow {
+        font-size: 8px;
+        letter-spacing: .8px;
+    }
+
+    .topbar-actions {
+        gap: 5px;
+    }
+
+    .theme-toggle {
+        width: 28px;
+        height: 28px;
+        min-height: 28px;
+        flex-basis: 28px;
+    }
+
+    .topbar-notification {
+        position: fixed;
+        z-index: 26;
+        top: 60px;
+        right: 12px;
+        width: 40px;
+        height: 40px;
+        flex-basis: 40px;
+    }
+
+    .topbar-actions .button-small {
+        min-height: 28px;
+        padding-inline: 6px;
+        font-size: 9px;
+    }
+
     .action-row {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -3765,6 +3943,20 @@ textarea:focus-visible {
 }
 
 @media (max-width: 360px) {
+    .topbar-heading-row {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .topbar-heading-row .eyebrow {
+        white-space: normal;
+    }
+
+    .topbar-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+
     .action-row .button:nth-child(3):last-child {
         grid-column: 1 / -1;
     }
@@ -3818,6 +4010,28 @@ html[data-theme="dark"] .sidebar {
         radial-gradient(ellipse at 82% 82%, #76a98e30 0, transparent 23rem),
         radial-gradient(ellipse at 18% 0%, #e0b34e18 0, transparent 24rem),
         linear-gradient(165deg, var(--brand-deep) 0%, #1c3c43 48%, var(--brand-mid) 100%);
+}
+
+html[data-theme="dark"] .sidebar > .brand {
+    border-color: #e5e0d6;
+    background: #fffdf7;
+}
+
+html[data-theme="dark"] .sidebar > .brand strong {
+    color: #223b48;
+}
+
+html[data-theme="dark"] .sidebar > .brand small {
+    color: #687570;
+}
+
+html[data-theme="dark"] .login-brand {
+    border-color: #76a98e;
+    background: linear-gradient(115deg, #173b35 0%, #245245 58%, #2d624b 100%);
+}
+
+html[data-theme="dark"] .login-brand strong {
+    color: #fff;
 }
 
 html[data-theme="dark"] .main-nav a.active {

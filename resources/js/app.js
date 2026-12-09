@@ -707,7 +707,24 @@ const notificationSoundToggle = document.querySelector('[data-notification-sound
 if (unreadNotificationCount) {
     let previousPendingReviewCount = null;
     let notificationAudioContext = null;
-    let notificationSoundEnabled = false;
+    let notificationSoundEnabled = notificationSoundToggle instanceof HTMLButtonElement;
+    const notificationSoundPreferenceKey = 'nkm-finance-notification-sound';
+
+    if (notificationSoundToggle instanceof HTMLButtonElement) {
+        try {
+            notificationSoundEnabled = localStorage.getItem(notificationSoundPreferenceKey) !== 'off';
+        } catch (error) {
+            console.warn('Preferensi bunyi notifikasi tidak dapat dibaca dari penyimpanan browser.', error);
+        }
+    }
+
+    const saveNotificationSoundPreference = () => {
+        try {
+            localStorage.setItem(notificationSoundPreferenceKey, notificationSoundEnabled ? 'on' : 'off');
+        } catch (error) {
+            console.error('Preferensi bunyi notifikasi tidak dapat disimpan ke penyimpanan browser.', error);
+        }
+    };
 
     const updateNotificationSoundToggle = () => {
         if (!(notificationSoundToggle instanceof HTMLButtonElement)) {
@@ -715,29 +732,91 @@ if (unreadNotificationCount) {
         }
 
         notificationSoundToggle.setAttribute('aria-pressed', String(notificationSoundEnabled));
-        notificationSoundToggle.textContent = notificationSoundEnabled
-            ? 'Bunyi notifikasi aktif'
-            : 'Aktifkan bunyi notifikasi';
+        notificationSoundToggle.setAttribute(
+            'aria-label',
+            notificationSoundEnabled ? 'Matikan suara notifikasi' : 'Nyalakan suara notifikasi',
+        );
+        notificationSoundToggle.title = notificationSoundEnabled
+            ? notificationAudioContext?.state === 'running'
+                ? 'Suara notifikasi aktif'
+                : 'Notif ON; suara mulai setelah interaksi pertama di halaman'
+            : 'Suara notifikasi nonaktif';
+        notificationSoundToggle.textContent = notificationSoundEnabled ? 'Notif ON' : 'Notif OFF';
+    };
+
+    const getNotificationAudioContext = () => {
+        if (notificationAudioContext) {
+            return notificationAudioContext;
+        }
+
+        if (typeof window.AudioContext !== 'function') {
+            console.error('Peramban ini tidak mendukung bunyi notifikasi.');
+            return null;
+        }
+
+        try {
+            notificationAudioContext = new window.AudioContext();
+        } catch (error) {
+            console.error('Konteks audio notifikasi tidak dapat dibuat.', error);
+            return null;
+        }
+
+        return notificationAudioContext;
+    };
+
+    const unlockNotificationSound = async () => {
+        if (!notificationSoundEnabled) {
+            return;
+        }
+
+        const audioContext = getNotificationAudioContext();
+
+        if (!audioContext) {
+            notificationSoundEnabled = false;
+            updateNotificationSoundToggle();
+            return;
+        }
+
+        try {
+            await audioContext.resume();
+        } catch (error) {
+            console.warn('Bunyi notifikasi menunggu interaksi di halaman.', error);
+            return;
+        }
+
+        if (audioContext.state === 'running') {
+            document.removeEventListener('pointerdown', unlockNotificationSound);
+            document.removeEventListener('keydown', unlockNotificationSound);
+            updateNotificationSoundToggle();
+        }
     };
 
     if (notificationSoundToggle instanceof HTMLButtonElement) {
         notificationSoundToggle.addEventListener('click', async () => {
             if (notificationSoundEnabled) {
                 notificationSoundEnabled = false;
+                saveNotificationSoundPreference();
+                document.removeEventListener('pointerdown', unlockNotificationSound);
+                document.removeEventListener('keydown', unlockNotificationSound);
                 updateNotificationSoundToggle();
                 return;
             }
 
-            if (typeof window.AudioContext !== 'function') {
-                console.error('Peramban ini tidak mendukung bunyi notifikasi.');
+            const audioContext = getNotificationAudioContext();
+
+            if (!audioContext) {
                 return;
             }
 
-            notificationAudioContext ??= new window.AudioContext();
-
             try {
-                await notificationAudioContext.resume();
+                await audioContext.resume();
+
+                if (audioContext.state !== 'running') {
+                    throw new Error('Peramban belum mengaktifkan pemutaran audio.');
+                }
+
                 notificationSoundEnabled = true;
+                saveNotificationSoundPreference();
                 updateNotificationSoundToggle();
             } catch (error) {
                 console.error('Bunyi notifikasi tidak dapat diaktifkan.', error);
@@ -745,6 +824,12 @@ if (unreadNotificationCount) {
         });
 
         updateNotificationSoundToggle();
+
+        if (notificationSoundEnabled) {
+            document.addEventListener('pointerdown', unlockNotificationSound);
+            document.addEventListener('keydown', unlockNotificationSound);
+            unlockNotificationSound();
+        }
     }
 
     const playNotificationSound = () => {
