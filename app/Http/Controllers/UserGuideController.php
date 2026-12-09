@@ -19,7 +19,7 @@ class UserGuideController extends Controller
                 'roleLabel' => 'Manager Lapangan',
                 'roleAvatar' => '🚜',
                 'intro' => 'Kelola pesanan, pembayaran pelanggan, pemasukan lain, dan kegiatan lapangan dari ponsel. Setiap penerimaan uang wajib disertai foto bukti transfer atau kuitansi/serah-terima tunai. Tanggal aktivitas dan awal perjalanan mengikuti tanggal server. Setiap perjalanan kendaraan dicatat tersendiri beserta sopirnya.',
-                'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Foto aktivitas wajib dikirim saat shift diselesaikan. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Jika foto perjalanan salah, Manager Lapangan yang membuat catatan dapat menggantinya hanya pada tanggal pertama foto tersebut diunggah. Tanggal batas penggantian ditampilkan di bawah foto; setelah tanggal itu tombol penggantian tidak tersedia. Shift aktivitas yang sudah dimulai dapat diselesaikan setelah tengah malam tanpa mengubah tanggal mulai. Tahap tiba dan bongkar juga boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Jenis dan nomor kendaraan dipilih dari daftar yang dikelola Keuangan; jika kendaraan belum tersedia, minta Keuangan menambahkan atau mengaktifkannya. Untuk kebutuhan dana mendadak seperti ban bocor, sopir/operator menghubungi Manager Lapangan; Manager mengajukan dana ke Keuangan dan mengisi nama pelapor serta kendaraan terkait. Jika pengajuan perlu diperbaiki, baca catatan Keuangan lalu kirim ulang pada hari pencatatan dengan bukti foto baru.',
+                'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Foto aktivitas wajib dikirim saat shift diselesaikan. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Jika foto perjalanan salah, Manager Lapangan yang membuat catatan dapat menggantinya hanya pada tanggal pertama foto tersebut diunggah. Tanggal batas penggantian ditampilkan di bawah foto; setelah tanggal itu tombol penggantian tidak tersedia. Shift aktivitas yang sudah dimulai dapat diselesaikan setelah tengah malam tanpa mengubah tanggal mulai. Tahap tiba dan bongkar juga boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Jenis dan nomor kendaraan dipilih dari daftar yang dikelola Keuangan; jika kendaraan belum tersedia, minta Keuangan menambahkan atau mengaktifkannya. Untuk kebutuhan dana mendadak seperti ban bocor, sopir/operator menghubungi Manager Lapangan; Manager mengajukan dana ke Keuangan dan mengisi nama pelapor serta kendaraan terkait. Jika pengeluaran atau aktivitas masih menunggu, ubah pada tanggal pencatatan. Jika ditolak, baca catatan Keuangan dan ajukan ulang paling banyak satu kali pada tanggal pencatatan dengan bukti foto baru. Pemasukan lain yang ditolak tidak dapat diedit: buat catatan baru dan sebutkan nomor PM sebelumnya pada keterangannya. Permintaan dana yang ditolak juga tidak dapat dikirim ulang pada catatan yang sama; buat pengajuan baru dengan nomor PG baru dan rujuk nomor PG sebelumnya.',
                 'steps' => [
                     [
                         'icon' => '⏱️',
@@ -42,7 +42,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '📦',
                         'title' => 'Kelola pesanan pelanggan',
-                        'description' => 'Buat pesanan dengan data pelanggan, material, jumlah, harga, dan persentase DP yang disepakati. Catat DP sebelum perjalanan pertama dimulai; sistem menahan pencatatan perjalanan sampai DP terpenuhi. Catat pelunasan berdasarkan nilai perjalanan yang selesai. Setiap penerimaan adalah transaksi terpisah dan wajib disertai foto bukti. Uang muka yang belum tertutup perjalanan tetap tercatat sebagai kas, bukan penjualan.',
+                        'description' => 'Buat pesanan dengan data pelanggan, material, jumlah, harga, persentase DP, dan dasar jumlah yang ditagihkan. Buka rincian pesanan untuk mencatat setiap penerimaan DP atau pembayaran, satu transaksi per penerimaan dengan foto bukti. Sistem menahan pencatatan perjalanan sampai DP terpenuhi. Setelah perjalanan selesai, pembayaran berikutnya dibatasi oleh nilai perjalanan yang sudah ditagihkan. Uang muka yang belum tertutup perjalanan tetap tercatat sebagai kas, bukan penjualan.',
                         'links' => [
                             ['label' => 'Buat pesanan', 'url' => route('delivery-orders.create')],
                             ['label' => 'Lihat pesanan', 'url' => route('delivery-orders.index')],
@@ -51,7 +51,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '↗',
                         'title' => 'Catat pemasukan di luar pesanan',
-                        'description' => 'Gunakan menu Pemasukan lainnya untuk uang masuk yang tidak terkait pesanan pelanggan. Isi asal, tanggal, jumlah, dan foto bukti. Keuangan harus meninjau catatan sebelum nilainya masuk laporan kas.',
+                        'description' => 'Gunakan menu Pemasukan lainnya untuk uang masuk yang tidak terkait pesanan pelanggan. Isi asal, tanggal, jumlah, dan foto bukti. Keuangan harus meninjau catatan sebelum nilainya masuk laporan kas. Jika ditolak, buat catatan baru dan sebutkan nomor PM catatan sebelumnya pada keterangannya; catatan lama tetap tersimpan.',
                         'links' => [
                             ['label' => 'Catat pemasukan lain', 'url' => route('other-incomes.create')],
                             ['label' => 'Lihat status pemasukan', 'url' => route('other-incomes.index')],
@@ -60,7 +60,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '🚚',
                         'title' => 'Laporkan muat-bongkar',
-                        'description' => 'Buat satu catatan untuk setiap kendaraan/perjalanan, termasuk bila beberapa kendaraan berangkat pada hari yang sama. Pilih pesanan, kendaraan terdaftar, dan nama sopir/operator; jenis serta nomor kendaraan terisi dari daftar Keuangan, sedangkan akun Manager Lapangan tetap tercatat sebagai penginput. Jika kendaraan belum tersedia, minta Keuangan menambahkan atau mengaktifkannya. Tanggal mulai ditetapkan otomatis. Saat mulai, kirim foto tiket dan muatan sebelum berangkat. Setelah muatan diterima, unggah foto saat tiba dan setelah serah-terima dalam satu formulir, lalu selesaikan perjalanan. Jika salah mengunggah foto, buka catatan perjalanan dan pilih foto pengganti pada tanggal pertama foto tersebut diunggah; tanggal batasnya terlihat di bawah foto. Sistem menghitung pemasukan sesuai pesanan dan Keuangan hanya menerima akses melihat empat foto bukti.',
+                        'description' => 'Buat satu catatan untuk setiap kendaraan/perjalanan, termasuk bila beberapa kendaraan berangkat pada hari yang sama. Pilih pesanan yang DP-nya sudah terpenuhi, kendaraan terdaftar, dan nama sopir/operator; jenis serta nomor kendaraan terisi dari daftar Keuangan, sedangkan akun Manager Lapangan tetap tercatat sebagai penginput. Jika kendaraan belum tersedia, minta Keuangan menambahkan atau mengaktifkannya. Tanggal mulai ditetapkan otomatis. Saat mulai, kirim foto tiket dan muatan sebelum berangkat. Setelah muatan diterima, unggah foto saat tiba dan setelah serah-terima dalam satu formulir, lalu selesaikan perjalanan. Dasar jumlah tagihan mengikuti pesanan: jumlah bongkar diterima, jumlah muatan keluar, atau jumlah yang Anda konfirmasi manual. Jika salah mengunggah foto, buka catatan perjalanan dan pilih foto pengganti pada tanggal pertama foto tersebut diunggah; tanggal batasnya terlihat di bawah foto. Setelah perjalanan selesai, pemasukan dihitung dan Keuangan menerima notifikasi; Keuangan melihat bukti tetapi tidak menyetujui perjalanan.',
                         'links' => [
                             ['label' => 'Catat perjalanan', 'url' => route('deliveries.create')],
                             ['label' => 'Lihat perjalanan', 'url' => route('deliveries.index')],
@@ -69,7 +69,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '💸',
                         'title' => 'Ajukan dan pertanggungjawabkan dana',
-                        'description' => 'Untuk kebutuhan mendadak, sopir/operator menghubungi Manager Lapangan. Pilih Operasional Lapangan atau Pengeluaran Lainnya, isi jumlah, kebutuhan dan data pelapor/kendaraan bila perlu. Atur rekening pencairan jika belum tersimpan. Setelah Keuangan menyetujui dan mencairkan dana, isi jumlah yang benar-benar dipakai dan unggah foto nota pada nomor PG yang sama.',
+                        'description' => 'Untuk kebutuhan mendadak, sopir/operator menghubungi Manager Lapangan. Pilih Operasional Lapangan atau Pengeluaran Lainnya, isi jumlah, kebutuhan dan data pelapor/kendaraan bila perlu. Atur rekening pencairan jika belum tersimpan. Setelah Keuangan menyetujui dan mencairkan dana, isi jumlah yang benar-benar dipakai dan unggah foto nota pada nomor PG yang sama. Jika ditolak, ajukan permintaan baru dengan nomor PG baru dan rujuk nomor pengajuan sebelumnya.',
                         'links' => [
                             ['label' => 'Ajukan dana operasional', 'url' => route('fund-requests.create')],
                             ['label' => 'Isi rekening pencairan', 'url' => route('payout-account.edit')],
@@ -79,7 +79,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '🔔',
                         'title' => 'Periksa status pengajuan',
-                        'description' => 'Buka Notifikasi atau daftar aktivitas, perjalanan, pengeluaran, dan dana untuk melihat status. Jika catatan perlu diperbaiki, baca komentar Keuangan sebelum mengirim ulang.',
+                        'description' => 'Buka Notifikasi atau daftar aktivitas, perjalanan, pengeluaran, dan dana untuk melihat status. Ikuti catatan Keuangan: pengeluaran dan aktivitas dapat diedit saat masih menunggu pada tanggal pencatatan, atau diajukan ulang satu kali pada tanggal yang sama jika ditolak. Pemasukan lain yang ditolak harus dicatat sebagai transaksi baru dengan nomor PM lama di keterangan. Permintaan dana yang ditolak harus dibuat sebagai pengajuan baru dengan nomor PG baru.',
                         'links' => [
                             ['label' => 'Buka notifikasi', 'url' => route('notifications.index')],
                             ['label' => 'Aktivitas alat', 'url' => route('work-logs.index')],
@@ -93,9 +93,18 @@ class UserGuideController extends Controller
             'finance' => [
                 'roleLabel' => 'Keuangan',
                 'roleAvatar' => '💼',
-                'intro' => 'Kelola akun pengguna dan tinjau pengajuan keuangan. Pesanan serta pembayaran pelanggan dikelola Manager Lapangan; setiap transaksi wajib disertai foto bukti. Pemasukan di luar pesanan juga harus ditinjau sebelum masuk laporan kas.',
+                'intro' => 'Catat pengeluaran operasional, kelola akun pengguna, dan tinjau pengajuan keuangan. Keuangan dapat meninjau pengeluaran yang dicatat oleh akun Keuangan sendiri. Pesanan serta pembayaran pelanggan dikelola Manager Lapangan; setiap transaksi wajib disertai foto bukti. Pemasukan di luar pesanan juga harus ditinjau sebelum masuk laporan kas.',
                 'notice' => 'Lihat foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah serah-terima beserta waktu penerimaan yang dicatat server. Rincian nilai perjalanan tampil setelah catatan disetujui; pembayaran aktual memiliki bukti foto tersendiri. Jika foto perjalanan diganti oleh pengunggah awal pada tanggal pertama foto itu diunggah, waktu dan nama pengunggah terbaru akan diperbarui otomatis. Keuangan tidak mengubah atau menyetujui catatan perjalanan. Foto bukti wajib disimpan saat mencatat pembayaran pengeluaran dan pencairan dana, baik transfer maupun tunai. Pengembalian sisa di atas Rp0 juga wajib memiliki foto bukti; pengembalian Rp0 dikecualikan. Pengajuan pengeluaran Direktur tersedia melalui bagian dan filter khusus pada halaman Pengeluaran. Saat meminta perbaikan pengajuan lain, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
                 'steps' => [
+                    [
+                        'icon' => '🧾',
+                        'title' => 'Catat pengeluaran operasional',
+                        'description' => 'Pilih Catat pengeluaran dari Beranda, lalu isi kategori, jumlah, tanggal, keterangan, dan foto bukti. Pengajuan masuk dengan status Menunggu. Keuangan boleh menyetujui pengajuan dari akun sendiri maupun akun lain setelah memeriksa data dan bukti. Setelah pengeluaran dibayar, catat tanggal serta foto bukti pembayarannya secara terpisah.',
+                        'links' => [
+                            ['label' => 'Catat pengeluaran', 'url' => route('expenses.create')],
+                            ['label' => 'Lihat pengeluaran', 'url' => route('expenses.index')],
+                        ],
+                    ],
                     [
                         'icon' => '🔎',
                         'title' => 'Periksa pengajuan yang masuk',
@@ -109,7 +118,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '✅',
                         'title' => 'Setujui pengajuan dan periksa LPJ',
-                        'description' => 'Setujui atau tolak pengajuan dari Direktur/Manager Lapangan, lalu catat satu kali pencairan dengan foto bukti transfer atau kuitansi serah-terima tunai. Untuk audit bulanan, pilih bulan pada Monitoring LPJ. Periksa foto nota, cocokkan pemakaian dan sisa dana, catat pengembalian beserta foto bukti jika jumlahnya di atas Rp0, lalu tutup LPJ yang valid.',
+                        'description' => 'Setujui atau tolak pengajuan dari Direktur/Manager Lapangan, lalu catat satu kali pencairan dengan foto bukti transfer atau kuitansi serah-terima tunai. Jika pengajuan ditolak, pemohon perlu membuat pengajuan baru dengan nomor PG baru; catatan penolakan lama tetap tersimpan. Untuk audit bulanan, pilih bulan pada Monitoring LPJ. Periksa foto nota, cocokkan pemakaian dan sisa dana, catat pengembalian beserta foto bukti jika jumlahnya di atas Rp0, lalu tutup LPJ yang valid.',
                         'links' => [
                             ['label' => 'Buka permintaan dana', 'url' => route('fund-requests.index')],
                         ],
@@ -125,7 +134,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '↗',
                         'title' => 'Tinjau pemasukan lainnya',
-                        'description' => 'Periksa asal, tanggal, jumlah, pihak yang membayar, dan foto bukti. Setujui catatan yang cocok atau tolak dengan alasan yang jelas. Pemasukan lain yang disetujui menambah uang masuk, tetapi tidak menambah nilai penjualan perjalanan.',
+                        'description' => 'Periksa asal, tanggal, jumlah, pihak yang membayar, dan foto bukti. Setujui catatan yang cocok atau tolak dengan alasan yang jelas. Jika ditolak, pemohon membuat catatan baru dan mencantumkan nomor PM sebelumnya agar riwayat koreksi mudah ditelusuri. Pemasukan lain yang disetujui menambah uang masuk, tetapi tidak menambah nilai penjualan perjalanan.',
                         'links' => [
                             ['label' => 'Tinjau pemasukan lainnya', 'url' => route('other-incomes.index')],
                         ],
@@ -203,7 +212,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '💸',
                         'title' => 'Ajukan dana operasional',
-                        'description' => 'Pilih Operasional Lapangan atau Pengeluaran Lainnya. Isi keterangan yang jelas; sistem memberikan nomor PG berurutan.',
+                        'description' => 'Pilih Operasional Lapangan atau Pengeluaran Lainnya. Isi keterangan yang jelas; sistem memberikan nomor PG berurutan. Jika pengajuan ditolak, buat pengajuan baru dan rujuk nomor PG lama; pengajuan baru mendapat nomor PG tersendiri.',
                         'links' => [
                             ['label' => 'Ajukan dana operasional', 'url' => route('fund-requests.create')],
                             ['label' => 'Lihat pengajuan dan LPJ', 'url' => route('fund-requests.index')],
