@@ -65,6 +65,30 @@ class AuditLogTest extends TestCase
             ->assertSessionHasErrors('category');
     }
 
+    public function test_finance_audit_history_renders_nested_change_values_as_json(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        AuditLog::query()->create([
+            'actor_id' => $finance->id,
+            'event' => 'expense.updated',
+            'auditable_type' => Expense::class,
+            'auditable_id' => 1,
+            'summary' => 'Rincian pengeluaran diperbarui',
+            'changes' => [
+                'details' => [
+                    'old' => ['liters' => 10, 'unit' => 'L'],
+                    'new' => ['liters' => 15, 'unit' => 'L'],
+                ],
+            ],
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('audit-logs.index', ['category' => 'finance']))
+            ->assertOk()
+            ->assertSee('{"liters":10,"unit":"L"}')
+            ->assertSee('{"liters":15,"unit":"L"}');
+    }
+
     public function test_finance_can_view_audit_history_but_operators_cannot(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);

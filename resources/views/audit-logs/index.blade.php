@@ -105,7 +105,13 @@
                                 <li>
                                     <strong>{{ \Illuminate\Support\Str::headline((string) $field) }}:</strong>
                                     @if (is_array($change) && (array_key_exists('old', $change) || array_key_exists('new', $change)))
-                                        {{ $change['old'] ?? '-' }} &rarr; {{ $change['new'] ?? '-' }}
+                                        @php
+                                            $oldValue = $change['old'] ?? '-';
+                                            $newValue = $change['new'] ?? '-';
+                                        @endphp
+                                        {{ is_scalar($oldValue) ? $oldValue : json_encode($oldValue, JSON_UNESCAPED_UNICODE) }}
+                                        &rarr;
+                                        {{ is_scalar($newValue) ? $newValue : json_encode($newValue, JSON_UNESCAPED_UNICODE) }}
                                     @elseif (is_scalar($change))
                                         {{ $change }}
                                     @else

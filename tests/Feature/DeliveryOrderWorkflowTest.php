@@ -801,7 +801,7 @@ class DeliveryOrderWorkflowTest extends TestCase
 
     public function test_manager_replaces_own_delivery_photo_on_the_same_day_and_finance_sees_latest_upload(): void
     {
-        $this->freezeTime();
+        $this->travelTo('2026-12-14 12:00:00');
         Storage::fake('local');
         $manager = User::factory()->create(['name' => 'Manager Lapangan', 'role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
