@@ -198,7 +198,15 @@ class FinanceWorkflowTest extends TestCase
             ->assertSeeText('Catat pengeluaran')
             ->assertSeeText('Ajukan dana operasional')
             ->assertSeeText('Ringkasan cepat')
-            ->assertSeeText('Catatan terbaru');
+            ->assertSeeText('Catatan terbaru')
+            ->assertSeeText('NKM Operasional')
+            ->assertSeeText('Aplikasi Pengawas')
+            ->assertSeeText('Input DT/CD')
+            ->assertSeeText('Foto masuk/keluar')
+            ->assertSeeText('Rekap ritase')
+            ->assertSee(route('vehicles.index'))
+            ->assertSee(route('deliveries.create'))
+            ->assertSee(route('deliveries.index'));
     }
 
     public function test_director_dashboard_keeps_fund_request_action_available_in_disclosure(): void
