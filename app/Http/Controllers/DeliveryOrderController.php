@@ -141,9 +141,8 @@ class DeliveryOrderController extends Controller
         $approvedDeliveries = $deliveryOrder->deliveries()->where('status', Delivery::STATUS_APPROVED);
         $approvedQuantity = (float) (clone $approvedDeliveries)->sum('billable_quantity');
         $approvedRevenue = (int) (clone $approvedDeliveries)->sum('revenue_amount');
-        $receivedAmount = $canViewFinancials
-            ? (int) $deliveryOrder->payments()->sum('amount')
-            : null;
+        $totalReceivedAmount = (int) $deliveryOrder->payments()->sum('amount');
+        $receivedAmount = $canViewFinancials ? $totalReceivedAmount : null;
         $depositTargetAmount = $deliveryOrder->depositTarget();
         $depositBalanceAmount = $canViewFinancials
             ? max(0, $depositTargetAmount - $receivedAmount)
@@ -182,8 +181,7 @@ class DeliveryOrderController extends Controller
             'canViewFinancials' => $canViewFinancials,
             'canRecordPayments' => $user->can('manage-delivery-orders'),
             'canStartDelivery' => $user->can('submit-deliveries')
-                && $receivedAmount !== null
-                && $receivedAmount >= $depositTargetAmount,
+                && $totalReceivedAmount >= $depositTargetAmount,
         ]);
     }
 }

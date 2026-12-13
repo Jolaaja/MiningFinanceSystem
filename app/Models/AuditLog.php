@@ -47,6 +47,7 @@ class AuditLog extends Model
             'work_log.updated' => 'Pengajuan aktivitas alat diperbarui',
             'work_log.submitted' => 'Aktivitas alat diajukan',
             'work_log.resubmitted' => 'Aktivitas alat diajukan ulang',
+            'work_log.auto_approved' => 'Aktivitas alat disetujui otomatis',
             'work_log.reviewed' => 'Pengajuan aktivitas alat diperiksa',
             default => 'Aktivitas lainnya',
         };

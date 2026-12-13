@@ -40,7 +40,9 @@ class UserGuideTest extends TestCase
                 [
                     route('work-logs.create'),
                     route('expenses.create'),
-                    route('delivery-orders.create'),
+                    route('delivery-orders.index'),
+                    route('vehicles.index'),
+                    route('equipment.index'),
                     route('other-incomes.create'),
                     route('other-incomes.index'),
                     route('deliveries.create'),
@@ -53,11 +55,11 @@ class UserGuideTest extends TestCase
                 [
                     route('expenses.create'),
                     route('expenses.index'),
+                    route('delivery-orders.create'),
+                    route('delivery-orders.index'),
                     route('work-logs.index'),
                     route('deliveries.index'),
                     route('fund-requests.index'),
-                    route('vehicles.index'),
-                    route('equipment.index'),
                     route('budgets.index'),
                     route('reports.index'),
                     route('other-incomes.index'),
@@ -112,16 +114,16 @@ class UserGuideTest extends TestCase
             ->assertSee('tekan Selesaikan shift')
             ->assertSee('satu catatan untuk setiap kendaraan/perjalanan')
             ->assertSee('kendaraan terdaftar')
-            ->assertSee('minta Keuangan menambahkan atau mengaktifkannya')
+            ->assertSee('Manager Lapangan mendaftarkan dan mengaktifkan kendaraan serta unit')
             ->assertSee('unggah foto saat tiba dan setelah serah-terima dalam satu formulir')
             ->assertSee('tanggal pertama foto tersebut diunggah')
             ->assertSee('tanggal batasnya terlihat di bawah foto')
             ->assertSee('Ajukan dana operasional')
             ->assertSee('sopir/operator menghubungi Manager Lapangan')
-            ->assertSee('satu transaksi per penerimaan')
-            ->assertSee('persentase DP')
+            ->assertSee('status kelayakan DP')
+            ->assertSee('tanpa melihat harga atau nominal pembayaran')
             ->assertSee('Dasar jumlah tagihan mengikuti pesanan')
-            ->assertSee('Keuangan melihat bukti tetapi tidak menyetujui perjalanan')
+            ->assertSee('harga dan pembayaran pelanggan tetap dikelola Keuangan')
             ->assertSee('Pemasukan lainnya')
             ->assertSee('data pelapor/kendaraan')
             ->assertSee('ajukan ulang paling banyak satu kali')
@@ -129,6 +131,10 @@ class UserGuideTest extends TestCase
             ->assertSee('nomor PG baru')
             ->assertSee(route('work-logs.index'))
             ->assertSee(route('deliveries.index'))
+            ->assertSee(route('delivery-orders.index'))
+            ->assertSee(route('vehicles.index'))
+            ->assertSee(route('equipment.index'))
+            ->assertDontSee(route('delivery-orders.create'))
             ->assertSee(route('expenses.index'))
             ->assertSee(route('fund-requests.index'));
     }
@@ -157,22 +163,24 @@ class UserGuideTest extends TestCase
             ->get(route('user-guide.index'))
             ->assertOk()
             ->assertSee('Kelola akun pengguna')
-            ->assertSee('pengeluaran yang dicatat oleh akun Keuangan sendiri')
+            ->assertSee('pengajuan dari akun sendiri maupun akun lain')
             ->assertSee('pengajuan dari akun sendiri maupun akun lain')
             ->assertSee('Nama/email hanya dapat diubah jika akun belum memiliki riwayat')
             ->assertSee('nonaktifkan akun lama dan buat akun baru')
             ->assertSee(route('users.index'))
-            ->assertSee('Keuangan tidak mengubah atau menyetujui catatan perjalanan')
+            ->assertSee('Keuangan dapat membaca detail aktivitas dan bukti foto, tetapi tidak mengubah atau menyetujuinya')
             ->assertSee('pengembalian Rp0 dikecualikan')
             ->assertSee('Tinjau pemasukan lainnya')
             ->assertSee(route('other-incomes.index'))
             ->assertSee('nomor PM sebelumnya')
             ->assertSee('catatan penolakan lama')
             ->assertSee('kuitansi serah-terima tunai')
-            ->assertSee('Daftar kendaraan aktif')
             ->assertSee('nama pengunggah terbaru akan diperbarui otomatis')
-            ->assertSee(route('vehicles.index'))
+            ->assertSee('Kelola pesanan dan pembayaran pelanggan')
+            ->assertSee(route('delivery-orders.create'))
+            ->assertSee(route('delivery-orders.index'))
             ->assertSee(route('deliveries.index'))
-            ->assertDontSee(route('delivery-orders.index'));
+            ->assertDontSee(route('vehicles.index'))
+            ->assertDontSee(route('equipment.index'));
     }
 }

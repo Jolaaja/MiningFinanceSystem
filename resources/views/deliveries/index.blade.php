@@ -59,7 +59,7 @@
             <div class="panel empty-state">
                 <span>▤</span>
                 <strong>{{ ! empty($filters['q']) || ! empty($filters['status']) ? 'Tidak ada catatan yang cocok' : 'Belum ada catatan perjalanan' }}</strong>
-                <p>{{ $canReview ? 'Bukti foto akan tampil setelah Manager Lapangan menyelesaikan perjalanan.' : 'Catat pesanan terlebih dahulu, lalu mulai perjalanan dari menu ini.' }}</p>
+                <p>{{ $canReview ? 'Bukti foto akan tampil setelah Manager Lapangan menyelesaikan perjalanan.' : 'Pilih pesanan dari Keuangan, lalu mulai perjalanan dari menu ini.' }}</p>
                 @if (empty($filters['q']) && empty($filters['status']))
                     @can('submit-deliveries')
                     <a class="button button-primary" href="{{ route('deliveries.create') }}">Catat perjalanan pertama</a>

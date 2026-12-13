@@ -144,12 +144,11 @@ class AuditLogTest extends TestCase
             ->assertDontSee('<script>alert("x")</script>', false);
     }
 
-    public function test_work_log_submission_and_review_are_audited(): void
+    public function test_work_log_completion_and_automatic_approval_are_audited(): void
     {
         Storage::fake('local');
         $this->travelTo('2026-12-05 07:00:00');
         $operator = User::factory()->create(['role' => 'operator']);
-        $finance = User::factory()->create(['role' => 'finance']);
         $equipment = Equipment::factory()->create();
 
         $this->actingAs($operator)
@@ -166,14 +165,7 @@ class AuditLogTest extends TestCase
             'evidence' => UploadedFile::fake()->image('aktivitas.png'),
         ])->assertRedirect(route('work-logs.index'));
 
-        $this->actingAs($finance)
-            ->post(route('work-logs.review', $workLog), [
-                'status' => WorkLog::STATUS_APPROVED,
-                'review_note' => 'Jam operasi sudah diverifikasi.',
-            ])
-            ->assertRedirect(route('work-logs.index'));
-
-        $this->assertDatabaseCount('audit_logs', 3);
+        $this->assertDatabaseCount('audit_logs', 2);
         $this->assertDatabaseHas('audit_logs', [
             'actor_id' => $operator->id,
             'event' => 'work_log.started',
@@ -182,13 +174,7 @@ class AuditLogTest extends TestCase
         ]);
         $this->assertDatabaseHas('audit_logs', [
             'actor_id' => $operator->id,
-            'event' => 'work_log.submitted',
-            'auditable_type' => WorkLog::class,
-            'auditable_id' => $workLog->id,
-        ]);
-        $this->assertDatabaseHas('audit_logs', [
-            'actor_id' => $finance->id,
-            'event' => 'work_log.reviewed',
+            'event' => 'work_log.auto_approved',
             'auditable_type' => WorkLog::class,
             'auditable_id' => $workLog->id,
         ]);
@@ -247,9 +233,9 @@ class AuditLogTest extends TestCase
 
     public function test_equipment_creation_is_audited(): void
     {
-        $finance = User::factory()->create(['role' => 'finance']);
+        $manager = User::factory()->create(['role' => 'operator']);
 
-        $this->actingAs($finance)
+        $this->actingAs($manager)
             ->post(route('equipment.store'), [
                 'code' => 'DT-14',
                 'name' => 'Dump Truck 14',
@@ -260,7 +246,7 @@ class AuditLogTest extends TestCase
         $equipment = Equipment::query()->sole();
 
         $this->assertDatabaseHas('audit_logs', [
-            'actor_id' => $finance->id,
+            'actor_id' => $manager->id,
             'event' => 'equipment.created',
             'auditable_type' => Equipment::class,
             'auditable_id' => $equipment->id,

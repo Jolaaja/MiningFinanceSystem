@@ -122,7 +122,7 @@ class NotificationWorkflowTest extends TestCase
 
         $this->assertSame('work_log', $notification->data['subject']);
         $this->assertSame($workLog->id, $notification->data['subject_id']);
-        $this->assertSame(WorkLog::STATUS_PENDING, $notification->data['status']);
+        $this->assertSame(WorkLog::STATUS_APPROVED, $notification->data['status']);
         $this->assertStringContainsString('DT-14', $notification->data['message']);
         $this->assertSame(0, $director->notifications()->count());
         $this->assertDatabaseCount('notifications', 1);
@@ -148,10 +148,10 @@ class NotificationWorkflowTest extends TestCase
             ])
             ->assertRedirect(route('expenses.index'));
 
-        $this->post(route('work-logs.review', $workLog), [
-            'status' => WorkLog::STATUS_APPROVED,
-            'review_note' => 'Jam operasi sudah diverifikasi.',
-        ])->assertRedirect(route('work-logs.index'));
+        $this->actingAs($operator)
+            ->post(route('work-logs.review', $workLog), [
+                'status' => WorkLog::STATUS_APPROVED,
+            ])->assertRedirect(route('work-logs.index'));
 
         $notifications = $operator->notifications()->get();
         $expenseNotification = $notifications->first(
@@ -168,8 +168,8 @@ class NotificationWorkflowTest extends TestCase
         $this->assertStringContainsString('Mohon lampirkan bukti pembelian.', $expenseNotification->data['message']);
         $this->assertNotNull($workLogNotification);
         $this->assertSame(WorkLog::STATUS_APPROVED, $workLogNotification->data['status']);
-        $this->assertStringContainsString('Jam operasi sudah diverifikasi.', $workLogNotification->data['message']);
-        $this->assertDatabaseCount('notifications', 2);
+        $this->assertStringContainsString('disetujui', $workLogNotification->data['message']);
+        $this->assertDatabaseCount('notifications', 3);
     }
 
     public function test_notification_center_scopes_users_marks_items_read_and_updates_the_unread_count(): void

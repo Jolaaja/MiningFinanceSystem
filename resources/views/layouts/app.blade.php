@@ -45,7 +45,17 @@
                     @can('view-delivery-orders')
                         <a class="{{ request()->routeIs('delivery-orders.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('delivery-orders.*') ? 'page' : 'false' }}" href="{{ route('delivery-orders.index') }}">
                             <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="17.5" cy="18" r="1.5"/></svg></span>
-                            <span class="nav-label">Pesanan pasir</span>
+                            <span class="nav-label">Pesanan pelanggan</span>
+                        </a>
+                    @endcan
+                    @can('manage-field-assets')
+                        <a class="{{ request()->routeIs('vehicles.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicles.*') ? 'page' : 'false' }}" href="{{ route('vehicles.index') }}">
+                            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg></span>
+                            <span class="nav-label">Kendaraan</span>
+                        </a>
+                        <a class="{{ request()->routeIs('equipment.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('equipment.*') ? 'page' : 'false' }}" href="{{ route('equipment.index') }}">
+                            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h8l1 3 3 2v8h-3l-1 3H8l-1-3H4V9l3-2z"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v2m0 16v2M3 12h2m14 0h2"/></svg></span>
+                            <span class="nav-label">Data unit</span>
                         </a>
                     @endcan
                     <a class="{{ request()->routeIs('deliveries.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('deliveries.*') ? 'page' : 'false' }}" href="{{ route('deliveries.index') }}">
@@ -99,14 +109,6 @@
                         </a>
                     @endcan
                     @can('review-finance')
-                            <a class="{{ request()->routeIs('vehicles.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicles.*') ? 'page' : 'false' }}" href="{{ route('vehicles.index') }}">
-                                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg></span>
-                                <span class="nav-label">Kendaraan</span>
-                            </a>
-                            <a class="{{ request()->routeIs('equipment.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('equipment.*') ? 'page' : 'false' }}" href="{{ route('equipment.index') }}">
-                                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h8l1 3 3 2v8h-3l-1 3H8l-1-3H4V9l3-2z"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v2m0 16v2M3 12h2m14 0h2"/></svg></span>
-                                <span class="nav-label">Data unit</span>
-                            </a>
                             <a class="{{ request()->routeIs('expense-categories.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expense-categories.*') ? 'page' : 'false' }}" href="{{ route('expense-categories.index') }}">
                                 <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></span>
                                 <span class="nav-label">Kategori biaya</span>

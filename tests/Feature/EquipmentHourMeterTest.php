@@ -17,9 +17,9 @@ class EquipmentHourMeterTest extends TestCase
 
     public function test_hour_meter_unit_can_be_created_without_a_service_interval(): void
     {
-        $finance = User::factory()->create(['role' => 'finance']);
+        $manager = User::factory()->create(['role' => 'operator']);
 
-        $this->actingAs($finance)
+        $this->actingAs($manager)
             ->post(route('equipment.store'), [
                 'code' => 'DT-METER-01',
                 'name' => 'Dump Truck Meter',
@@ -34,7 +34,7 @@ class EquipmentHourMeterTest extends TestCase
         $this->assertFalse(Schema::hasColumn('equipment', 'service_interval_hours'));
     }
 
-    public function test_meter_enabled_work_log_requires_readings_and_approval_advances_current_meter(): void
+    public function test_meter_enabled_work_log_requires_readings_and_shift_completion_advances_current_meter(): void
     {
         Storage::fake('local');
         $this->travelTo('2026-12-05 07:00:00');
@@ -73,19 +73,25 @@ class EquipmentHourMeterTest extends TestCase
         ])->assertRedirect(route('work-logs.index'));
 
         $workLog->refresh();
-        $this->assertSame(WorkLog::STATUS_PENDING, $workLog->status);
+        $this->assertSame(WorkLog::STATUS_APPROVED, $workLog->status);
         $this->assertSame('151.5', $workLog->meter_end);
 
         $this->actingAs($finance)
             ->post(route('work-logs.review', $workLog), ['status' => WorkLog::STATUS_APPROVED])
-            ->assertRedirect(route('work-logs.index'));
+            ->assertForbidden();
 
         $this->assertSame('151.5', $equipment->fresh()->current_hour_meter);
         $this->assertDatabaseHas('audit_logs', [
-            'actor_id' => $finance->id,
+            'actor_id' => $operator->id,
             'event' => 'equipment.meter_updated',
             'auditable_type' => Equipment::class,
             'auditable_id' => $equipment->id,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $operator->id,
+            'event' => 'work_log.auto_approved',
+            'auditable_type' => WorkLog::class,
+            'auditable_id' => $workLog->id,
         ]);
     }
 

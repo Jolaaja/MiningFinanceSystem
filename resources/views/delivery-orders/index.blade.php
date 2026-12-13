@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Catat jumlah dan tarif pesanan. Setiap perjalanan kendaraan dicatat terpisah pada menu Muat &amp; bongkar.</p>
+        <p class="muted">Keuangan mengelola pesanan dan tarif; Manager Lapangan menggunakannya sebagai acuan perjalanan pada menu Muat &amp; bongkar.</p>
         @if ($canManageOrders)
             <a class="button button-primary" href="{{ route('delivery-orders.create') }}">＋ Catat pesanan</a>
         @endif
@@ -50,6 +50,8 @@
                         <div><span>Tarif</span><strong>Rp {{ number_format($order->unit_price, 0, ',', '.') }} / {{ $order->unitLabel() }}</strong></div>
                         <div><span>Pemasukan tercatat</span><strong>Rp {{ number_format((int) ($order->approved_revenue ?? 0), 0, ',', '.') }}</strong></div>
                         <div><span>DP disepakati</span><strong>{{ $order->deposit_percentage }}% · Rp {{ number_format($depositTarget, 0, ',', '.') }}</strong></div>
+                        <div><span>Status DP</span><strong>{{ $depositPaid ? 'Terpenuhi' : 'Belum terpenuhi' }}</strong></div>
+                    @else
                         <div><span>Status DP</span><strong>{{ $depositPaid ? 'Terpenuhi' : 'Belum terpenuhi' }}</strong></div>
                     @endif
                 </div>

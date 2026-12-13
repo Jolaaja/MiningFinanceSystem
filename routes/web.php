@@ -199,12 +199,12 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
             ->middleware('can:submit-work-logs')
             ->name('work-logs.resubmit.store');
         Route::post('/aktivitas-alat/{workLog}/tinjau', [WorkLogController::class, 'review'])
-            ->middleware('can:review-finance')
+            ->middleware('can:submit-work-logs')
             ->name('work-logs.review');
         Route::get('/aktivitas-alat/{workLog}/bukti', [WorkLogController::class, 'evidence'])->name('work-logs.evidence');
     });
 
-    Route::middleware('can:review-finance')->group(function (): void {
+    Route::middleware('can:manage-field-assets')->group(function (): void {
         Route::get('/kendaraan', [VehicleController::class, 'index'])->name('vehicles.index');
         Route::post('/kendaraan', [VehicleController::class, 'store'])->name('vehicles.store');
         Route::patch('/kendaraan/{vehicle}', [VehicleController::class, 'update'])->name('vehicles.update');
@@ -217,6 +217,9 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         Route::post('/unit/import', [EquipmentController::class, 'importCsv'])
             ->name('equipment.import');
         Route::patch('/unit/{equipment}', [EquipmentController::class, 'update'])->name('equipment.update');
+    });
+
+    Route::middleware('can:review-finance')->group(function (): void {
         Route::get('/kategori-pengeluaran', [ExpenseCategoryController::class, 'index'])->name('expense-categories.index');
         Route::post('/kategori-pengeluaran', [ExpenseCategoryController::class, 'store'])->name('expense-categories.store');
         Route::patch('/kategori-pengeluaran/{expenseCategory}', [ExpenseCategoryController::class, 'update'])->name('expense-categories.update');

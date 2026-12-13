@@ -16,9 +16,9 @@
                 @elseif ($canViewBusinessReports && ! $canReview)
                     Pantau catatan lapangan dan perkembangan usaha tanpa perlu memeriksa langsung.
                 @elseif ($canReview)
-                    Pantau laporan keuangan, aktivitas unit, dan bukti foto perjalanan.
+                    Kelola pesanan, harga, DP dan pembayaran pelanggan; pantau laporan serta bukti operasional.
                 @else
-                    Kirim catatan perjalanan, aktivitas alat, dan pengeluaran operasional.
+                    Kelola kendaraan dan unit, lalu catat perjalanan serta aktivitas lapangan menggunakan pesanan dari Keuangan.
                 @endif
             </p>
             <a class="text-link" href="{{ route('user-guide.index') }}">Lihat panduan penggunaan sesuai peran →</a>
@@ -34,7 +34,7 @@
                 <a class="button button-secondary dashboard-activity-action" href="{{ route('work-logs.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>Catat aktivitas</a>
             @endcan
 
-            @if ($canManageOrders || auth()->user()->can('submit-work-logs') || auth()->user()->can('submit-deliveries') || auth()->user()->can('request-operational-funds'))
+            @if ($canManageOrders || $canViewDeliveryOrders || auth()->user()->can('submit-work-logs') || auth()->user()->can('submit-deliveries') || auth()->user()->can('request-operational-funds'))
                 <details class="dashboard-action-disclosure" open data-dashboard-mobile-collapse>
                     <summary class="button button-secondary dashboard-action-summary">
                         Aksi lainnya
@@ -43,6 +43,8 @@
                     <div class="dashboard-action-list">
                         @if ($canManageOrders)
                             <a class="button button-secondary" href="{{ route('delivery-orders.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M12 9v6m-3-3h6"/></svg>Catat pesanan</a>
+                        @elseif ($canViewDeliveryOrders)
+                            <a class="button button-secondary" href="{{ route('delivery-orders.index') }}">Pesanan pelanggan</a>
                         @endif
                         @can('submit-deliveries')
                             <a class="button button-secondary" href="{{ route('expenses.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6"/></svg>Catat pengeluaran</a>
@@ -87,14 +89,14 @@
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></div>
-            <div class="stat-label">{{ $canReview ? 'Menunggu tinjauan' : ($canManageOrders ? 'Perlu ditindaklanjuti' : 'Menunggu pemeriksaan Keuangan') }}</div>
+            <div class="stat-label">{{ $canReview ? 'Menunggu tinjauan' : ($canViewOperationalRecords ? 'Perlu ditindaklanjuti' : 'Menunggu pemeriksaan Keuangan') }}</div>
             <div class="stat-value">{{ number_format($pendingExpenseCount + ($canViewOperationalRecords ? $pendingWorkLogCount + $pendingDeliveryCount : 0), 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
             <div class="stat-note">
                 @if (auth()->user()->role === 'owner')
                     {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran menunggu
                 @elseif ($canReview)
                     {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat
-                @elseif ($canManageOrders)
+                @elseif ($canViewOperationalRecords)
                     {{ number_format($pendingDeliveryCount, 0, ',', '.') }} perjalanan belum selesai · {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat
                 @else
                     {{ number_format($pendingDeliveryCount, 0, ',', '.') }} muat-bongkar · {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat

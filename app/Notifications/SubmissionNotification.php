@@ -57,25 +57,14 @@ class SubmissionNotification extends Notification
         );
     }
 
-    public static function workLogSubmitted(WorkLog $workLog, string $submitterName, string $equipmentCode): self
+    public static function workLogCompleted(WorkLog $workLog, string $submitterName, string $equipmentCode): self
     {
         return new self(
             'work_log',
             $workLog->id,
-            WorkLog::STATUS_PENDING,
-            'Aktivitas alat baru perlu ditinjau',
-            $submitterName.' mengirim aktivitas '.$equipmentCode.' untuk tanggal '.$workLog->work_date->format('d M Y').'.',
-        );
-    }
-
-    public static function workLogUpdated(WorkLog $workLog, string $submitterName, string $equipmentCode): self
-    {
-        return new self(
-            'work_log',
-            $workLog->id,
-            WorkLog::STATUS_PENDING,
-            'Aktivitas alat diperbarui, perlu ditinjau',
-            $submitterName.' memperbarui aktivitas '.$equipmentCode.' untuk tanggal '.$workLog->work_date->format('d M Y').'.',
+            WorkLog::STATUS_APPROVED,
+            'Aktivitas alat selesai',
+            $submitterName.' menyelesaikan aktivitas '.$equipmentCode.' untuk tanggal '.$workLog->work_date->format('d M Y').'.',
         );
     }
 

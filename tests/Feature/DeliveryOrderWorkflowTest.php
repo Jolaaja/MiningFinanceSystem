@@ -19,7 +19,7 @@ class DeliveryOrderWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_manager_manages_orders_and_finance_sees_trip_price_details_and_photos(): void
+    public function test_finance_manages_orders_and_manager_uses_them_for_field_deliveries(): void
     {
         $this->freezeTime();
         Storage::fake('local');
@@ -28,26 +28,13 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $this->actingAs($finance)
             ->get(route('delivery-orders.create'))
-            ->assertForbidden();
+            ->assertOk();
 
         $this->actingAs($manager)
             ->get(route('delivery-orders.create'))
-            ->assertOk();
+            ->assertForbidden();
 
         $this->actingAs($finance)
-            ->post(route('delivery-orders.store'), [
-                'customer_name' => 'Pelanggan Baru',
-                'material_name' => 'Pasir beton',
-                'destination' => 'Proyek Utara',
-                'order_date' => today()->toDateString(),
-                'ordered_quantity' => 80,
-                'quantity_unit' => DeliveryOrder::UNIT_TON,
-                'unit_price' => 175000,
-                'deposit_percentage' => 0,
-                'revenue_trigger' => DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
-            ])->assertForbidden();
-
-        $this->actingAs($manager)
             ->post(route('delivery-orders.store'), [
                 'customer_name' => 'Pelanggan Baru',
                 'material_name' => 'Pasir beton',
@@ -60,12 +47,40 @@ class DeliveryOrderWorkflowTest extends TestCase
                 'revenue_trigger' => DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
             ])->assertRedirect();
 
+        $this->actingAs($manager)
+            ->post(route('delivery-orders.store'), [
+                'customer_name' => 'Pelanggan Baru',
+                'material_name' => 'Pasir beton',
+                'destination' => 'Proyek Utara',
+                'order_date' => today()->toDateString(),
+                'ordered_quantity' => 80,
+                'quantity_unit' => DeliveryOrder::UNIT_TON,
+                'unit_price' => 175000,
+                'deposit_percentage' => 0,
+                'revenue_trigger' => DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
+            ])->assertForbidden();
+
         $order = DeliveryOrder::query()->sole();
         $this->assertDatabaseHas('delivery_orders', [
             'customer_name' => 'Pelanggan Baru',
             'deposit_percentage' => 0,
-            'created_by' => $manager->id,
+            'created_by' => $finance->id,
         ]);
+        $this->actingAs($manager)
+            ->get(route('delivery-orders.show', $order))
+            ->assertOk()
+            ->assertViewHas('canViewFinancials', false)
+            ->assertViewHas('canStartDelivery', true)
+            ->assertDontSee('Rp 175.000');
+        $this->actingAs($finance)
+            ->get(route('delivery-orders.show', $order))
+            ->assertOk()
+            ->assertViewHas('canViewFinancials', true);
+        $this->get(route('delivery-orders.index'))
+            ->assertOk()
+            ->assertSee('Rp 175.000 / ton');
+        $this->actingAs($manager);
+
         $vehicle = Vehicle::factory()->create([
             'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
             'plate_number' => 'B 1234 XYZ',
@@ -157,7 +172,8 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $this->actingAs($finance)
             ->get(route('delivery-orders.show', $order))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertSeeText('Nilai perjalanan selesai');
 
         $this->get(route('deliveries.index', ['q' => 'B 1234 XYZ', 'status' => 'rejected']))
             ->assertOk()
@@ -203,9 +219,9 @@ class DeliveryOrderWorkflowTest extends TestCase
 
     public function test_order_requires_an_explicit_deposit_percentage_between_zero_and_one_hundred(): void
     {
-        $manager = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
 
-        $this->actingAs($manager)
+        $this->actingAs($finance)
             ->post(route('delivery-orders.store'), [
                 'customer_name' => 'Pelanggan Baru',
                 'material_name' => 'Pasir beton',
@@ -320,7 +336,8 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->get(route('deliveries.create'))
             ->assertOk()
             ->assertSee('Belum ada kendaraan aktif')
-            ->assertSee('Minta Keuangan menambahkan atau mengaktifkan kendaraan')
+            ->assertSee('Tambahkan atau aktifkan kendaraan di menu Kendaraan')
+            ->assertSee(route('vehicles.index'))
             ->assertDontSee('name="vehicle_id"', false);
     }
 
@@ -685,7 +702,8 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertNotFound();
 
         $this->get(route('delivery-orders.show', $delivery->order))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertDontSeeText('B 9921 TEST');
 
         $this->get(route('dashboard'))
             ->assertOk()
@@ -805,22 +823,28 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->assertSame(1, $finance->notifications()->count());
     }
 
-    public function test_finance_cannot_manage_orders_or_submit_field_deliveries(): void
+    public function test_finance_manages_orders_and_payments_but_cannot_submit_field_deliveries(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);
-        $order = DeliveryOrder::factory()->create();
+        $manager = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create([
+            'ordered_quantity' => 10,
+            'unit_price' => 100,
+            'deposit_percentage' => 100,
+        ]);
 
         $this->actingAs($finance)
             ->get(route('delivery-orders.index'))
-            ->assertForbidden();
+            ->assertOk();
 
         $this->get(route('delivery-orders.create'))
-            ->assertForbidden();
+            ->assertOk();
 
         $this->post(route('delivery-order-payments.store', $order), [
             'payment_date' => today()->toDateString(),
-            'amount' => 1,
-        ])->assertForbidden();
+            'amount' => 1000,
+            'payment_evidence' => UploadedFile::fake()->image('deposit.png'),
+        ])->assertRedirect(route('delivery-orders.show', $order));
 
         $this->get(route('deliveries.create'))
             ->assertForbidden();
@@ -835,6 +859,19 @@ class DeliveryOrderWorkflowTest extends TestCase
             'unloaded_quantity' => 10,
         ])->assertForbidden();
 
+        $this->actingAs($manager)
+            ->post(route('delivery-order-payments.store', $order), [
+                'payment_date' => today()->toDateString(),
+                'amount' => 1,
+                'payment_evidence' => UploadedFile::fake()->image('manager-payment.png'),
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('delivery_order_payments', [
+            'delivery_order_id' => $order->id,
+            'recorded_by' => $finance->id,
+            'amount' => 1000,
+        ]);
         $this->assertDatabaseCount('deliveries', 0);
     }
 
@@ -968,7 +1005,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertSeeText('sisa 2,00 ton');
     }
 
-    public function test_manager_cannot_record_payment_above_completed_revenue(): void
+    public function test_only_finance_can_record_customer_payments_and_view_their_evidence(): void
     {
         $this->freezeTime();
         Storage::fake('local');
@@ -988,13 +1025,22 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->actingAs($manager)
             ->get(route('delivery-orders.show', $order))
             ->assertOk()
+            ->assertDontSee('name="amount"', false)
             ->assertDontSee('name="payment_reference"', false);
 
         $this->actingAs($finance)
-            ->post(route('delivery-order-payments.store', $order), $payment)
-            ->assertForbidden();
+            ->get(route('delivery-orders.show', $order))
+            ->assertOk()
+            ->assertSee('name="amount"', false);
 
         $this->actingAs($manager)
+            ->post(route('delivery-order-payments.store', $order), [
+                ...$payment,
+                'payment_evidence' => UploadedFile::fake()->image('manager-payment.png'),
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($finance)
             ->from(route('delivery-orders.show', $order))
             ->post(route('delivery-order-payments.store', $order), [
                 ...$payment,
@@ -1004,10 +1050,12 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $this->assertDatabaseCount('delivery_order_payments', 0);
 
-        $this->post(route('delivery-order-payments.store', $order), [
-            ...$payment,
-            'amount' => 1500000,
-        ])->assertSessionHasErrors('payment_evidence');
+        $this->actingAs($finance)
+            ->from(route('delivery-orders.show', $order))
+            ->post(route('delivery-order-payments.store', $order), [
+                ...$payment,
+                'amount' => 1500000,
+            ])->assertSessionHasErrors('payment_evidence');
 
         $this->post(route('delivery-order-payments.store', $order), [
             ...$payment,
@@ -1020,22 +1068,23 @@ class DeliveryOrderWorkflowTest extends TestCase
             'delivery_order_id' => $order->id,
             'amount' => 1500000,
             'payment_reference' => null,
-            'recorded_by' => $manager->id,
+            'recorded_by' => $finance->id,
         ]);
         $this->assertTrue(Storage::disk('local')->exists($paymentRecord->payment_evidence_path));
         $this->actingAs($manager)
             ->get(route('delivery-order-payments.evidence', $paymentRecord))
-            ->assertOk()
-            ->assertHeader('X-Content-Type-Options', 'nosniff');
+            ->assertNotFound();
         $this->actingAs($finance)
             ->get(route('delivery-order-payments.evidence', $paymentRecord))
-            ->assertOk();
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
     }
 
     public function test_manager_must_record_agreed_deposit_before_starting_a_delivery(): void
     {
         $this->freezeTime();
         Storage::fake('local');
+        $finance = User::factory()->create(['role' => 'finance']);
         $manager = User::factory()->create(['role' => 'operator']);
         $order = DeliveryOrder::factory()->create([
             'ordered_quantity' => 10,
@@ -1069,8 +1118,16 @@ class DeliveryOrderWorkflowTest extends TestCase
             'payment_date' => today()->toDateString(),
             'amount' => 450000,
             'payment_evidence' => UploadedFile::fake()->image('deposit.png'),
-        ])->assertRedirect(route('delivery-orders.show', $order));
+        ])->assertForbidden();
 
+        $this->actingAs($finance)
+            ->post(route('delivery-order-payments.store', $order), [
+                'payment_date' => today()->toDateString(),
+                'amount' => 450000,
+                'payment_evidence' => UploadedFile::fake()->image('deposit.png'),
+            ])->assertRedirect(route('delivery-orders.show', $order));
+
+        $this->actingAs($manager);
         $this->post(route('deliveries.store'), $deliveryPayload)
             ->assertRedirect(route('deliveries.index'));
 
@@ -1084,6 +1141,7 @@ class DeliveryOrderWorkflowTest extends TestCase
     {
         $this->freezeTime();
         Storage::fake('local');
+        $finance = User::factory()->create(['role' => 'finance']);
         $manager = User::factory()->create(['role' => 'operator']);
         $order = DeliveryOrder::factory()->create([
             'ordered_quantity' => 10,
@@ -1091,7 +1149,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             'deposit_percentage' => 30,
         ]);
 
-        $this->actingAs($manager)
+        $this->actingAs($finance)
             ->post(route('delivery-order-payments.store', $order), [
                 'payment_date' => today()->toDateString(),
                 'amount' => 450001,
@@ -1099,11 +1157,12 @@ class DeliveryOrderWorkflowTest extends TestCase
             ])
             ->assertSessionHasErrors('amount');
 
-        $this->post(route('delivery-order-payments.store', $order), [
-            'payment_date' => today()->toDateString(),
-            'amount' => 450000,
-            'payment_evidence' => UploadedFile::fake()->image('deposit.png'),
-        ])->assertRedirect(route('delivery-orders.show', $order));
+        $this->actingAs($finance)
+            ->post(route('delivery-order-payments.store', $order), [
+                'payment_date' => today()->toDateString(),
+                'amount' => 450000,
+                'payment_evidence' => UploadedFile::fake()->image('deposit.png'),
+            ])->assertRedirect(route('delivery-orders.show', $order));
 
         Delivery::factory()->for($order, 'order')->create([
             'status' => Delivery::STATUS_APPROVED,
@@ -1138,6 +1197,7 @@ class DeliveryOrderWorkflowTest extends TestCase
     {
         $this->freezeTime();
         Storage::fake('local');
+        $finance = User::factory()->create(['role' => 'finance']);
         $manager = User::factory()->create(['role' => 'operator']);
         $order = DeliveryOrder::factory()->create([
             'ordered_quantity' => 10,
@@ -1146,7 +1206,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         ]);
         $vehicle = Vehicle::factory()->create();
 
-        $this->actingAs($manager)
+        $this->actingAs($finance)
             ->get(route('delivery-orders.show', $order))
             ->assertOk()
             ->assertViewHas('approvedRevenue', 0)
@@ -1163,6 +1223,13 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertViewHas('approvedRevenue', 0)
             ->assertViewHas('receivedAmount', 1500000)
             ->assertViewHas('outstandingAmount', 0);
+
+        $this->actingAs($manager)
+            ->get(route('delivery-orders.show', $order))
+            ->assertOk()
+            ->assertViewHas('canStartDelivery', true)
+            ->assertViewHas('receivedAmount', null)
+            ->assertDontSee('Rp 1.500.000');
 
         $this->post(route('deliveries.store'), [
             'delivery_order_id' => $order->id,
@@ -1229,7 +1296,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->get(route('reports.index'))->assertOk();
     }
 
-    public function test_manager_order_pages_render_financials_and_manual_completion_fields(): void
+    public function test_manager_order_pages_hide_financials_and_keep_manual_completion_fields(): void
     {
         $this->freezeTime();
         $finance = User::factory()->create(['role' => 'finance']);
@@ -1261,12 +1328,12 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertOk()
             ->assertSeeText('Pelanggan Aktif')
             ->assertSeeText('Pelanggan Manual')
-            ->assertSeeText('1.500.000');
+            ->assertDontSeeText('1.500.000');
 
         $this->get(route('delivery-orders.show', $approvedOrder))
             ->assertOk()
-            ->assertSeeText('Penerimaan pembayaran')
-            ->assertSeeText('500.000');
+            ->assertDontSeeText('Penerimaan pembayaran')
+            ->assertDontSeeText('500.000');
 
         $this->get(route('deliveries.show', $manualOrder->deliveries()->firstOrFail()))
             ->assertOk()
@@ -1275,7 +1342,9 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $this->actingAs($finance)
             ->get(route('delivery-orders.index'))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertSeeText('1.500.000')
+            ->assertSeeText('500.000');
 
         $this->get(route('deliveries.index'))
             ->assertOk()

@@ -59,6 +59,7 @@ class DashboardController extends Controller
         return view('dashboard', [
             'canReview' => $canReview,
             'canViewOperationalRecords' => $user->canViewOperationalRecords(),
+            'canViewDeliveryOrders' => $user->canViewDeliveryOrders(),
             'canViewBusinessReports' => $canViewBusinessReports,
             'canManageOrders' => $user->can('manage-delivery-orders'),
             'budgetAlerts' => $canViewBusinessReports
@@ -78,7 +79,9 @@ class DashboardController extends Controller
                 ->where('status', Expense::STATUS_APPROVED)
                 ->sum('amount'),
             'pendingExpenseCount' => (clone $expenses)->where('status', Expense::STATUS_PENDING)->count(),
-            'pendingWorkLogCount' => (clone $workLogs)->where('status', WorkLog::STATUS_PENDING)->count(),
+            'pendingWorkLogCount' => $canReview
+                ? 0
+                : (clone $workLogs)->where('status', WorkLog::STATUS_PENDING)->count(),
             'todayWorkLogCount' => (clone $workLogs)->whereDate('work_date', today())->count(),
             'pendingDeliveryCount' => $user->can('submit-deliveries')
                 ? (clone $deliveries)

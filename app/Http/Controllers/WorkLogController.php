@@ -91,7 +91,7 @@ class WorkLogController extends Controller
 
         return view('work-logs.index', [
             'workLogs' => $workLogs,
-            'canReview' => $user->canReviewFinance(),
+            'canReview' => $user->canSubmitWorkLogs(),
             'equipmentOptions' => Equipment::query()->orderBy('code')->get(),
             'filters' => $filters,
             'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
@@ -318,14 +318,16 @@ class WorkLogController extends Controller
                         $previousEvidencePath,
                         $storedEvidencePath,
                     ),
-                    'status' => WorkLog::STATUS_PENDING,
+                    'status' => WorkLog::STATUS_APPROVED,
+                    'review_note' => null,
                 ]);
+                $this->updateEquipmentHourMeter($lockedWorkLog, $user);
 
                 $this->auditTrail->record(
                     $user,
-                    'work_log.submitted',
+                    'work_log.auto_approved',
                     $lockedWorkLog,
-                    'Aktivitas alat selesai dan dikirim untuk ditinjau',
+                    'Aktivitas alat selesai dan otomatis disetujui',
                     [
                         'status' => ['old' => $previousStatus, 'new' => $lockedWorkLog->status],
                         'end_time' => ['old' => null, 'new' => $lockedWorkLog->end_time],
@@ -334,21 +336,7 @@ class WorkLogController extends Controller
                     ],
                 );
 
-                $equipmentCode = Equipment::query()->whereKey($lockedWorkLog->equipment_id)->value('code');
-
-                if (! is_string($equipmentCode)) {
-                    abort(404);
-                }
-
-                $financeUsers = User::query()
-                    ->where('role', 'finance')
-                    ->where('is_active', true)
-                    ->get();
-
-                Notification::send(
-                    $financeUsers,
-                    SubmissionNotification::workLogSubmitted($lockedWorkLog, $user->name, $equipmentCode),
-                );
+                $this->notifyFinanceOfCompletedWorkLog($lockedWorkLog, $user);
             });
         } catch (\Throwable $exception) {
             if (
@@ -362,7 +350,7 @@ class WorkLogController extends Controller
         }
 
         return redirect()->route('work-logs.index')
-            ->with('success', 'Aktivitas selesai dan berhasil dikirim ke Keuangan.');
+            ->with('success', 'Aktivitas selesai, hour meter diperbarui, dan status disetujui otomatis.');
     }
 
     public function storeResubmission(Request $request, WorkLog $workLog): RedirectResponse
@@ -542,21 +530,6 @@ class WorkLogController extends Controller
                             'meter_end' => ['old' => $previousValues['meter_end'], 'new' => $workLog->meter_end],
                         ],
                     );
-                    $equipmentCode = Equipment::query()->whereKey($workLog->equipment_id)->value('code');
-
-                    if (! is_string($equipmentCode)) {
-                        abort(404);
-                    }
-
-                    $financeUsers = User::query()
-                        ->where('role', 'finance')
-                        ->where('is_active', true)
-                        ->get();
-
-                    Notification::send(
-                        $financeUsers,
-                        SubmissionNotification::workLogUpdated($workLog, $user->name, $equipmentCode),
-                    );
 
                     return;
                 }
@@ -583,21 +556,6 @@ class WorkLogController extends Controller
                         'meter_end' => ['old' => null, 'new' => $workLog->meter_end],
                     ],
                 );
-                $equipmentCode = Equipment::query()->whereKey($workLog->equipment_id)->value('code');
-
-                if (! is_string($equipmentCode)) {
-                    abort(404);
-                }
-
-                $financeUsers = User::query()
-                    ->where('role', 'finance')
-                    ->where('is_active', true)
-                    ->get();
-
-                Notification::send(
-                    $financeUsers,
-                    SubmissionNotification::workLogSubmitted($workLog, $user->name, $equipmentCode),
-                );
             });
         } catch (\Throwable $exception) {
             if (
@@ -613,10 +571,10 @@ class WorkLogController extends Controller
         return redirect()->route('work-logs.index')->with(
             'success',
             $editing !== null
-                ? 'Perubahan aktivitas berhasil disimpan dan dikirim kembali untuk ditinjau.'
+                ? 'Perubahan aktivitas berhasil disimpan. Konfirmasikan catatan lama yang masih menunggu.'
                 : ($resubmission === null
                 ? 'Aktivitas alat berhasil dikirim.'
-                : 'Pengajuan ulang berhasil dikirim. Riwayat penolakan sebelumnya tetap tersimpan.'),
+                : 'Pengajuan ulang berhasil dicatat. Konfirmasikan aktivitas setelah memeriksa perubahannya. Riwayat penolakan sebelumnya tetap tersimpan.'),
         );
     }
 
@@ -642,17 +600,14 @@ class WorkLogController extends Controller
     public function review(Request $request, WorkLog $workLog): RedirectResponse
     {
         $validated = $request->validate([
-            'status' => ['required', Rule::in([WorkLog::STATUS_APPROVED, WorkLog::STATUS_REJECTED])],
-            'review_note' => [
-                'nullable',
-                'string',
-                'max:1000',
-                Rule::requiredIf($request->input('status') === WorkLog::STATUS_REJECTED),
-            ],
+            'status' => ['required', Rule::in([WorkLog::STATUS_APPROVED])],
         ]);
+        /** @var User $user */
+        $user = $request->user();
 
-        DB::transaction(function () use ($workLog, $validated, $request): void {
+        DB::transaction(function () use ($workLog, $validated, $user): void {
             $lockedWorkLog = WorkLog::query()->lockForUpdate()->findOrFail($workLog->id);
+            abort_unless($lockedWorkLog->user_id === $user->id, 404);
 
             if ($lockedWorkLog->status !== WorkLog::STATUS_PENDING) {
                 abort(409, 'Aktivitas ini sudah pernah ditinjau.');
@@ -661,56 +616,87 @@ class WorkLogController extends Controller
             $previousStatus = $lockedWorkLog->status;
             $lockedWorkLog->update([
                 'status' => $validated['status'],
-                'review_note' => $validated['review_note'] ?? null,
-                'reviewed_by' => $request->user()->id,
+                'review_note' => null,
+                'reviewed_by' => $user->id,
                 'reviewed_at' => now(),
             ]);
 
-            if ($validated['status'] === WorkLog::STATUS_APPROVED && $lockedWorkLog->meter_end !== null) {
-                $meterEquipment = Equipment::query()->lockForUpdate()->findOrFail($lockedWorkLog->equipment_id);
-                $previousMeter = $meterEquipment->current_hour_meter;
-
-                if (
-                    $previousMeter !== null
-                    && (float) $lockedWorkLog->meter_start < (float) $previousMeter
-                ) {
-                    abort(409, 'Catatan hour meter unit sudah berubah. Periksa kembali angka sebelum menyetujui aktivitas ini.');
-                }
-
-                $meterEquipment->update(['current_hour_meter' => $lockedWorkLog->meter_end]);
-                $this->auditTrail->record(
-                    $request->user(),
-                    'equipment.meter_updated',
-                    $meterEquipment,
-                    'Hour meter unit diperbarui: '.$meterEquipment->code,
-                    [
-                        'current_hour_meter' => [
-                            'old' => $previousMeter,
-                            'new' => $meterEquipment->current_hour_meter,
-                        ],
-                    ],
-                );
-            }
+            $this->updateEquipmentHourMeter($lockedWorkLog, $user);
 
             $this->auditTrail->record(
-                $request->user(),
+                $user,
                 'work_log.reviewed',
                 $lockedWorkLog,
-                $validated['status'] === WorkLog::STATUS_APPROVED
-                    ? 'Aktivitas alat disetujui'
-                    : 'Aktivitas alat ditolak',
+                'Aktivitas lama dikonfirmasi Manager Lapangan',
                 [
                     'status' => ['old' => $previousStatus, 'new' => $lockedWorkLog->status],
-                    'review_note' => ['old' => null, 'new' => $lockedWorkLog->review_note],
                 ],
             );
 
             $lockedWorkLog->operator()->firstOrFail()->notify(
                 SubmissionNotification::workLogReviewed($lockedWorkLog),
             );
+            $this->notifyFinanceOfCompletedWorkLog($lockedWorkLog, $user);
         });
 
-        return redirect()->route('work-logs.index')->with('success', 'Status aktivitas berhasil diperbarui.');
+        return redirect()->route('work-logs.index')->with('success', 'Aktivitas lama berhasil dikonfirmasi.');
+    }
+
+    private function updateEquipmentHourMeter(WorkLog $workLog, User $actor): void
+    {
+        if ($workLog->meter_end === null) {
+            return;
+        }
+
+        if (
+            $workLog->meter_start !== null
+            && (float) $workLog->meter_end < (float) $workLog->meter_start
+        ) {
+            abort(409, 'Angka hour meter selesai lebih rendah daripada angka mulai.');
+        }
+
+        $equipment = Equipment::query()->lockForUpdate()->findOrFail($workLog->equipment_id);
+        $previousMeter = $equipment->current_hour_meter;
+
+        if (
+            $previousMeter !== null
+            && ($workLog->meter_start === null || (float) $workLog->meter_start < (float) $previousMeter)
+        ) {
+            abort(409, 'Catatan hour meter unit sudah berubah. Periksa kembali angka sebelum mengonfirmasi aktivitas ini.');
+        }
+
+        $equipment->update(['current_hour_meter' => $workLog->meter_end]);
+        $this->auditTrail->record(
+            $actor,
+            'equipment.meter_updated',
+            $equipment,
+            'Hour meter unit diperbarui: '.$equipment->code,
+            [
+                'current_hour_meter' => [
+                    'old' => $previousMeter,
+                    'new' => $equipment->current_hour_meter,
+                ],
+            ],
+        );
+    }
+
+    private function notifyFinanceOfCompletedWorkLog(WorkLog $workLog, User $submitter): void
+    {
+        $equipmentCode = Equipment::query()->whereKey($workLog->equipment_id)->value('code');
+
+        if (! is_string($equipmentCode)) {
+            abort(404);
+        }
+
+        $financeUsers = User::query()
+            ->where('role', 'finance')
+            ->where('is_active', true)
+            ->get();
+
+        Notification::send(
+            $financeUsers,
+            SubmissionNotification::workLogCompleted($workLog, $submitter->name, $equipmentCode),
+        );
     }
 
     public function evidence(Request $request, WorkLog $workLog): BinaryFileResponse

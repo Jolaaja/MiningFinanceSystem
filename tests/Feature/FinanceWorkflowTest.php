@@ -99,7 +99,7 @@ class FinanceWorkflowTest extends TestCase
         $this->get(route('dashboard'))->assertOk()->assertSee('275.000');
     }
 
-    public function test_dashboard_counts_pending_expenses_and_work_logs_together(): void
+    public function test_finance_dashboard_counts_financial_reviews_but_not_legacy_work_logs(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);
         Expense::factory()->create(['status' => Expense::STATUS_PENDING]);
@@ -108,8 +108,8 @@ class FinanceWorkflowTest extends TestCase
         $this->actingAs($finance)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSeeText('2 catatan')
-            ->assertSeeText('1 pengeluaran · 1 aktivitas alat');
+            ->assertSeeText('1 catatan')
+            ->assertSeeText('1 pengeluaran · 0 aktivitas alat');
     }
 
     public function test_operator_dashboard_keeps_secondary_actions_and_recent_data_in_disclosures(): void
@@ -122,7 +122,7 @@ class FinanceWorkflowTest extends TestCase
             ->assertSee('data-dashboard-mobile-collapse', false)
             ->assertSeeText('Catat muat-bongkar')
             ->assertSeeText('Aksi lainnya')
-            ->assertSeeText('Catat pesanan')
+            ->assertSeeText('Pesanan pelanggan')
             ->assertSeeText('Catat aktivitas')
             ->assertSeeInOrder([
                 '<div class="dashboard-actions">',
@@ -633,9 +633,10 @@ class FinanceWorkflowTest extends TestCase
 
         $workLog->refresh();
         $this->assertSame('17:00:00', $workLog->end_time);
-        $this->assertSame(WorkLog::STATUS_PENDING, $workLog->status);
+        $this->assertSame(WorkLog::STATUS_APPROVED, $workLog->status);
         $this->assertTrue(Storage::disk('local')->exists($workLog->evidence_path));
         $this->assertSame(1, $finance->notifications()->count());
+        $this->assertSame(WorkLog::STATUS_APPROVED, $finance->notifications()->sole()->data['status']);
 
         $this->post(route('work-logs.finish.store', $workLog), [
             'evidence' => UploadedFile::fake()->image('duplicate.png'),

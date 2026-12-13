@@ -46,6 +46,10 @@
         @endif
     </section>
 
+    @unless ($canViewFinancials)
+        <p class="form-hint">Status DP: {{ $canStartDelivery ? 'terpenuhi' : 'belum terpenuhi' }}. Keuangan mengelola nominal harga dan pembayaran.</p>
+    @endunless
+
     <section class="panel">
         <div class="panel-heading">
             <div>

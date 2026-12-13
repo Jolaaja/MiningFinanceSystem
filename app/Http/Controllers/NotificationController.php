@@ -39,7 +39,16 @@ class NotificationController extends Controller
                 ->whereNull('read_at')
                 ->where(function (Builder $query): void {
                     $query
-                        ->whereJsonContains('data->status', 'pending')
+                        ->where(function (Builder $pendingQuery): void {
+                            $pendingQuery
+                                ->whereJsonContains('data->status', 'pending')
+                                ->where(function (Builder $subjectQuery): void {
+                                    $subjectQuery
+                                        ->whereJsonContains('data->subject', 'expense')
+                                        ->orWhereJsonContains('data->subject', 'fund_request')
+                                        ->orWhereJsonContains('data->subject', 'other_income');
+                                });
+                        })
                         ->orWhereJsonContains('data->status', FundRequest::STATUS_SETTLEMENT_SUBMITTED);
                 })
                 ->count()

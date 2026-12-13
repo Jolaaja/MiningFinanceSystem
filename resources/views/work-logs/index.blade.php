@@ -7,7 +7,7 @@
     <div class="page-intro page-intro-between">
         <p class="muted">
             @if (auth()->user()->role === 'operator')
-                Waktu mulai dan selesai aktivitas dicatat otomatis dari server.
+                Aktivitas disetujui otomatis saat shift selesai. Catatan lama yang masih menunggu perlu dikonfirmasi di sini.
             @else
                 Riwayat jam operasi, Manager Lapangan, dan dokumentasi unit.
             @endif
@@ -104,10 +104,7 @@
                                     @if ($canReview && $log->status === 'pending')
                                         <form method="POST" action="{{ route('work-logs.review', $log) }}" class="review-form">
                                             @csrf
-                                            <label class="sr-only" for="work-log-review-note-{{ $log->id }}">Catatan penolakan (wajib jika menolak)</label>
-                                            <input id="work-log-review-note-{{ $log->id }}" name="review_note" maxlength="1000" placeholder="Catatan penolakan (wajib jika menolak)">
-                                            <button class="button button-small button-primary" name="status" value="approved">Setujui</button>
-                                            <button class="button button-small button-danger" name="status" value="rejected">Tolak</button>
+                                            <button class="button button-small button-primary" name="status" value="approved">Konfirmasi aktivitas lama</button>
                                         </form>
                                     @endif
                                 </div>

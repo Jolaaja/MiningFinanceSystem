@@ -82,6 +82,11 @@ class User extends Authenticatable
 
     public function canViewDeliveryOrders(): bool
     {
+        return in_array($this->role, ['finance', 'operator'], true);
+    }
+
+    public function canManageFieldAssets(): bool
+    {
         return $this->role === 'operator';
     }
 }

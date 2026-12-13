@@ -120,7 +120,7 @@ class SubmissionResubmissionTest extends TestCase
         Storage::disk('local')->assertExists($newExpense->evidence_path);
     }
 
-    public function test_operator_can_resubmit_a_rejected_work_log_as_a_new_pending_record(): void
+    public function test_operator_can_resubmit_and_confirm_a_rejected_work_log(): void
     {
         Storage::fake('local');
         $this->freezeTime();
@@ -160,7 +160,14 @@ class SubmissionResubmissionTest extends TestCase
         $this->assertTrue($newWorkLog->endsNextDay());
         $this->assertTrue(Storage::disk('local')->exists($newWorkLog->evidence_path));
         $this->assertSame(600, $newWorkLog->durationMinutes());
-        $this->assertSame(1, $finance->notifications()->count());
+        $this->assertSame(0, $finance->notifications()->count());
+
+        $this->post(route('work-logs.review', $newWorkLog), [
+            'status' => WorkLog::STATUS_APPROVED,
+        ])->assertRedirect(route('work-logs.index'));
+
+        $this->assertSame(WorkLog::STATUS_APPROVED, $newWorkLog->fresh()->status);
+        $this->assertSame(WorkLog::STATUS_APPROVED, $finance->notifications()->sole()->data['status']);
 
         $this->get(route('work-logs.resubmit', $workLog))->assertStatus(409);
         $this->assertDatabaseCount('work_logs', 2);

@@ -16,17 +16,16 @@
                 <p>DP untuk {{ number_format($ordersAwaitingDepositCount, 0, ',', '.') }} pesanan belum terpenuhi. Catat penerimaan DP dan foto buktinya pada rincian pesanan sebelum memulai perjalanan.</p>
                 <a class="button button-secondary" href="{{ route('delivery-orders.index') }}">Periksa pesanan dan DP</a>
             @else
-                <p>Pesanan perlu dicatat terlebih dahulu sebelum perjalanan muat-bongkar dapat dilaporkan.</p>
+                <p>Hubungi Keuangan untuk menyiapkan pesanan pelanggan sebelum perjalanan muat-bongkar dilaporkan.</p>
             @endif
-            @can('manage-delivery-orders')
-                <a class="button button-primary" href="{{ route('delivery-orders.create') }}">Catat pesanan</a>
-            @endcan
+            <a class="button button-secondary" href="{{ route('delivery-orders.index') }}">Periksa pesanan pelanggan</a>
         </div>
     @elseif ($vehicles->isEmpty())
         <div class="panel empty-state">
             <span>🚚</span>
             <strong>Belum ada kendaraan aktif</strong>
-            <p>Minta Keuangan menambahkan atau mengaktifkan kendaraan sebelum mencatat perjalanan.</p>
+            <p>Tambahkan atau aktifkan kendaraan di menu Kendaraan sebelum mencatat perjalanan.</p>
+            <a class="button button-secondary" href="{{ route('vehicles.index') }}">Kelola kendaraan</a>
         </div>
     @else
         <section class="panel form-panel">
@@ -67,7 +66,7 @@
                                 </option>
                             @endforeach
                         </select>
-                        <small class="form-hint">Jenis dan nomor kendaraan diambil dari daftar Keuangan.</small>
+                        <small class="form-hint">Jenis dan nomor kendaraan diambil dari daftar yang dikelola Manager Lapangan.</small>
                         @error('vehicle_id')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                     <div class="field">

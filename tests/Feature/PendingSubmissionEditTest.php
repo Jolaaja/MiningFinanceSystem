@@ -141,9 +141,7 @@ class PendingSubmissionEditTest extends TestCase
         $this->assertSame('12:00', $audit->changes['end_time']['new']);
         $this->assertSame('Keterangan yang diperbarui', $audit->changes['description']['new']);
 
-        $notification = $finance->notifications()->sole();
-        $this->assertSame(WorkLog::STATUS_PENDING, $notification->data['status']);
-        $this->assertSame('Aktivitas alat diperbarui, perlu ditinjau', $notification->data['title']);
+        $this->assertSame(0, $finance->notifications()->count());
 
         $replacementEvidencePath = $workLog->evidence_path;
         $this->put(route('work-logs.update', $workLog), [

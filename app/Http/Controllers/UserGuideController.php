@@ -18,8 +18,8 @@ class UserGuideController extends Controller
             'operator' => [
                 'roleLabel' => 'Manager Lapangan',
                 'roleAvatar' => '🚜',
-                'intro' => 'Kelola pesanan, pembayaran pelanggan, pemasukan lain, dan kegiatan lapangan dari ponsel. Setiap penerimaan uang wajib disertai foto bukti transfer atau kuitansi/serah-terima tunai. Tanggal aktivitas dan awal perjalanan mengikuti tanggal server. Setiap perjalanan kendaraan dicatat tersendiri beserta sopirnya.',
-                'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Foto aktivitas wajib dikirim saat shift diselesaikan. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Jika foto perjalanan salah, Manager Lapangan yang membuat catatan dapat menggantinya hanya pada tanggal pertama foto tersebut diunggah. Tanggal batas penggantian ditampilkan di bawah foto; setelah tanggal itu tombol penggantian tidak tersedia. Shift aktivitas yang sudah dimulai dapat diselesaikan setelah tengah malam tanpa mengubah tanggal mulai. Tahap tiba dan bongkar juga boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Jenis dan nomor kendaraan dipilih dari daftar yang dikelola Keuangan; jika kendaraan belum tersedia, minta Keuangan menambahkan atau mengaktifkannya. Untuk kebutuhan dana mendadak seperti ban bocor, sopir/operator menghubungi Manager Lapangan; Manager mengajukan dana ke Keuangan dan mengisi nama pelapor serta kendaraan terkait. Jika pengeluaran atau aktivitas masih menunggu, ubah pada tanggal pencatatan. Jika ditolak, baca catatan Keuangan dan ajukan ulang paling banyak satu kali pada tanggal pencatatan dengan bukti foto baru. Pemasukan lain yang ditolak tidak dapat diedit: buat catatan baru dan sebutkan nomor PM sebelumnya pada keterangannya. Permintaan dana yang ditolak juga tidak dapat dikirim ulang pada catatan yang sama; buat pengajuan baru dengan nomor PG baru dan rujuk nomor PG sebelumnya.',
+                'intro' => 'Kelola kendaraan, unit alat berat, dan kegiatan lapangan. Keuangan menyiapkan pesanan pelanggan, harga, uang muka, serta pembayaran; Manager memilih pesanan yang siap dijalankan lalu mencatat perjalanan dan aktivitas unit. Tanggal aktivitas dan perjalanan mengikuti tanggal server.',
+                'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Aktivitas alat otomatis disetujui saat shift diselesaikan dan hour meter unit langsung diperbarui. Foto aktivitas wajib dikirim saat shift diselesaikan. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Jika foto perjalanan salah, Manager Lapangan yang membuat catatan dapat menggantinya hanya pada tanggal pertama foto tersebut diunggah. Tanggal batas penggantian ditampilkan di bawah foto; setelah tanggal itu tombol penggantian tidak tersedia. Shift aktivitas yang sudah dimulai dapat diselesaikan setelah tengah malam tanpa mengubah tanggal mulai. Tahap tiba dan bongkar juga boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Manager Lapangan mendaftarkan dan mengaktifkan kendaraan serta unit dari menu masing-masing. Untuk kebutuhan dana mendadak seperti ban bocor, sopir/operator menghubungi Manager Lapangan; Manager mengajukan dana ke Keuangan dan mengisi nama pelapor serta kendaraan terkait. Jika catatan lama masih menunggu, periksa lalu konfirmasikan di daftar aktivitas. Jika pengeluaran ditolak, baca catatan Keuangan dan ajukan ulang paling banyak satu kali pada tanggal pencatatan dengan bukti foto baru. Pemasukan lain yang ditolak tidak dapat diedit: buat catatan baru dan sebutkan nomor PM sebelumnya pada keterangannya. Permintaan dana yang ditolak juga tidak dapat dikirim ulang pada catatan yang sama; buat pengajuan baru dengan nomor PG baru dan rujuk nomor PG sebelumnya.',
                 'steps' => [
                     [
                         'icon' => '⏱️',
@@ -28,6 +28,15 @@ class UserGuideController extends Controller
                         'links' => [
                             ['label' => 'Catat aktivitas', 'url' => route('work-logs.create')],
                             ['label' => 'Lihat riwayat saya', 'url' => route('work-logs.index')],
+                        ],
+                    ],
+                    [
+                        'icon' => '🚜',
+                        'title' => 'Kelola kendaraan dan unit',
+                        'description' => 'Daftarkan kendaraan dan unit alat berat sebelum dipakai di lapangan. Perbarui data yang berubah dan nonaktifkan aset yang tidak lagi digunakan agar riwayat perjalanan dan aktivitas tetap tersimpan.',
+                        'links' => [
+                            ['label' => 'Kendaraan', 'url' => route('vehicles.index')],
+                            ['label' => 'Data unit', 'url' => route('equipment.index')],
                         ],
                     ],
                     [
@@ -41,10 +50,9 @@ class UserGuideController extends Controller
                     ],
                     [
                         'icon' => '📦',
-                        'title' => 'Kelola pesanan pelanggan',
-                        'description' => 'Buat pesanan dengan data pelanggan, material, jumlah, harga, persentase DP, dan dasar jumlah yang ditagihkan. Buka rincian pesanan untuk mencatat setiap penerimaan DP atau pembayaran, satu transaksi per penerimaan dengan foto bukti. Sistem menahan pencatatan perjalanan sampai DP terpenuhi. Setelah perjalanan selesai, pembayaran berikutnya dibatasi oleh nilai perjalanan yang sudah ditagihkan. Uang muka yang belum tertutup perjalanan tetap tercatat sebagai kas, bukan penjualan.',
+                        'title' => 'Pilih pesanan pelanggan untuk perjalanan',
+                        'description' => 'Lihat pesanan yang disiapkan Keuangan dan pilih pesanan yang siap dikirim. Anda dapat melihat jumlah dan sisa pesanan serta status kelayakan DP, tanpa melihat harga atau nominal pembayaran. Sistem hanya mengizinkan perjalanan dimulai jika DP sudah terpenuhi.',
                         'links' => [
-                            ['label' => 'Buat pesanan', 'url' => route('delivery-orders.create')],
                             ['label' => 'Lihat pesanan', 'url' => route('delivery-orders.index')],
                         ],
                     ],
@@ -60,7 +68,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '🚚',
                         'title' => 'Laporkan muat-bongkar',
-                        'description' => 'Buat satu catatan untuk setiap kendaraan/perjalanan, termasuk bila beberapa kendaraan berangkat pada hari yang sama. Pilih pesanan yang DP-nya sudah terpenuhi, kendaraan terdaftar, dan nama sopir/operator; jenis serta nomor kendaraan terisi dari daftar Keuangan, sedangkan akun Manager Lapangan tetap tercatat sebagai penginput. Jika kendaraan belum tersedia, minta Keuangan menambahkan atau mengaktifkannya. Tanggal mulai ditetapkan otomatis. Saat mulai, kirim foto tiket dan muatan sebelum berangkat. Setelah muatan diterima, unggah foto saat tiba dan setelah serah-terima dalam satu formulir, lalu selesaikan perjalanan. Dasar jumlah tagihan mengikuti pesanan: jumlah bongkar diterima, jumlah muatan keluar, atau jumlah yang Anda konfirmasi manual. Jika salah mengunggah foto, buka catatan perjalanan dan pilih foto pengganti pada tanggal pertama foto tersebut diunggah; tanggal batasnya terlihat di bawah foto. Setelah perjalanan selesai, pemasukan dihitung dan Keuangan menerima notifikasi; Keuangan melihat bukti tetapi tidak menyetujui perjalanan.',
+                        'description' => 'Buat satu catatan untuk setiap kendaraan/perjalanan, termasuk bila beberapa kendaraan berangkat pada hari yang sama. Pilih pesanan yang DP-nya sudah terpenuhi, kendaraan terdaftar, dan nama sopir/operator. Tanggal mulai ditetapkan otomatis. Saat mulai, kirim foto tiket dan muatan sebelum berangkat. Setelah muatan diterima, unggah foto saat tiba dan setelah serah-terima dalam satu formulir, lalu selesaikan perjalanan. Dasar jumlah tagihan mengikuti pesanan: jumlah bongkar diterima, jumlah muatan keluar, atau jumlah yang Anda konfirmasi manual. Jika salah mengunggah foto, buka catatan perjalanan dan pilih foto pengganti pada tanggal pertama foto tersebut diunggah; tanggal batasnya terlihat di bawah foto. Setelah perjalanan selesai, Keuangan dapat melihat detail dan bukti; harga dan pembayaran pelanggan tetap dikelola Keuangan.',
                         'links' => [
                             ['label' => 'Catat perjalanan', 'url' => route('deliveries.create')],
                             ['label' => 'Lihat perjalanan', 'url' => route('deliveries.index')],
@@ -93,9 +101,18 @@ class UserGuideController extends Controller
             'finance' => [
                 'roleLabel' => 'Keuangan',
                 'roleAvatar' => '💼',
-                'intro' => 'Catat pengeluaran operasional, kelola akun pengguna, dan tinjau pengajuan keuangan. Keuangan dapat meninjau pengeluaran yang dicatat oleh akun Keuangan sendiri. Pesanan serta pembayaran pelanggan dikelola Manager Lapangan; setiap transaksi wajib disertai foto bukti. Pemasukan di luar pesanan juga harus ditinjau sebelum masuk laporan kas.',
-                'notice' => 'Lihat foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah serah-terima beserta waktu penerimaan yang dicatat server. Rincian nilai perjalanan tampil setelah catatan disetujui; pembayaran aktual memiliki bukti foto tersendiri. Jika foto perjalanan diganti oleh pengunggah awal pada tanggal pertama foto itu diunggah, waktu dan nama pengunggah terbaru akan diperbarui otomatis. Keuangan tidak mengubah atau menyetujui catatan perjalanan. Foto bukti wajib disimpan saat mencatat pembayaran pengeluaran dan pencairan dana, baik transfer maupun tunai. Pengembalian sisa di atas Rp0 juga wajib memiliki foto bukti; pengembalian Rp0 dikecualikan. Pengajuan pengeluaran Direktur tersedia melalui bagian dan filter khusus pada halaman Pengeluaran. Saat meminta perbaikan pengajuan lain, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
+                'intro' => 'Kelola pesanan pelanggan, harga, DP dan pembayaran. Tinjau pengajuan keuangan, catat pengeluaran serta penerimaan pelanggan, dan pantau laporan usaha. Manager Lapangan mengelola kendaraan, unit, serta kegiatan operasional.',
+                'notice' => 'Aktivitas alat otomatis disetujui setelah Manager menyelesaikan shift, dan hour meter langsung diperbarui. Keuangan dapat membaca detail aktivitas dan bukti foto, tetapi tidak mengubah atau menyetujuinya. Lihat foto tiket/surat jalan, muatan sebelum berangkat, saat tiba, dan setelah serah-terima beserta waktu penerimaan yang dicatat server. Pembayaran pelanggan memiliki bukti foto tersendiri. Jika foto perjalanan diganti oleh pengunggah awal pada tanggal pertama foto itu diunggah, waktu dan nama pengunggah terbaru akan diperbarui otomatis. Foto bukti wajib disimpan saat mencatat pembayaran pengeluaran dan pencairan dana, baik transfer maupun tunai. Pengembalian sisa di atas Rp0 juga wajib memiliki foto bukti; pengembalian Rp0 dikecualikan. Pengajuan pengeluaran Direktur tersedia melalui bagian dan filter khusus pada halaman Pengeluaran. Saat meminta perbaikan pengajuan lain, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
                 'steps' => [
+                    [
+                        'icon' => '📦',
+                        'title' => 'Kelola pesanan dan pembayaran pelanggan',
+                        'description' => 'Catat pesanan pelanggan beserta material, jumlah, harga, persentase DP, dan dasar pengakuan nilai perjalanan. Pada rincian pesanan, catat setiap penerimaan DP atau pembayaran sebagai transaksi terpisah dan unggah foto bukti. Sistem menahan perjalanan sampai DP terpenuhi; pembayaran berikutnya dibatasi oleh nilai perjalanan yang sudah diselesaikan. Manager Lapangan hanya melihat status kelayakan DP, bukan nominal uang.',
+                        'links' => [
+                            ['label' => 'Buat pesanan', 'url' => route('delivery-orders.create')],
+                            ['label' => 'Lihat pesanan', 'url' => route('delivery-orders.index')],
+                        ],
+                    ],
                     [
                         'icon' => '🧾',
                         'title' => 'Catat pengeluaran operasional',
@@ -108,7 +125,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '🔎',
                         'title' => 'Periksa pengajuan yang masuk',
-                        'description' => 'Tinjau aktivitas alat dan pengeluaran operasional: cocokkan angka hour meter, data, dan bukti, lalu setujui atau minta perbaikan dengan catatan yang jelas. Pada menu Muat-bongkar, Keuangan hanya melihat foto bukti dan waktu penerimaannya; rincian pesanan, jumlah, dan penyelesaian perjalanan menjadi tanggung jawab Manager Lapangan.',
+                        'description' => 'Tinjau pengeluaran operasional dan permintaan dana. Untuk aktivitas alat dan perjalanan, Keuangan hanya membaca rincian serta foto bukti; Manager Lapangan bertanggung jawab atas data dan penyelesaian operasional. Aktivitas alat yang selesai sudah otomatis disetujui dan hour meter diperbarui.',
                         'links' => [
                             ['label' => 'Pengeluaran', 'url' => route('expenses.index')],
                             ['label' => 'Aktivitas alat', 'url' => route('work-logs.index')],
@@ -149,11 +166,9 @@ class UserGuideController extends Controller
                     ],
                     [
                         'icon' => '🛠️',
-                        'title' => 'Jaga data operasional',
-                        'description' => 'Perbarui data kendaraan, unit, kategori biaya, dan anggaran bulanan. Daftar kendaraan aktif akan tersedia bagi Manager Lapangan saat mencatat perjalanan; nonaktifkan kendaraan lama agar riwayat tetap utuh. Untuk banyak unit baru, unduh template CSV dari Data unit, unggah, periksa pratinjau, lalu konfirmasi import. Kode duplikat ditolak dan data lama tidak ditimpa.',
+                        'title' => 'Kelola kategori biaya dan anggaran',
+                        'description' => 'Perbarui kategori biaya dan anggaran bulanan. Kendaraan dan unit dikelola Manager Lapangan. Kode kategori duplikat ditolak dan transaksi lama tetap tercatat pada riwayat.',
                         'links' => [
-                            ['label' => 'Kendaraan', 'url' => route('vehicles.index')],
-                            ['label' => 'Data unit', 'url' => route('equipment.index')],
                             ['label' => 'Kategori biaya', 'url' => route('expense-categories.index')],
                             ['label' => 'Anggaran', 'url' => route('budgets.index')],
                         ],
