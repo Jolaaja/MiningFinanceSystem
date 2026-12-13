@@ -27,54 +27,54 @@
             <div class="sidebar-label">NAVIGASI</div>
             <nav class="main-nav {{ auth()->user()->role === 'finance' ? 'finance-nav' : '' }} {{ auth()->user()->role === 'operator' ? 'operational-nav' : '' }}" id="primary-navigation" aria-label="Navigasi utama">
                 @if (auth()->user()->role === 'finance')
-                    <div class="nav-section-label">STRUKTUR MENU UTAMA APLIKASI</div>
+                    <div class="nav-section-label">MENU UTAMA</div>
                     <a class="finance-nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}" aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}" href="{{ route('dashboard') }}">
-                        <span class="finance-nav-index">01</span>
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>
                         <span class="finance-nav-copy"><strong>Dashboard Finance</strong><small>Ringkasan kondisi keuangan</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('customer-invoices.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('customer-invoices.*') ? 'page' : 'false' }}" href="{{ route('customer-invoices.index') }}">
-                        <span class="finance-nav-index">02</span>
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.4-2.2-2.5-5-2.5S7 6.1 7 7.5 9.2 10 12 10s5 1.1 5 2.5S14.8 15 12 15s-5 1.1-5 2.5S9.2 20 12 20s5-1.1 5-2.5"/></svg></span>
                         <span class="finance-nav-copy"><strong>Pemasukan</strong><small>Pendapatan, invoice dan pembayaran</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('delivery-orders.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('delivery-orders.*') ? 'page' : 'false' }}" href="{{ route('delivery-orders.index') }}">
-                        <span class="finance-nav-index">03</span>
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/><path d="M8 9h8M8 13h5"/></svg></span>
                         <span class="finance-nav-copy"><strong>Piutang Customer</strong><small>Tagihan belum lunas</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('expenses.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}" href="{{ route('expenses.index') }}">
-                        <span class="finance-nav-index">04</span>
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/></svg></span>
                         <span class="finance-nav-copy"><strong>Pengeluaran</strong><small>Seluruh biaya operasional</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('fund-requests.*') && request('lpj_month') === null ? 'active' : '' }}" aria-current="{{ request()->routeIs('fund-requests.*') && request('lpj_month') === null ? 'page' : 'false' }}" href="{{ route('fund-requests.index') }}">
-                        <span class="finance-nav-index">05</span>
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4z"/><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7"/><path d="M8 12h8m-8 3h5"/></svg></span>
                         <span class="finance-nav-copy"><strong>Pengajuan Dana</strong><small>Permintaan dan approval dana</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('fund-requests.*') && request('lpj_month') !== null ? 'active' : '' }}" aria-current="{{ request()->routeIs('fund-requests.*') && request('lpj_month') !== null ? 'page' : 'false' }}" href="{{ route('fund-requests.index', ['lpj_month' => now()->format('Y-m')]) }}">
-                        <span class="finance-nav-index">06</span>
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6m-6 4h3"/></svg></span>
                         <span class="finance-nav-copy"><strong>LPJ</strong><small>Pertanggungjawaban dana</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('reports.*') && request('section') === 'ledger' ? 'active' : '' }}" aria-current="{{ request()->routeIs('reports.*') && request('section') === 'ledger' ? 'page' : 'false' }}" href="{{ route('reports.index', ['section' => 'ledger']) }}">
-                        <span class="finance-nav-index">07</span>
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></span>
                         <span class="finance-nav-copy"><strong>Buku Kas</strong><small>Mutasi rekening dan kas tunai</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('finance-master.*') || request()->routeIs('employees.*') || request()->routeIs('expense-categories.*') || request()->routeIs('budgets.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('finance-master.*') || request()->routeIs('employees.*') || request()->routeIs('expense-categories.*') || request()->routeIs('budgets.*') ? 'page' : 'false' }}" href="{{ route('finance-master.index') }}">
-                        <span class="finance-nav-index">08</span>
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1z"/><path d="M17 8h4m-2-2v4"/></svg></span>
                         <span class="finance-nav-copy"><strong>Data Master</strong><small>Pesanan, karyawan, kategori dan anggaran</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('reports.*') && request('section') !== 'ledger' ? 'active' : '' }}" aria-current="{{ request()->routeIs('reports.*') && request('section') !== 'ledger' ? 'page' : 'false' }}" href="{{ route('reports.index', ['section' => 'report']) }}">
-                        <span class="finance-nav-index">09</span>
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19.5h16M6.5 16V10m5.5 6V5m5.5 11v-4"/></svg></span>
                         <span class="finance-nav-copy"><strong>Laporan Keuangan</strong><small>Rekap dan analisis keuangan</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('users.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('users.*') ? 'page' : 'false' }}" href="{{ route('users.index') }}">
-                        <span class="finance-nav-index">10</span>
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.1 2.1-.06-.06A1.7 1.7 0 0 0 15.75 18.64a1.7 1.7 0 0 0-1.03 1.55V20.3h-3v-.11a1.7 1.7 0 0 0-1.03-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06-2.1-2.1.06-.06A1.7 1.7 0 0 0 7.05 15a1.7 1.7 0 0 0-1.55-1.03H5.4v-3h.11A1.7 1.7 0 0 0 7.05 9.94a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.1-2.1.06.06A1.7 1.7 0 0 0 10.69 6.3a1.7 1.7 0 0 0 1.03-1.55V4.64h3v.11a1.7 1.7 0 0 0 1.03 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.1 2.1-.06.06A1.7 1.7 0 0 0 18.95 9.94a1.7 1.7 0 0 0 1.55 1.03h.11v3h-.11A1.7 1.7 0 0 0 19.4 15z"/></svg></span>
                         <span class="finance-nav-copy"><strong>Pengaturan</strong><small>Pengguna dan akses akun</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>

@@ -115,6 +115,8 @@ class FinanceWorkflowTest extends TestCase
             ->assertSeeText('Piutang Customer')
             ->assertSeeText('Buku Kas')
             ->assertSeeText('Laporan Keuangan')
+            ->assertSeeText('MENU UTAMA')
+            ->assertDontSeeText('STRUKTUR MENU UTAMA APLIKASI')
             ->assertSee(route('finance-master.index'))
             ->assertSeeText('1 aktivitas perlu ditindaklanjuti')
             ->assertSeeText('1 pengajuan menunggu approval');

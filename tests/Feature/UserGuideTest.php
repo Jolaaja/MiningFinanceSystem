@@ -30,7 +30,7 @@ class UserGuideTest extends TestCase
                 ->assertSee('Langkah singkat sesuai peran Anda');
 
             if ($role === 'finance') {
-                $response->assertSee('STRUKTUR MENU UTAMA APLIKASI');
+                $response->assertSee('MENU UTAMA');
             } else {
                 $response->assertSee('BIAYA DAN DANA');
             }
