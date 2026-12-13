@@ -11,10 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('customer_invoices', function (Blueprint $table) {
-            Schema::table('customer_invoices', function (Blueprint $table): void {
-                $table->string('recipient_label', 32)->default('tagihan_untuk');
-            });
+        Schema::table('customer_invoices', function (Blueprint $table): void {
+            $table->string('recipient_label', 32)->default('tagihan_untuk');
         });
     }
 
@@ -23,10 +21,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('customer_invoices', function (Blueprint $table) {
-            Schema::table('customer_invoices', function (Blueprint $table): void {
-                $table->dropColumn('recipient_label');
-            });
+        Schema::table('customer_invoices', function (Blueprint $table): void {
+            $table->dropColumn('recipient_label');
         });
     }
 };
