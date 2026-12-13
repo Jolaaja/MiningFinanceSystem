@@ -106,11 +106,7 @@ class DeliveryOrderPaymentController extends Controller
     {
         $evidencePath = $payment->payment_evidence_path;
         abort_if($evidencePath === null, 404);
-        abort_unless(
-            $request->user()->can('manage-customer-payments')
-            || $request->user()->can('view-business-reports'),
-            404,
-        );
+        abort_unless($request->user()->can('manage-customer-payments'), 404);
         abort_unless(str_starts_with($evidencePath, 'delivery-order-payments/'.$payment->delivery_order_id.'/'), 404);
 
         $disk = Storage::disk('local');

@@ -108,8 +108,74 @@ class FinanceWorkflowTest extends TestCase
         $this->actingAs($finance)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSeeText('1 catatan')
-            ->assertSeeText('0 pendapatan perjalanan · 1 pengeluaran');
+            ->assertSeeText('Tinjau pendapatan')
+            ->assertDontSee(route('expenses.create'))
+            ->assertSeeText('Dashboard Finance')
+            ->assertSeeText('Pemasukan')
+            ->assertSeeText('Piutang Customer')
+            ->assertSeeText('Buku Kas')
+            ->assertSeeText('Laporan Keuangan')
+            ->assertSee(route('finance-master.index'))
+            ->assertSeeText('1 aktivitas perlu ditindaklanjuti')
+            ->assertSeeText('1 pengajuan menunggu approval');
+    }
+
+    public function test_finance_can_open_master_data_hub_and_other_roles_cannot(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($finance)
+            ->get(route('finance-master.index'))
+            ->assertOk()
+            ->assertSeeText('Pesanan customer')
+            ->assertSeeText('Data karyawan')
+            ->assertSeeText('Kategori biaya')
+            ->assertSeeText('Anggaran bulanan');
+
+        $this->actingAs($operator)
+            ->get(route('finance-master.index'))
+            ->assertForbidden();
+    }
+
+    public function test_finance_dashboard_filters_totals_by_day_week_month_and_custom_period(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        Expense::factory()->create([
+            'status' => Expense::STATUS_APPROVED,
+            'expense_date' => today()->toDateString(),
+            'amount' => 100000,
+        ]);
+        Expense::factory()->create([
+            'status' => Expense::STATUS_APPROVED,
+            'expense_date' => today()->subDay()->toDateString(),
+            'amount' => 200000,
+        ]);
+        $this->assertDatabaseHas('expenses', [
+            'expense_date' => today()->startOfDay()->format('Y-m-d H:i:s'),
+            'status' => Expense::STATUS_APPROVED,
+            'amount' => 100000,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('dashboard', ['period' => 'day']))
+            ->assertOk()
+            ->assertViewHas('period', 'day')
+            ->assertViewHas('periodRangeLabel', today()->translatedFormat('d F Y'))
+            ->assertViewHas('approvedExpenseTotal', 100000);
+
+        $this->get(route('dashboard', [
+            'period' => 'custom',
+            'date_from' => today()->subDay()->toDateString(),
+            'date_to' => today()->toDateString(),
+        ]))
+            ->assertOk()
+            ->assertViewHas('period', 'custom')
+            ->assertViewHas('approvedExpenseTotal', 300000);
+
+        $this->get(route('dashboard', ['period' => 'invalid']))
+            ->assertSessionHasErrors('period');
     }
 
     public function test_operator_dashboard_keeps_secondary_actions_and_recent_data_in_disclosures(): void
@@ -353,6 +419,21 @@ class FinanceWorkflowTest extends TestCase
 
         $this->assertSame(Expense::STATUS_APPROVED, $expense->fresh()->status);
         $this->get(route('users.index'))->assertOk();
+    }
+
+    public function test_finance_cannot_submit_expenses(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->get(route('expenses.create'))
+            ->assertForbidden();
+
+        $this->actingAs($finance)
+            ->post(route('expenses.store'))
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('expenses', 0);
     }
 
     public function test_invalid_status_filters_are_rejected_on_expense_and_work_log_lists(): void

@@ -70,15 +70,23 @@ class DeliveryController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+        $statusOptions = [
+            Delivery::STATUS_PENDING => 'Menunggu penyelesaian lama',
+            Delivery::STATUS_AWAITING_REVIEW => 'Menunggu verifikasi Keuangan',
+            Delivery::STATUS_APPROVED => 'Pendapatan disetujui',
+            Delivery::STATUS_REJECTED => 'Perlu diperbaiki',
+        ];
+
+        if (! $user->canReviewFinance()) {
+            $statusOptions = [
+                Delivery::STATUS_IN_PROGRESS => 'Dalam perjalanan',
+                ...$statusOptions,
+            ];
+        }
+
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', Rule::in([
-                Delivery::STATUS_IN_PROGRESS,
-                Delivery::STATUS_PENDING,
-                Delivery::STATUS_AWAITING_REVIEW,
-                Delivery::STATUS_APPROVED,
-                Delivery::STATUS_REJECTED,
-            ])],
+            'status' => ['nullable', Rule::in(array_keys($statusOptions))],
         ]);
         $search = trim($filters['q'] ?? '');
         $canViewAll = $user->canViewAllOperations();
@@ -117,6 +125,7 @@ class DeliveryController extends Controller
             'deliveries' => $deliveries,
             'filters' => $filters,
             'canReview' => $user->canReviewFinance(),
+            'statusOptions' => $statusOptions,
         ]);
     }
 

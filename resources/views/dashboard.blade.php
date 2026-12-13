@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Ringkasan')
-@section('heading', 'Ringkasan operasional')
+@section('title', auth()->user()->role === 'finance' ? 'Dashboard Finance' : 'Ringkasan')
+@section('heading', auth()->user()->role === 'finance' ? 'Dashboard Finance' : 'Ringkasan operasional')
 
 @section('content')
     <section class="welcome-row">
@@ -16,7 +16,7 @@
                 @elseif ($canViewBusinessReports && ! $canReview)
                     Pantau catatan lapangan dan perkembangan usaha tanpa perlu memeriksa langsung.
                 @elseif ($canReview)
-                    Verifikasi pendapatan perjalanan, catat pembayaran pelanggan, dan pantau laporan serta bukti operasional.
+                    Kondisi keuangan usaha ditampilkan per periode. Verifikasi pendapatan, catat pembayaran, dan pantau bukti operasional.
                 @else
                     Kelola pesanan, kendaraan dan unit, lalu catat perjalanan serta aktivitas lapangan.
                 @endif
@@ -26,6 +26,8 @@
         <div class="dashboard-actions">
             @can('submit-deliveries')
                 <a class="button button-primary dashboard-primary-action" href="{{ route('deliveries.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg>Catat muat-bongkar</a>
+            @elseif ($canReview)
+                <a class="button button-primary dashboard-primary-action" href="{{ route('deliveries.index') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h8M8 17h4"/></svg>Tinjau pendapatan</a>
             @else
                 <a class="button button-primary dashboard-primary-action" href="{{ route('expenses.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6"/></svg>{{ auth()->user()->role === 'owner' ? 'Catat pengeluaran Direktur' : 'Catat pengeluaran' }}</a>
             @endcan
@@ -58,16 +60,74 @@
         </div>
     </section>
 
+    @if ($canReview)
+        <section class="panel finance-period-filter" aria-labelledby="finance-period-heading">
+            <div class="finance-period-heading">
+                <div>
+                    <h3 id="finance-period-heading">Periode ringkasan</h3>
+                    <p class="muted">{{ $periodRangeLabel }}</p>
+                </div>
+                <div class="period-filter-links" aria-label="Pilih periode dashboard">
+                    <a class="period-filter-link {{ $period === 'day' ? 'active' : '' }}" href="{{ route('dashboard', ['period' => 'day']) }}" @if ($period === 'day') aria-current="page" @endif>Hari ini</a>
+                    <a class="period-filter-link {{ $period === 'week' ? 'active' : '' }}" href="{{ route('dashboard', ['period' => 'week']) }}" @if ($period === 'week') aria-current="page" @endif>Minggu ini</a>
+                    <a class="period-filter-link {{ $period === 'month' ? 'active' : '' }}" href="{{ route('dashboard', ['period' => 'month']) }}" @if ($period === 'month') aria-current="page" @endif>Bulan ini</a>
+                    <details class="period-custom-filter" @if ($period === 'custom') open @endif>
+                        <summary class="period-filter-link {{ $period === 'custom' ? 'active' : '' }}">Periode khusus</summary>
+                        <form method="GET" action="{{ route('dashboard') }}" class="period-custom-form">
+                            <input type="hidden" name="period" value="custom">
+                            <label for="finance-date-from">Dari tanggal</label>
+                            <input id="finance-date-from" name="date_from" type="date" value="{{ $periodDateFrom }}" required>
+                            <label for="finance-date-to">Sampai tanggal</label>
+                            <input id="finance-date-to" name="date_to" type="date" value="{{ $periodDateTo }}" required>
+                            <button class="button button-secondary button-small" type="submit">Terapkan</button>
+                        </form>
+                    </details>
+                </div>
+            </div>
+        </section>
+    @endif
+
     <details class="dashboard-stats" open data-dashboard-mobile-collapse>
         <summary class="dashboard-disclosure-summary">
             <span class="dashboard-disclosure-copy">
                 <strong>Ringkasan cepat</strong>
-                <small>{{ number_format($pendingExpenseCount + ($canViewOperationalRecords ? $pendingWorkLogCount + $pendingDeliveryCount : 0) + $pendingDeliveryReviewCount, 0, ',', '.') }} catatan perlu ditindaklanjuti</small>
+                <small>
+                    @if ($canReview)
+                        {{ number_format($pendingApprovalCount + $pendingLpjCount + $unpaidInvoiceCount, 0, ',', '.') }} aktivitas perlu ditindaklanjuti
+                    @else
+                        {{ number_format($pendingExpenseCount + ($canViewOperationalRecords ? $pendingWorkLogCount + $pendingDeliveryCount : 0) + $pendingDeliveryReviewCount, 0, ',', '.') }} catatan perlu ditindaklanjuti
+                    @endif
+                </small>
             </span>
             <span class="dashboard-disclosure-chevron" aria-hidden="true">⌄</span>
         </summary>
         <section class="stat-grid" aria-label="Statistik ringkasan">
-        @if ($canViewBusinessReports)
+        @if ($canReview)
+            <article class="stat-card">
+                <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m5-14.5c0-1.4-2-2.5-5-2.5s-5 1.1-5 2.5 2 2.5 5 2.5 5 1.1 5 2.5-2 2.5-5 2.5-5 1.1-5 2.5 2 2.5 5 2.5 5-1.1 5-2.5"/></svg></div>
+                <div class="stat-label">Pendapatan perjalanan disetujui · {{ $periodShortLabel }}</div>
+                <div class="stat-value">Rp {{ number_format($approvedRevenueTotal, 0, ',', '.') }}</div>
+                <div class="stat-note">Nilai perjalanan yang sudah diverifikasi Keuangan</div>
+            </article>
+            <article class="stat-card">
+                <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6m-6 4h3"/></svg></div>
+                <div class="stat-label">Pengeluaran disetujui · {{ $periodShortLabel }}</div>
+                <div class="stat-value">Rp {{ number_format($approvedExpenseTotal, 0, ',', '.') }}</div>
+                <div class="stat-note">Biaya operasional yang telah disetujui</div>
+            </article>
+            <article class="stat-card">
+                <div class="stat-icon icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/><path d="M8 9h8M8 13h5"/></svg></div>
+                <div class="stat-label">Total piutang customer</div>
+                <div class="stat-value">Rp {{ number_format($outstandingReceivableTotal, 0, ',', '.') }}</div>
+                <div class="stat-note">Nilai tagihan belum tertutup dari pesanan aktif</div>
+            </article>
+            <article class="stat-card">
+                <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12v12"/><path d="m19 7-9 9-4-4-4 4"/><path d="M3 20h18"/></svg></div>
+                <div class="stat-label">Saldo kas &amp; bank · {{ $periodShortLabel }}</div>
+                <div class="stat-value">Rp {{ number_format($cashReceivedTotal, 0, ',', '.') }}</div>
+                <div class="stat-note">Pembayaran pelanggan, pemasukan lain, dan pengembalian sisa LPJ</div>
+            </article>
+        @elseif ($canViewBusinessReports)
             <article class="stat-card">
                 <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m5-14.5c0-1.4-2-2.5-5-2.5s-5 1.1-5 2.5 2 2.5 5 2.5 5 1.1 5 2.5-2 2.5-5 2.5-5 1.1-5 2.5 2 2.5 5 2.5 5-1.1 5-2.5"/></svg></div>
                 <div class="stat-label">Pendapatan perjalanan disetujui · bulan ini</div>
@@ -81,21 +141,30 @@
                 <div class="stat-note">Pembayaran pelanggan dan pengembalian sisa LPJ (Rp {{ number_format($fundReturnedTotal, 0, ',', '.') }})</div>
             </article>
         @endif
-        <article class="stat-card">
-            <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6m-6 4h3"/></svg></div>
-            <div class="stat-label">Pengeluaran disetujui · bulan ini</div>
-            <div class="stat-value">Rp {{ number_format($approvedExpenseTotal, 0, ',', '.') }}</div>
-            <div class="stat-note">Hanya transaksi yang telah disetujui</div>
-        </article>
+        @unless ($canReview)
+            <article class="stat-card">
+                <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6m-6 4h3"/></svg></div>
+                <div class="stat-label">Pengeluaran disetujui · bulan ini</div>
+                <div class="stat-value">Rp {{ number_format($approvedExpenseTotal, 0, ',', '.') }}</div>
+                <div class="stat-note">Hanya transaksi yang telah disetujui</div>
+            </article>
+        @endunless
         <article class="stat-card">
             <div class="stat-icon icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></div>
             <div class="stat-label">{{ $canReview ? 'Menunggu tinjauan' : ($canViewOperationalRecords ? 'Perlu ditindaklanjuti' : 'Menunggu pemeriksaan Keuangan') }}</div>
-            <div class="stat-value">{{ number_format($pendingExpenseCount + ($canViewOperationalRecords ? $pendingWorkLogCount + $pendingDeliveryCount : 0) + $pendingDeliveryReviewCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
+            <div class="stat-value">
+                @if ($canReview)
+                    {{ number_format($pendingApprovalCount + $pendingLpjCount + $unpaidInvoiceCount, 0, ',', '.') }}
+                @else
+                    {{ number_format($pendingExpenseCount + ($canViewOperationalRecords ? $pendingWorkLogCount + $pendingDeliveryCount : 0) + $pendingDeliveryReviewCount, 0, ',', '.') }}
+                @endif
+                <span class="stat-unit">catatan</span>
+            </div>
             <div class="stat-note">
                 @if (auth()->user()->role === 'owner')
                     {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran menunggu
                 @elseif ($canReview)
-                    {{ number_format($pendingDeliveryReviewCount, 0, ',', '.') }} pendapatan perjalanan · {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran
+                    {{ number_format($pendingApprovalCount, 0, ',', '.') }} pengajuan menunggu approval · {{ number_format($pendingLpjCount, 0, ',', '.') }} LPJ belum selesai · {{ number_format($unpaidInvoiceCount, 0, ',', '.') }} invoice belum lunas
                 @elseif ($canViewOperationalRecords)
                     {{ number_format($pendingDeliveryCount, 0, ',', '.') }} perjalanan belum selesai · {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat
                 @else

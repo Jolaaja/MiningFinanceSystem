@@ -13,6 +13,7 @@ use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\FinanceMasterController;
 use App\Http\Controllers\FundRequestController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperatorHistoryController;
@@ -113,12 +114,15 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     });
 
     Route::get('/pengeluaran', [ExpenseController::class, 'index'])->name('expenses.index');
-    Route::get('/pengeluaran/baru', [ExpenseController::class, 'create'])->name('expenses.create');
-    Route::post('/pengeluaran', [ExpenseController::class, 'store'])->name('expenses.store');
-    Route::get('/pengeluaran/{expense}/ubah', [ExpenseController::class, 'edit'])->name('expenses.edit');
-    Route::put('/pengeluaran/{expense}', [ExpenseController::class, 'updatePending'])->name('expenses.update');
-    Route::get('/pengeluaran/{expense}/ajukan-ulang', [ExpenseController::class, 'resubmit'])->name('expenses.resubmit');
-    Route::post('/pengeluaran/{expense}/ajukan-ulang', [ExpenseController::class, 'storeResubmission'])->name('expenses.resubmit.store');
+    Route::middleware('can:submit-expenses')->group(function (): void {
+        Route::get('/pengeluaran/baru', [ExpenseController::class, 'create'])->name('expenses.create');
+        Route::post('/pengeluaran', [ExpenseController::class, 'store'])->name('expenses.store');
+        Route::get('/pengeluaran/{expense}/ubah', [ExpenseController::class, 'edit'])->name('expenses.edit');
+        Route::put('/pengeluaran/{expense}', [ExpenseController::class, 'updatePending'])->name('expenses.update');
+        Route::get('/pengeluaran/{expense}/ajukan-ulang', [ExpenseController::class, 'resubmit'])->name('expenses.resubmit');
+        Route::post('/pengeluaran/{expense}/ajukan-ulang', [ExpenseController::class, 'storeResubmission'])
+            ->name('expenses.resubmit.store');
+    });
     Route::post('/pengeluaran/{expense}/tinjau', [ExpenseController::class, 'review'])
         ->middleware('can:review-finance')
         ->name('expenses.review');
@@ -261,6 +265,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         Route::get('/kategori-pengeluaran', [ExpenseCategoryController::class, 'index'])->name('expense-categories.index');
         Route::post('/kategori-pengeluaran', [ExpenseCategoryController::class, 'store'])->name('expense-categories.store');
         Route::patch('/kategori-pengeluaran/{expenseCategory}', [ExpenseCategoryController::class, 'update'])->name('expense-categories.update');
+        Route::get('/data-master', [FinanceMasterController::class, 'index'])->name('finance-master.index');
     });
 
     Route::middleware('can:manage-users')->group(function (): void {

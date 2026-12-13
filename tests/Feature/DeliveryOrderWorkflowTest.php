@@ -94,8 +94,9 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertSee('B 1234 XYZ')
             ->assertSee('Foto tiket timbang / surat jalan')
             ->assertSee('Foto muatan sebelum berangkat')
-            ->assertSee('Upload foto dari perangkat')
-            ->assertSee('upload file JPG, PNG, atau WebP maksimal 5 MB');
+            ->assertSee('Gunakan kamera langsung')
+            ->assertDontSee('Upload foto dari perangkat')
+            ->assertDontSee('upload file JPG, PNG, atau WebP maksimal 5 MB');
 
         $this->post(route('deliveries.store'), [
             'delivery_order_id' => $order->id,
@@ -130,7 +131,8 @@ class DeliveryOrderWorkflowTest extends TestCase
         ]);
         $this->get(route('deliveries.show', $delivery))
             ->assertOk()
-            ->assertSee('Upload foto dari perangkat')
+            ->assertSee('Gunakan kamera langsung')
+            ->assertDontSee('Upload foto dari perangkat')
             ->assertSee('Lengkapi foto tiba dan serah-terima')
             ->assertSee('name="arrival_evidence"', false)
             ->assertSee('name="unloading_evidence"', false);
@@ -812,6 +814,9 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertOk()
             ->assertDontSee('B 9921 TEST');
 
+        $this->get(route('deliveries.index', ['status' => Delivery::STATUS_IN_PROGRESS]))
+            ->assertSessionHasErrors('status');
+
         $this->get(route('deliveries.show', $delivery))
             ->assertNotFound();
 
@@ -1141,6 +1146,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         Storage::fake('local');
         $finance = User::factory()->create(['role' => 'finance']);
         $manager = User::factory()->create(['role' => 'operator']);
+        $owner = User::factory()->create(['role' => 'owner']);
         $order = DeliveryOrder::factory()->create();
         Delivery::factory()->for($order, 'order')->create([
             'status' => Delivery::STATUS_APPROVED,
@@ -1206,6 +1212,9 @@ class DeliveryOrderWorkflowTest extends TestCase
         ]);
         $this->assertTrue(Storage::disk('local')->exists($paymentRecord->payment_evidence_path));
         $this->actingAs($manager)
+            ->get(route('delivery-order-payments.evidence', $paymentRecord))
+            ->assertNotFound();
+        $this->actingAs($owner)
             ->get(route('delivery-order-payments.evidence', $paymentRecord))
             ->assertNotFound();
         $this->actingAs($finance)

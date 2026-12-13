@@ -31,11 +31,9 @@
                     <label for="delivery-status">Status</label>
                     <select id="delivery-status" name="status">
                         <option value="">Semua status</option>
-                        <option value="in_progress" @selected(($filters['status'] ?? '') === 'in_progress')>Dalam perjalanan</option>
-                        <option value="pending" @selected(($filters['status'] ?? '') === 'pending')>Menunggu penyelesaian lama</option>
-                        <option value="awaiting_review" @selected(($filters['status'] ?? '') === 'awaiting_review')>Menunggu verifikasi Keuangan</option>
-                        <option value="approved" @selected(($filters['status'] ?? '') === 'approved')>Pendapatan disetujui</option>
-                        <option value="rejected" @selected(($filters['status'] ?? '') === 'rejected')>Perlu diperbaiki</option>
+                        @foreach ($statusOptions as $status => $label)
+                            <option value="{{ $status }}" @selected(($filters['status'] ?? '') === $status)>{{ $label }}</option>
+                        @endforeach
                     </select>
                 </div>
                 <button class="button button-secondary button-small" type="submit">Terapkan</button>

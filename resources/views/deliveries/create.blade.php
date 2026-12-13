@@ -87,13 +87,13 @@
                         name="ticket_evidence"
                         id="ticket_evidence"
                         label="Foto tiket timbang / surat jalan"
-                        hint="Pastikan nomor dan informasi pada dokumen terlihat jelas. Gunakan kamera atau upload foto dokumen dari perangkat."
+                        hint="Pastikan nomor dan informasi pada dokumen terlihat jelas. Ambil foto langsung dari kamera."
                     />
                     <x-live-camera-capture
                         name="departure_evidence"
                         id="departure_evidence"
                         label="Foto muatan sebelum berangkat"
-                        hint="Foto kondisi muatan sebelum kendaraan meninggalkan lokasi muat. Gunakan kamera atau upload foto dari perangkat."
+                        hint="Foto kondisi muatan sebelum kendaraan meninggalkan lokasi muat. Ambil foto langsung dari kamera."
                     />
                     <div class="field">
                         <label for="loaded_quantity">Jumlah muat <span class="required">*</span></label>
@@ -112,7 +112,7 @@
                         @error('note')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                 </div>
-                <p class="form-hint">Unggah foto tiket dan muatan sebelum berangkat. Gunakan kamera langsung atau upload file JPG, PNG, atau WebP maksimal 5 MB. Waktu pencatatan mengikuti waktu server saat tahap dikirim.</p>
+                <p class="form-hint">Ambil foto tiket dan muatan sebelum berangkat dengan kamera langsung. Waktu pencatatan mengikuti waktu server saat tahap dikirim.</p>
                 <div class="form-actions">
                     <a class="button button-quiet" href="{{ route('deliveries.index') }}">Batal</a>
                     <button class="button button-primary" type="submit">Mulai perjalanan <span>→</span></button>

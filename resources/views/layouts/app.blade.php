@@ -25,7 +25,60 @@
                 <span><strong>NKM Finance</strong><small>CV Nadia Karya Mandiri</small></span>
             </a>
             <div class="sidebar-label">NAVIGASI</div>
-            <nav class="main-nav" id="primary-navigation" aria-label="Navigasi utama">
+            <nav class="main-nav {{ auth()->user()->role === 'finance' ? 'finance-nav' : '' }}" id="primary-navigation" aria-label="Navigasi utama">
+                @if (auth()->user()->role === 'finance')
+                    <div class="nav-section-label">STRUKTUR MENU UTAMA APLIKASI</div>
+                    <a class="finance-nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}" aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}" href="{{ route('dashboard') }}">
+                        <span class="finance-nav-index">01</span>
+                        <span class="finance-nav-copy"><strong>Dashboard Finance</strong><small>Ringkasan kondisi keuangan</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('customer-invoices.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('customer-invoices.*') ? 'page' : 'false' }}" href="{{ route('customer-invoices.index') }}">
+                        <span class="finance-nav-index">02</span>
+                        <span class="finance-nav-copy"><strong>Pemasukan</strong><small>Pendapatan, invoice dan pembayaran</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('delivery-orders.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('delivery-orders.*') ? 'page' : 'false' }}" href="{{ route('delivery-orders.index') }}">
+                        <span class="finance-nav-index">03</span>
+                        <span class="finance-nav-copy"><strong>Piutang Customer</strong><small>Tagihan belum lunas</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('expenses.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}" href="{{ route('expenses.index') }}">
+                        <span class="finance-nav-index">04</span>
+                        <span class="finance-nav-copy"><strong>Pengeluaran</strong><small>Seluruh biaya operasional</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('fund-requests.*') && request('lpj_month') === null ? 'active' : '' }}" aria-current="{{ request()->routeIs('fund-requests.*') && request('lpj_month') === null ? 'page' : 'false' }}" href="{{ route('fund-requests.index') }}">
+                        <span class="finance-nav-index">05</span>
+                        <span class="finance-nav-copy"><strong>Pengajuan Dana</strong><small>Permintaan dan approval dana</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('fund-requests.*') && request('lpj_month') !== null ? 'active' : '' }}" aria-current="{{ request()->routeIs('fund-requests.*') && request('lpj_month') !== null ? 'page' : 'false' }}" href="{{ route('fund-requests.index', ['lpj_month' => now()->format('Y-m')]) }}">
+                        <span class="finance-nav-index">06</span>
+                        <span class="finance-nav-copy"><strong>LPJ</strong><small>Pertanggungjawaban dana</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('reports.*') && request('section') === 'ledger' ? 'active' : '' }}" aria-current="{{ request()->routeIs('reports.*') && request('section') === 'ledger' ? 'page' : 'false' }}" href="{{ route('reports.index', ['section' => 'ledger']) }}">
+                        <span class="finance-nav-index">07</span>
+                        <span class="finance-nav-copy"><strong>Buku Kas</strong><small>Mutasi rekening dan kas tunai</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('finance-master.*') || request()->routeIs('employees.*') || request()->routeIs('expense-categories.*') || request()->routeIs('budgets.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('finance-master.*') || request()->routeIs('employees.*') || request()->routeIs('expense-categories.*') || request()->routeIs('budgets.*') ? 'page' : 'false' }}" href="{{ route('finance-master.index') }}">
+                        <span class="finance-nav-index">08</span>
+                        <span class="finance-nav-copy"><strong>Data Master</strong><small>Pesanan, karyawan, kategori dan anggaran</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('reports.*') && request('section') !== 'ledger' ? 'active' : '' }}" aria-current="{{ request()->routeIs('reports.*') && request('section') !== 'ledger' ? 'page' : 'false' }}" href="{{ route('reports.index', ['section' => 'report']) }}">
+                        <span class="finance-nav-index">09</span>
+                        <span class="finance-nav-copy"><strong>Laporan Keuangan</strong><small>Rekap dan analisis keuangan</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('users.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('users.*') ? 'page' : 'false' }}" href="{{ route('users.index') }}">
+                        <span class="finance-nav-index">10</span>
+                        <span class="finance-nav-copy"><strong>Pengaturan</strong><small>Pengguna dan akses akun</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                @else
                 <div class="nav-section-label">UTAMA</div>
                 <a class="{{ request()->routeIs('dashboard') ? 'active' : '' }}" aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}" href="{{ route('dashboard') }}">
                     <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>
@@ -143,6 +196,7 @@
                             </a>
                     @endcan
                 @endcanany
+                @endif
             </nav>
             <div class="sidebar-bottom">
                 <div class="user-card">

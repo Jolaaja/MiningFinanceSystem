@@ -69,7 +69,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '🚚',
                         'title' => 'Laporkan muat-bongkar',
-                        'description' => 'Buat satu catatan untuk setiap kendaraan/perjalanan, termasuk bila beberapa kendaraan berangkat pada hari yang sama. Pilih pesanan yang DP-nya sudah terpenuhi, kendaraan terdaftar, dan nama sopir/operator. Tanggal mulai ditetapkan otomatis. Saat mulai, kirim foto tiket dan muatan sebelum berangkat. Setelah muatan diterima, unggah foto saat tiba dan setelah serah-terima dalam satu formulir, lalu selesaikan perjalanan. Dasar jumlah tagihan mengikuti pesanan: jumlah bongkar diterima, jumlah muatan keluar, atau jumlah yang Anda konfirmasi manual. Pendapatan baru dihitung setelah Keuangan memeriksa bukti dan menyetujui jumlahnya. Jika dikembalikan, baca catatan Keuangan, perbaiki data atau foto yang diminta, lalu ajukan ulang. Anda mengisi harga serta DP dalam pesanan; pembayaran pelanggan dicatat Keuangan.',
+                        'description' => 'Buat satu catatan untuk setiap kendaraan/perjalanan, termasuk bila beberapa kendaraan berangkat pada hari yang sama. Pilih pesanan yang DP-nya sudah terpenuhi, kendaraan terdaftar, dan nama sopir/operator. Tanggal mulai ditetapkan otomatis. Saat mulai, ambil foto tiket dan muatan sebelum berangkat langsung dari kamera. Setelah muatan diterima, ambil foto saat tiba dan setelah serah-terima dalam satu formulir, lalu selesaikan perjalanan. Dasar jumlah tagihan mengikuti pesanan: jumlah bongkar diterima, jumlah muatan keluar, atau jumlah yang Anda konfirmasi manual. Pendapatan baru dihitung setelah Keuangan memeriksa bukti dan menyetujui jumlahnya. Jika dikembalikan, baca catatan Keuangan, perbaiki data atau foto yang diminta, lalu ajukan ulang. Anda mengisi harga serta DP dalam pesanan; pembayaran pelanggan dicatat Keuangan.',
                         'links' => [
                             ['label' => 'Catat perjalanan', 'url' => route('deliveries.create')],
                             ['label' => 'Lihat perjalanan', 'url' => route('deliveries.index')],
@@ -128,15 +128,6 @@ class UserGuideController extends Controller
                         'description' => 'Manager Lapangan membuat pesanan beserta harga dan persentase DP. Buka rincian pesanan, periksa detail kesepakatan, lalu catat setiap penerimaan DP atau pembayaran sebagai transaksi terpisah dengan memilih Transfer atau Tunai dan mengunggah bukti pembayaran. Sistem menahan perjalanan sampai DP terpenuhi dan membatasi pembayaran berikutnya sesuai nilai perjalanan yang sudah disetujui Keuangan. Setelah invoice dibuat, alokasikan nominal penerimaan secara manual ke invoice terkait; satu pembayaran dapat dibagi ke beberapa invoice dan sisanya tetap belum dialokasikan.',
                         'links' => [
                             ['label' => 'Lihat pesanan', 'url' => route('delivery-orders.index')],
-                        ],
-                    ],
-                    [
-                        'icon' => '🧾',
-                        'title' => 'Catat pengeluaran operasional',
-                        'description' => 'Pilih Catat pengeluaran dari Beranda, lalu isi kategori, jumlah, tanggal, keterangan, dan foto bukti. Pengajuan masuk dengan status Menunggu. Keuangan boleh menyetujui pengajuan dari akun sendiri maupun akun lain setelah memeriksa data dan bukti. Setelah pengeluaran dibayar, catat tanggal serta foto bukti pembayarannya secara terpisah.',
-                        'links' => [
-                            ['label' => 'Catat pengeluaran', 'url' => route('expenses.create')],
-                            ['label' => 'Lihat pengeluaran', 'url' => route('expenses.index')],
                         ],
                     ],
                     [

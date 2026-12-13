@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Laporan usaha')
-@section('heading', 'Laporan usaha')
+@section('title', $section === 'ledger' ? 'Buku Kas' : 'Laporan Keuangan')
+@section('heading', $section === 'ledger' ? 'Buku Kas' : 'Laporan Keuangan')
 
 @section('content')
     <div class="page-intro page-intro-between">

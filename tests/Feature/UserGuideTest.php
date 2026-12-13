@@ -21,14 +21,19 @@ class UserGuideTest extends TestCase
         foreach ($roleGuides as $role => [$roleLabel, $stepTitle, $destination]) {
             $user = User::factory()->create(['role' => $role]);
 
-            $this->actingAs($user)
+            $response = $this->actingAs($user)
                 ->get(route('user-guide.index'))
                 ->assertOk()
                 ->assertSee($roleLabel)
                 ->assertSee($stepTitle)
                 ->assertSee($destination)
-                ->assertSee('BIAYA DAN DANA')
                 ->assertSee('Langkah singkat sesuai peran Anda');
+
+            if ($role === 'finance') {
+                $response->assertSee('STRUKTUR MENU UTAMA APLIKASI');
+            } else {
+                $response->assertSee('BIAYA DAN DANA');
+            }
         }
     }
 
@@ -54,7 +59,6 @@ class UserGuideTest extends TestCase
             'finance' => [
                 '💼',
                 [
-                    route('expenses.create'),
                     route('expenses.index'),
                     route('customer-invoices.index'),
                     route('delivery-orders.index'),
@@ -92,6 +96,10 @@ class UserGuideTest extends TestCase
             foreach ($featureLinks as $featureLink) {
                 $response->assertSee($featureLink);
             }
+
+            if ($role === 'finance') {
+                $response->assertDontSee(route('expenses.create'));
+            }
         }
     }
 
@@ -116,7 +124,7 @@ class UserGuideTest extends TestCase
             ->assertSee('satu catatan untuk setiap kendaraan/perjalanan')
             ->assertSee('kendaraan terdaftar')
             ->assertSee('Manager Lapangan mendaftarkan dan mengaktifkan kendaraan serta unit')
-            ->assertSee('unggah foto saat tiba dan setelah serah-terima dalam satu formulir')
+            ->assertSee('ambil foto saat tiba dan setelah serah-terima dalam satu formulir')
             ->assertSee('tanggal pertama foto tersebut diunggah')
             ->assertSee('Tanggal batas penggantian ditampilkan di bawah foto')
             ->assertSee('Ajukan dana operasional')
@@ -164,8 +172,6 @@ class UserGuideTest extends TestCase
             ->get(route('user-guide.index'))
             ->assertOk()
             ->assertSee('Kelola akun pengguna')
-            ->assertSee('pengajuan dari akun sendiri maupun akun lain')
-            ->assertSee('pengajuan dari akun sendiri maupun akun lain')
             ->assertSee('Nama/email hanya dapat diubah jika akun belum memiliki riwayat')
             ->assertSee('nonaktifkan akun lama dan buat akun baru')
             ->assertSee(route('users.index'))
@@ -185,6 +191,8 @@ class UserGuideTest extends TestCase
             ->assertSee(route('customer-invoices.index'))
             ->assertSee('Manager Lapangan membuat pesanan beserta harga')
             ->assertDontSee(route('delivery-orders.create'))
+            ->assertDontSee(route('expenses.create'))
+            ->assertDontSee('Catat pengeluaran operasional')
             ->assertSee(route('delivery-orders.index'))
             ->assertSee(route('deliveries.index'))
             ->assertDontSee(route('vehicles.index'))

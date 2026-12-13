@@ -175,7 +175,7 @@
                                 name="arrival_evidence"
                                 id="arrival_evidence_{{ $delivery->id }}"
                                 label="Foto kendaraan dan muatan saat tiba"
-                                hint="Ambil sebelum muatan dibongkar. Bisa memakai kamera atau upload dari perangkat."
+                                hint="Ambil sebelum muatan dibongkar dengan kamera langsung."
                             />
                         @endunless
                         <x-live-camera-capture

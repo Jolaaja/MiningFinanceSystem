@@ -23,6 +23,7 @@ class ReportController extends Controller
     public function __invoke(Request $request): View
     {
         [$period, $month, $weekStart, $startDate, $endDate] = $this->periodRange($request);
+        $section = $request->query('section') === 'ledger' ? 'ledger' : 'report';
         $periodStart = CarbonImmutable::parse($startDate)->startOfDay();
         $periodEnd = CarbonImmutable::parse($endDate)->endOfDay();
         $approvedExpenses = $this->expensesForPeriod($startDate, $endDate)
@@ -115,6 +116,7 @@ class ReportController extends Controller
             ->first();
 
         return view('reports.index', [
+            'section' => $section,
             'month' => $month,
             'period' => $period,
             'weekStart' => $weekStart,

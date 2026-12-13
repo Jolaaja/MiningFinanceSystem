@@ -283,7 +283,6 @@ document.querySelectorAll('[data-live-camera-capture]').forEach((field) => {
     const video = field.querySelector('[data-camera-video]');
     const image = field.querySelector('[data-camera-image]');
     const fileInput = field.querySelector('[data-camera-file]');
-    const uploadButton = field.querySelector('[data-camera-upload]');
     const startButton = field.querySelector('[data-camera-start]');
     const captureButton = field.querySelector('[data-camera-capture]');
     const retakeButton = field.querySelector('[data-camera-retake]');
@@ -294,7 +293,6 @@ document.querySelectorAll('[data-live-camera-capture]').forEach((field) => {
         !(video instanceof HTMLVideoElement)
         || !(image instanceof HTMLImageElement)
         || !(fileInput instanceof HTMLInputElement)
-        || !(uploadButton instanceof HTMLButtonElement)
         || !(startButton instanceof HTMLButtonElement)
         || !(captureButton instanceof HTMLButtonElement)
         || !(retakeButton instanceof HTMLButtonElement)
@@ -399,43 +397,6 @@ document.querySelectorAll('[data-live-camera-capture]').forEach((field) => {
         }
     };
 
-    uploadButton.addEventListener('click', () => {
-        fileInput.click();
-    });
-
-    fileInput.addEventListener('change', () => {
-        const selectedFile = fileInput.files?.[0];
-
-        if (!selectedFile) {
-            return;
-        }
-
-        clearError();
-
-        const allowedImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
-
-        if (
-            (selectedFile.type !== '' && !allowedImageTypes.includes(selectedFile.type))
-            || selectedFile.size > 5 * 1024 * 1024
-        ) {
-            clearSelectedFile();
-            image.hidden = true;
-            showError('Pilih foto JPG, PNG, atau WebP dengan ukuran maksimal 5 MB.');
-            return;
-        }
-
-        stopCamera();
-        releasePreview();
-        previewUrl = URL.createObjectURL(selectedFile);
-        image.src = previewUrl;
-        image.hidden = false;
-        video.hidden = true;
-        captureButton.hidden = true;
-        retakeButton.hidden = true;
-        startButton.hidden = false;
-        feedback.textContent = 'File foto siap dikirim. Pastikan ponsel tersambung ke internet.';
-    });
-
     startButton.addEventListener('click', openCamera);
     retakeButton.addEventListener('click', () => {
         clearSelectedFile();
@@ -531,12 +492,12 @@ document.addEventListener('submit', (event) => {
 
     if (errorMessage instanceof HTMLElement) {
         errorMessage.textContent = navigator.onLine
-            ? 'Pilih file foto dari perangkat atau gunakan kamera sebelum formulir dikirim.'
+            ? 'Ambil foto dari kamera langsung sebelum formulir dikirim.'
             : 'Sambungkan ponsel ke internet sebelum mengirim bukti tahap perjalanan.';
         errorMessage.hidden = false;
     }
 
-    fieldToNotify?.querySelector('[data-camera-upload]')?.focus();
+    fieldToNotify?.querySelector('[data-camera-start]')?.focus();
 });
 
 document.addEventListener('submit', (event) => {
