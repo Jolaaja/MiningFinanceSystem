@@ -290,6 +290,29 @@ class NotificationWorkflowTest extends TestCase
         $response->assertDontSee('Buka pengajuan');
     }
 
+    public function test_finance_delivery_review_notifications_count_and_open_the_review_queue(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $delivery = Delivery::factory()->create([
+            'status' => Delivery::STATUS_AWAITING_REVIEW,
+        ]);
+        $finance->notify(SubmissionNotification::deliveryCompleted($delivery));
+        $notification = $finance->notifications()->sole();
+
+        $this->actingAs($finance)
+            ->get(route('notifications.unread-count'))
+            ->assertExactJson([
+                'count' => 1,
+                'pending_review_count' => 1,
+            ]);
+
+        $this->post(route('notifications.open', $notification->id))
+            ->assertRedirect(
+                route('deliveries.index', ['status' => Delivery::STATUS_AWAITING_REVIEW])
+                    .'#delivery-'.$delivery->id,
+            );
+    }
+
     public function test_director_only_sees_notifications_for_their_own_expenses(): void
     {
         $director = User::factory()->create(['role' => 'owner']);

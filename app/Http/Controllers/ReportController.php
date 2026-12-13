@@ -7,6 +7,8 @@ use App\Models\DeliveryOrderPayment;
 use App\Models\Expense;
 use App\Models\FundRequest;
 use App\Models\OtherIncome;
+use App\Models\Payroll;
+use App\Models\PayrollItem;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -63,6 +65,30 @@ class ReportController extends Controller
             : null;
         $approvedRevenueTotal = (clone $approvedDeliveries)->sum('revenue_amount');
         $approvedExpenseTotal = (clone $approvedExpenses)->sum('amount');
+        $payrollCount = 0;
+        $payrollBaseSalaryTotal = 0;
+        $payrollEarningTotal = 0;
+
+        if ($period === 'month') {
+            $payrollMonthStart = $periodStart->startOfMonth()->toDateString();
+            $nextPayrollMonthStart = $periodStart->startOfMonth()->addMonth()->toDateString();
+            $monthlyPayrolls = Payroll::query()
+                ->where('payroll_month', '>=', $payrollMonthStart)
+                ->where('payroll_month', '<', $nextPayrollMonthStart);
+            $payrollCount = (clone $monthlyPayrolls)->count();
+            $payrollBaseSalaryTotal = (int) (clone $monthlyPayrolls)->sum('base_salary_amount');
+            $payrollEarningTotal = (int) PayrollItem::query()
+                ->where('item_type', PayrollItem::TYPE_EARNING)
+                ->whereHas(
+                    'payroll',
+                    fn (Builder $query) => $query
+                        ->where('payroll_month', '>=', $payrollMonthStart)
+                        ->where('payroll_month', '<', $nextPayrollMonthStart),
+                )
+                ->sum('amount');
+        }
+
+        $payrollCostTotal = $payrollBaseSalaryTotal + $payrollEarningTotal;
         $fundDisbursementSummary = FundRequest::query()
             ->whereBetween('disbursed_at', [$periodStart, $periodEnd])
             ->selectRaw('COUNT(*) as request_count, COALESCE(SUM(disbursed_amount), 0) as total')
@@ -95,6 +121,10 @@ class ReportController extends Controller
             'startDate' => $startDate,
             'endDate' => $endDate,
             'approvedTotal' => $approvedExpenseTotal,
+            'payrollCount' => $payrollCount,
+            'payrollBaseSalaryTotal' => $payrollBaseSalaryTotal,
+            'payrollEarningTotal' => $payrollEarningTotal,
+            'payrollCostTotal' => $payrollCostTotal,
             'paidTotal' => (clone $paidExpenses)->sum('amount'),
             'unpaidApprovedTotal' => (clone $approvedExpenses)->whereNull('paid_date')->sum('amount'),
             'pendingCount' => $this->expensesForPeriod($startDate, $endDate)
@@ -108,12 +138,16 @@ class ReportController extends Controller
             'otherIncomeTotal' => (int) (clone $approvedOtherIncomes)->sum('amount'),
             'pendingDeliveryCount' => Delivery::query()
                 ->whereBetween('delivery_date', [$startDate, $endDate])
-                ->where('status', Delivery::STATUS_PENDING)
+                ->whereIn('status', [
+                    Delivery::STATUS_PENDING,
+                    Delivery::STATUS_AWAITING_REVIEW,
+                    Delivery::STATUS_REJECTED,
+                ])
                 ->count(),
             'cashReceivedTotal' => $receivedPayments->sum('amount')
                 + (int) (clone $approvedOtherIncomes)->sum('amount')
                 + (int) $fundSettlementVerificationSummary->returned_total,
-            'netOperatingResult' => $approvedRevenueTotal - $approvedExpenseTotal,
+            'netOperatingResult' => $approvedRevenueTotal - $approvedExpenseTotal - $payrollCostTotal,
             'fundDisbursedTotal' => (int) $fundDisbursementSummary->total,
             'fundDisbursementCount' => (int) $fundDisbursementSummary->request_count,
             'fundSettlementSubmittedSpentTotal' => (int) $fundSettlementSubmissionSummary->total,
@@ -246,6 +280,7 @@ class ReportController extends Controller
                     'Jumlah ditagihkan',
                     'Jumlah (Rp)',
                     'Referensi',
+                    'Metode pembayaran',
                     'Status',
                 ], ',', '"', '\\');
 
@@ -262,7 +297,7 @@ class ReportController extends Controller
                     ->chunk(250, function ($deliveries) use ($stream): void {
                         foreach ($deliveries as $delivery) {
                             fputcsv($stream, [
-                                'Nilai perjalanan selesai',
+                                'Pendapatan perjalanan terverifikasi',
                                 $delivery->delivery_date->format('Y-m-d'),
                                 $delivery->order->orderNumber(),
                                 $this->safeCell($delivery->order->customer_name),
@@ -271,7 +306,8 @@ class ReportController extends Controller
                                 $delivery->billable_quantity,
                                 $delivery->revenue_amount,
                                 $this->safeCell($delivery->ticket_reference ?? ''),
-                                'Selesai',
+                                '',
+                                'Disetujui Keuangan',
                             ], ',', '"', '\\');
                         }
                     });
@@ -297,6 +333,7 @@ class ReportController extends Controller
                                 '',
                                 $payment->amount,
                                 '',
+                                $payment->paymentMethodLabel(),
                                 'Diterima',
                             ], ',', '"', '\\');
                         }
@@ -323,6 +360,7 @@ class ReportController extends Controller
                                 '',
                                 $income->amount,
                                 $this->safeCell($income->source.': '.$income->description),
+                                '',
                                 'Disetujui',
                             ], ',', '"', '\\');
                         }
@@ -350,6 +388,7 @@ class ReportController extends Controller
                                 '',
                                 $fundRequest->returned_amount,
                                 $this->safeCell($fundRequest->return_reference ?? ''),
+                                '',
                                 'Diverifikasi',
                             ], ',', '"', '\\');
                         }

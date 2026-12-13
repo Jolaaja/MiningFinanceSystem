@@ -7,6 +7,7 @@ use App\Models\DeliveryOrderPayment;
 use App\Models\Expense;
 use App\Models\FundRequest;
 use App\Models\OtherIncome;
+use App\Models\Payroll;
 use App\Models\PhotoEvidence;
 use App\Models\User;
 use App\Models\WorkLog;
@@ -58,6 +59,11 @@ class PhotoEvidenceService
             'model' => OtherIncome::class,
             'path' => 'evidence_path',
             'uploader' => 'submitted_by',
+        ],
+        'payroll_payment' => [
+            'model' => Payroll::class,
+            'path' => 'payment_evidence_path',
+            'uploader' => 'paid_by',
         ],
         'delivery_ticket' => [
             'model' => Delivery::class,
@@ -119,9 +125,10 @@ class PhotoEvidenceService
                 && (! $user->canReviewFinance()
                     || $record->status !== Delivery::STATUS_IN_PROGRESS
                     || $record->submitted_by === $user->id),
-            $record instanceof DeliveryOrderPayment => $user->can('manage-delivery-orders')
+            $record instanceof DeliveryOrderPayment => $user->can('manage-customer-payments')
                 || $user->can('view-business-reports'),
             $record instanceof OtherIncome => $user->role === 'finance' || $user->id === $record->submitted_by,
+            $record instanceof Payroll => $user->can('manage-payroll'),
             default => false,
         };
     }
@@ -130,26 +137,42 @@ class PhotoEvidenceService
     {
         $definition = $this->definition($photoEvidence->evidence_type);
         $record = $photoEvidence->evidenceable;
+        if ($record instanceof Payroll && $record->status === Payroll::STATUS_PAID) {
+            return false;
+        }
+
+        $returnedDeliveryCorrection = $record instanceof Delivery
+            && $record->status === Delivery::STATUS_REJECTED
+            && $record->submitted_by === $user->id;
 
         return $record !== null
             && $this->canView($user, $photoEvidence)
             && $photoEvidence->uploaded_by === $user->id
-            && $photoEvidence->first_uploaded_at?->isToday() === true
+            && ($photoEvidence->first_uploaded_at?->isToday() === true || $returnedDeliveryCorrection)
             && $record->{$definition['path']} === $photoEvidence->file_path;
     }
 
     public function assertCanEdit(User $user, PhotoEvidence $photoEvidence, string $errorKey = 'evidence'): void
     {
+        abort_unless(
+            ! ($photoEvidence->evidenceable instanceof Payroll
+                && $photoEvidence->evidenceable->status === Payroll::STATUS_PAID),
+            404,
+        );
         abort_unless($this->canView($user, $photoEvidence), 404);
         abort_unless($photoEvidence->uploaded_by === $user->id, 404);
 
-        if ($photoEvidence->first_uploaded_at === null) {
+        $returnedDeliveryCorrection = $photoEvidence->evidenceable instanceof Delivery
+            && $photoEvidence->evidenceable->status === Delivery::STATUS_REJECTED
+            && $photoEvidence->evidenceable->submitted_by === $user->id;
+
+        if ($photoEvidence->first_uploaded_at === null && ! $returnedDeliveryCorrection) {
             throw ValidationException::withMessages([
                 $errorKey => 'Tanggal unggah pertama tidak diketahui, sehingga foto ini tidak dapat diganti.',
             ]);
         }
 
-        if (! $photoEvidence->first_uploaded_at->isToday()) {
+        if (! $returnedDeliveryCorrection && ! $photoEvidence->first_uploaded_at->isToday()) {
             throw ValidationException::withMessages([
                 $errorKey => 'Foto hanya dapat diganti pada tanggal pertama foto tersebut diunggah.',
             ]);
@@ -175,6 +198,7 @@ class PhotoEvidenceService
             'fund_return' => route('fund-requests.return-evidence', ['fundRequest' => $record, 'v' => $photoEvidence->version]),
             'delivery_order_payment' => route('delivery-order-payments.evidence', ['payment' => $record, 'v' => $photoEvidence->version]),
             'other_income' => route('other-incomes.evidence', ['otherIncome' => $record, 'v' => $photoEvidence->version]),
+            'payroll_payment' => route('payrolls.payment-evidence', ['payroll' => $record, 'v' => $photoEvidence->version]),
             'delivery_ticket' => route('deliveries.evidence', ['delivery' => $record, 'evidenceType' => 'ticket', 'v' => $photoEvidence->version]),
             'delivery_departure' => route('deliveries.evidence', ['delivery' => $record, 'evidenceType' => 'departure', 'v' => $photoEvidence->version]),
             'delivery_arrival' => route('deliveries.evidence', ['delivery' => $record, 'evidenceType' => 'arrival', 'v' => $photoEvidence->version]),
@@ -196,6 +220,7 @@ class PhotoEvidenceService
             FundRequest::class => 'fund-requests/'.$record->id,
             DeliveryOrderPayment::class => 'delivery-order-payments/'.$record->delivery_order_id,
             OtherIncome::class => 'other-incomes',
+            Payroll::class => 'payrolls/'.$record->id.'/payment',
             Delivery::class => 'deliveries/'.$record->id,
             default => abort(404),
         };

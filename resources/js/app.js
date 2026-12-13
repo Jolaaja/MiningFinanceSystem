@@ -18,6 +18,123 @@ const updateThemeControls = (theme) => {
 
 updateThemeControls(document.documentElement.dataset.theme);
 
+document.querySelectorAll('[data-invoice-print]').forEach((button) => {
+    if (!(button instanceof HTMLButtonElement)) {
+        return;
+    }
+
+    button.addEventListener('click', () => {
+        window.print();
+    });
+});
+
+const invoicePreviewForm = document.querySelector('[data-invoice-preview-form]');
+const invoicePreview = document.querySelector('[data-invoice-preview]');
+
+if (invoicePreviewForm instanceof HTMLFormElement && invoicePreview instanceof HTMLElement) {
+    const previewLines = invoicePreview.querySelector('[data-invoice-preview-lines]');
+    const previewDate = invoicePreview.querySelector('[data-invoice-preview-date]');
+    const previewCount = invoicePreview.querySelector('[data-invoice-preview-count]');
+    const previewTotal = invoicePreview.querySelector('[data-invoice-preview-total]');
+    const invoiceDateInput = invoicePreviewForm.querySelector('input[name="invoice_date"]');
+
+    if (
+        previewLines instanceof HTMLTableSectionElement
+        && previewDate instanceof HTMLElement
+        && previewCount instanceof HTMLElement
+        && previewTotal instanceof HTMLElement
+    ) {
+        const currencyFormatter = new Intl.NumberFormat('id-ID');
+        const quantityFormatter = new Intl.NumberFormat('id-ID', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
+
+        const createCell = (value) => {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+
+            return cell;
+        };
+
+        const renderInvoicePreview = () => {
+            const selectedDeliveries = Array.from(
+                invoicePreviewForm.querySelectorAll('input[data-invoice-delivery]:checked'),
+            ).filter((input) => input instanceof HTMLInputElement);
+            let totalAmount = 0n;
+
+            previewLines.replaceChildren();
+
+            if (selectedDeliveries.length === 0) {
+                const emptyRow = document.createElement('tr');
+                const emptyCell = createCell('Pilih perjalanan untuk melihat rincian invoice.');
+                emptyCell.colSpan = 5;
+                emptyCell.className = 'invoice-preview-empty';
+                emptyRow.append(emptyCell);
+                previewLines.append(emptyRow);
+            }
+
+            selectedDeliveries.forEach((input) => {
+                const row = document.createElement('tr');
+                const vehicleCell = document.createElement('td');
+                const vehicle = document.createElement('strong');
+                const driverName = input.dataset.deliveryDriver;
+                const ticketReference = input.dataset.deliveryTicket;
+                const quantity = Number(input.dataset.deliveryQuantity);
+                const quantityUnit = input.dataset.deliveryUnit || '';
+                const unitPrice = BigInt(input.dataset.deliveryPrice || '0');
+                const amount = BigInt(input.dataset.deliveryAmount || '0');
+
+                vehicle.textContent = input.dataset.deliveryVehicle || '';
+                vehicleCell.append(vehicle);
+
+                if (driverName) {
+                    const driver = document.createElement('small');
+                    driver.textContent = driverName;
+                    vehicleCell.append(driver);
+                }
+
+                if (ticketReference) {
+                    const ticket = document.createElement('small');
+                    ticket.textContent = `Tiket ${ticketReference}`;
+                    vehicleCell.append(ticket);
+                }
+
+                row.append(
+                    createCell(input.dataset.deliveryDate || ''),
+                    vehicleCell,
+                    createCell(`${quantityFormatter.format(quantity)} ${quantityUnit}`),
+                    createCell(`Rp ${currencyFormatter.format(unitPrice)} / ${quantityUnit}`),
+                    createCell(`Rp ${currencyFormatter.format(amount)}`),
+                );
+                previewLines.append(row);
+                totalAmount += amount;
+            });
+
+            previewCount.textContent = `${selectedDeliveries.length} perjalanan dipilih`;
+            previewTotal.textContent = `Rp ${currencyFormatter.format(totalAmount)}`;
+
+            if (invoiceDateInput instanceof HTMLInputElement) {
+                if (invoiceDateInput.value) {
+                    const [year, month, day] = invoiceDateInput.value.split('-').map(Number);
+                    const invoiceDate = new Date(year, month - 1, day);
+
+                    previewDate.textContent = invoiceDate.toLocaleDateString('id-ID', {
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                    });
+                } else {
+                    previewDate.textContent = '—';
+                }
+            }
+        };
+
+        invoicePreviewForm.addEventListener('change', renderInvoicePreview);
+        renderInvoicePreview();
+    }
+}
+
 themeToggleButtons.forEach((toggle) => {
     if (!(toggle instanceof HTMLButtonElement)) {
         return;

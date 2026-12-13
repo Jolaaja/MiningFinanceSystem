@@ -5,9 +5,9 @@
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Bandingkan nilai perjalanan yang selesai, uang yang benar-benar diterima, dan biaya operasional.</p>
+        <p class="muted">Laporan bulanan mengurangi Selisih Usaha dengan beban gaji bruto berdasarkan bulan payroll (gaji pokok + penghasilan tambahan, tanpa mengurangi potongan; tetap dihitung meski belum dibayar). Laporan mingguan tidak memasukkan gaji.</p>
         <div class="report-downloads">
-            <a class="button button-primary" href="{{ route('reports.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ CSV pengeluaran</a>
+            <a class="button button-primary" href="{{ route('reports.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ CSV biaya operasional</a>
             <a class="button button-secondary" href="{{ route('reports.income.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ CSV pemasukan &amp; pembayaran</a>
             <a class="button button-secondary" href="{{ route('reports.fund-requests.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ CSV aktivitas Dana Operasional</a>
         </div>
@@ -33,21 +33,21 @@
     <section class="stat-grid report-stats">
         <article class="stat-card">
             <div class="stat-icon icon-green">Rp</div>
-            <div class="stat-label">Total disetujui</div>
+            <div class="stat-label">Biaya operasional disetujui</div>
             <div class="stat-value">Rp {{ number_format($approvedTotal, 0, ',', '.') }}</div>
-            <div class="stat-note">Semua pengeluaran yang disetujui pada periode ini</div>
+            <div class="stat-note">Pengeluaran operasional; tidak termasuk gaji</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-green">✓</div>
-            <div class="stat-label">Sudah dibayar</div>
+            <div class="stat-label">Operasional sudah dibayar</div>
             <div class="stat-value">Rp {{ number_format($paidTotal, 0, ',', '.') }}</div>
-            <div class="stat-note">Pembayaran yang sudah dicatat</div>
+            <div class="stat-note">Pengeluaran operasional dengan pembayaran tercatat</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-amber">◷</div>
-            <div class="stat-label">Menunggu pembayaran</div>
+            <div class="stat-label">Operasional belum dibayar</div>
             <div class="stat-value">Rp {{ number_format($unpaidApprovedTotal, 0, ',', '.') }}</div>
-            <div class="stat-note">Sudah disetujui, belum dibayar</div>
+            <div class="stat-note">Pengeluaran operasional disetujui, belum dibayar</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-amber">◷</div>
@@ -56,10 +56,30 @@
             <div class="stat-note">Belum masuk ke total disetujui</div>
         </article>
         <article class="stat-card">
+            <div class="stat-icon icon-purple">Rp</div>
+            <div class="stat-label">Beban gaji bruto</div>
+            <div class="stat-value">Rp {{ number_format($payrollCostTotal, 0, ',', '.') }}</div>
+            <div class="stat-note">
+                @if ($period === 'month')
+                    {{ number_format($payrollCount, 0, ',', '.') }} payroll · gaji pokok Rp {{ number_format($payrollBaseSalaryTotal, 0, ',', '.') }} + tambahan Rp {{ number_format($payrollEarningTotal, 0, ',', '.') }}
+                @else
+                    Payroll bulanan tidak dimasukkan ke laporan mingguan
+                @endif
+            </div>
+            @if ($period === 'month')
+                @can('manage-payroll')
+                    <a class="text-link" href="{{ route('payrolls.index', ['month' => $month]) }}">Lihat rincian dan status pembayaran</a>
+                @endcan
+                @can('view-payroll-summary')
+                    <a class="text-link" href="{{ route('payrolls.summary', ['month' => $month]) }}">Lihat ringkasan penggajian</a>
+                @endcan
+            @endif
+        </article>
+        <article class="stat-card">
             <div class="stat-icon icon-green">↗</div>
-            <div class="stat-label">Nilai perjalanan selesai</div>
+            <div class="stat-label">Pendapatan perjalanan disetujui Keuangan</div>
             <div class="stat-value">Rp {{ number_format($approvedRevenueTotal, 0, ',', '.') }}</div>
-            <div class="stat-note">{{ number_format($approvedDeliveryCount, 0, ',', '.') }} perjalanan diselesaikan pada periode ini</div>
+            <div class="stat-note">{{ number_format($approvedDeliveryCount, 0, ',', '.') }} perjalanan diverifikasi pada periode ini</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-blue">↓</div>
@@ -77,13 +97,13 @@
             <div class="stat-icon {{ $netOperatingResult >= 0 ? 'icon-green' : 'icon-amber' }}">±</div>
             <div class="stat-label">Selisih usaha</div>
             <div class="stat-value">Rp {{ number_format($netOperatingResult, 0, ',', '.') }}</div>
-            <div class="stat-note">Nilai perjalanan selesai dikurangi biaya disetujui</div>
+            <div class="stat-note">Pendapatan terverifikasi − biaya operasional disetujui − beban gaji bruto bulanan</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-amber">◷</div>
             <div class="stat-label">Muat-bongkar menunggu</div>
             <div class="stat-value">{{ number_format($pendingDeliveryCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
-            <div class="stat-note">Belum masuk ke nilai perjalanan selesai</div>
+            <div class="stat-note">Belum masuk pendapatan terverifikasi</div>
         </article>
     </section>
 
@@ -128,19 +148,19 @@
 
     <section class="report-grid">
         <article class="panel">
-            <div class="panel-heading"><div><h3>Nilai pemasukan per kendaraan</h3><p class="muted">Hanya perjalanan yang selesai</p></div></div>
+            <div class="panel-heading"><div><h3>Pendapatan per kendaraan</h3><p class="muted">Hanya perjalanan yang disetujui Keuangan</p></div></div>
             @forelse ($byVehicle as $item)
                 <div class="report-line"><span>{{ $item->vehicle_plate }}<small>{{ number_format($item->trip_count, 0, ',', '.') }} perjalanan</small></span><strong>Rp {{ number_format($item->total, 0, ',', '.') }}</strong></div>
             @empty
-                <p class="muted">Belum ada pemasukan dari perjalanan selesai pada periode ini.</p>
+                <p class="muted">Belum ada pendapatan perjalanan yang disetujui pada periode ini.</p>
             @endforelse
         </article>
         <article class="panel">
-            <div class="panel-heading"><div><h3>Nilai muatan per hari</h3><p class="muted">Tanggal perjalanan selesai</p></div></div>
+            <div class="panel-heading"><div><h3>Pendapatan perjalanan per hari</h3><p class="muted">Dikelompokkan berdasarkan tanggal perjalanan</p></div></div>
             @forelse ($byRevenueDay as $item)
                 <div class="report-line"><span>{{ \Carbon\Carbon::parse($item->delivery_date)->translatedFormat('d F Y') }}</span><strong>Rp {{ number_format($item->total, 0, ',', '.') }}</strong></div>
             @empty
-                <p class="muted">Belum ada pemasukan dari perjalanan selesai pada periode ini.</p>
+                <p class="muted">Belum ada pendapatan perjalanan yang disetujui pada periode ini.</p>
             @endforelse
         </article>
     </section>
@@ -149,12 +169,12 @@
         <section class="panel">
             <div class="panel-heading">
                 <div>
-                    <h3>Rincian nilai perjalanan</h3>
-                    <p class="muted">Nilai dihitung dari jumlah yang ditagihkan × tarif tersimpan. Nilai ini belum tentu sudah dibayar.</p>
+                    <h3>Rincian pendapatan terverifikasi</h3>
+                    <p class="muted">Hanya perjalanan yang telah disetujui Keuangan yang tercantum. Pembayaran tetap dicatat terpisah.</p>
                 </div>
             </div>
             @if ($deliveryRevenueDetails->isEmpty())
-                <div class="empty-state"><span>↗</span><strong>Belum ada perjalanan selesai</strong><p>Rincian perjalanan akan muncul setelah catatan disetujui.</p></div>
+                <div class="empty-state"><span>↗</span><strong>Belum ada pendapatan terverifikasi</strong><p>Rincian perjalanan muncul setelah Keuangan menyetujui nilai pendapatannya.</p></div>
             @else
                 <div class="table-wrap">
                     <table>
@@ -193,11 +213,12 @@
             @else
                 <div class="table-wrap">
                     <table>
-                        <thead><tr><th>Tanggal diterima</th><th>Pesanan</th><th>Bukti</th><th>Dicatat oleh</th><th>Jumlah diterima</th></tr></thead>
+                        <thead><tr><th>Tanggal diterima</th><th>Pesanan</th><th>Metode</th><th>Bukti</th><th>Dicatat oleh</th><th>Jumlah diterima</th></tr></thead>
                         <tbody>@foreach ($deliveryPaymentDetails as $payment)
                             <tr>
                                 <td>{{ $payment->payment_date->translatedFormat('d M Y') }}</td>
                                 <td><strong>{{ $payment->order->orderNumber() }}</strong><small>{{ $payment->order->customer_name }}</small></td>
+                                <td>{{ $payment->paymentMethodLabel() }}</td>
                                 <td>
                                     @if ($payment->payment_evidence_path)
                                         <x-photo-evidence :record="$payment" type="delivery_order_payment" label="pembayaran pelanggan" />

@@ -85,8 +85,15 @@ class DashboardController extends Controller
             'todayWorkLogCount' => (clone $workLogs)->whereDate('work_date', today())->count(),
             'pendingDeliveryCount' => $user->can('submit-deliveries')
                 ? (clone $deliveries)
-                    ->whereIn('status', [Delivery::STATUS_IN_PROGRESS, Delivery::STATUS_PENDING])
+                    ->whereIn('status', [
+                        Delivery::STATUS_IN_PROGRESS,
+                        Delivery::STATUS_PENDING,
+                        Delivery::STATUS_REJECTED,
+                    ])
                     ->count()
+                : 0,
+            'pendingDeliveryReviewCount' => $canReview
+                ? (clone $deliveries)->where('status', Delivery::STATUS_AWAITING_REVIEW)->count()
                 : 0,
             'todayDeliveryCount' => (clone $deliveries)->whereDate('delivery_date', today())->count(),
             'recentExpenses' => (clone $expenses)

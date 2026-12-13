@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Keuangan mengelola pesanan dan tarif; Manager Lapangan menggunakannya sebagai acuan perjalanan pada menu Muat &amp; bongkar.</p>
+        <p class="muted">Manager Lapangan mengelola data pesanan dan perjalanan. Keuangan memverifikasi pendapatan serta mencatat pembayaran pelanggan dan buktinya.</p>
         @if ($canManageOrders)
             <a class="button button-primary" href="{{ route('delivery-orders.create') }}">＋ Catat pesanan</a>
         @endif
@@ -26,7 +26,9 @@
         @forelse ($orders as $order)
             @php
                 $billedQuantity = (float) ($order->approved_billable_quantity ?? 0);
-                $remainingQuantity = max(0, (float) $order->ordered_quantity - $billedQuantity);
+                $reservedQuantity = (float) ($order->reserved_billable_quantity ?? 0);
+                $verificationQuantity = max(0, $reservedQuantity - $billedQuantity);
+                $remainingQuantity = max(0, (float) $order->ordered_quantity - $reservedQuantity);
                 $depositTarget = $order->depositTarget();
                 $depositPaid = (int) ($order->received_amount ?? 0) >= $depositTarget;
             @endphp
@@ -45,14 +47,15 @@
                 <div class="order-metrics">
                     <div><span>Pesanan</span><strong>{{ number_format((float) $order->ordered_quantity, 2, ',', '.') }} {{ $order->unitLabel() }}</strong></div>
                     <div><span>Ditagihkan</span><strong>{{ number_format($billedQuantity, 2, ',', '.') }} {{ $order->unitLabel() }}</strong></div>
+                    <div><span>Menunggu verifikasi/perbaikan</span><strong>{{ number_format($verificationQuantity, 2, ',', '.') }} {{ $order->unitLabel() }}</strong></div>
                     <div><span>Sisa pesanan</span><strong>{{ number_format($remainingQuantity, 2, ',', '.') }} {{ $order->unitLabel() }}</strong></div>
-                    @if ($canViewFinancials)
+                    @if ($canViewOrderTerms)
                         <div><span>Tarif</span><strong>Rp {{ number_format($order->unit_price, 0, ',', '.') }} / {{ $order->unitLabel() }}</strong></div>
-                        <div><span>Pemasukan tercatat</span><strong>Rp {{ number_format((int) ($order->approved_revenue ?? 0), 0, ',', '.') }}</strong></div>
                         <div><span>DP disepakati</span><strong>{{ $order->deposit_percentage }}% · Rp {{ number_format($depositTarget, 0, ',', '.') }}</strong></div>
                         <div><span>Status DP</span><strong>{{ $depositPaid ? 'Terpenuhi' : 'Belum terpenuhi' }}</strong></div>
-                    @else
-                        <div><span>Status DP</span><strong>{{ $depositPaid ? 'Terpenuhi' : 'Belum terpenuhi' }}</strong></div>
+                    @endif
+                    @if ($canViewFinancials)
+                        <div><span>Pemasukan tercatat</span><strong>Rp {{ number_format((int) ($order->approved_revenue ?? 0), 0, ',', '.') }}</strong></div>
                     @endif
                 </div>
 

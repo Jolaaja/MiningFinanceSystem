@@ -58,6 +58,11 @@ class DeliveryOrder extends Model
         return $this->hasMany(DeliveryOrderPayment::class);
     }
 
+    public function customerInvoices(): HasMany
+    {
+        return $this->hasMany(CustomerInvoice::class);
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

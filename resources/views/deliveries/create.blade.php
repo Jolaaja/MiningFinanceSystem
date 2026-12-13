@@ -13,12 +13,16 @@
             <span>▤</span>
             <strong>Belum ada pesanan yang bisa dikirim</strong>
             @if ($ordersAwaitingDepositCount > 0)
-                <p>DP untuk {{ number_format($ordersAwaitingDepositCount, 0, ',', '.') }} pesanan belum terpenuhi. Catat penerimaan DP dan foto buktinya pada rincian pesanan sebelum memulai perjalanan.</p>
+                <p>DP untuk {{ number_format($ordersAwaitingDepositCount, 0, ',', '.') }} pesanan belum terpenuhi. Minta Keuangan mencatat penerimaan dan bukti transfer sebelum memulai perjalanan.</p>
                 <a class="button button-secondary" href="{{ route('delivery-orders.index') }}">Periksa pesanan dan DP</a>
             @else
-                <p>Hubungi Keuangan untuk menyiapkan pesanan pelanggan sebelum perjalanan muat-bongkar dilaporkan.</p>
+                <p>Buat pesanan terlebih dahulu sebelum perjalanan muat-bongkar dilaporkan.</p>
             @endif
-            <a class="button button-secondary" href="{{ route('delivery-orders.index') }}">Periksa pesanan pelanggan</a>
+            @can('manage-delivery-orders')
+                <a class="button button-primary" href="{{ route('delivery-orders.create') }}">Catat pesanan</a>
+            @else
+                <a class="button button-secondary" href="{{ route('delivery-orders.index') }}">Periksa pesanan pelanggan</a>
+            @endcan
         </div>
     @elseif ($vehicles->isEmpty())
         <div class="panel empty-state">
@@ -37,7 +41,7 @@
                         <select id="delivery_order_id" name="delivery_order_id" required>
                             <option value="">Pilih pesanan</option>
                             @foreach ($orders as $order)
-                                @php($remaining = max(0, (float) $order->ordered_quantity - (float) ($order->approved_deliveries_sum_billable_quantity ?? 0)))
+                                @php($remaining = max(0, (float) $order->ordered_quantity - (float) ($order->reserved_deliveries_sum_billable_quantity ?? 0)))
                                 <option value="{{ $order->id }}" @selected((string) old('delivery_order_id', request('delivery_order_id')) === (string) $order->id)>
                                     {{ $order->orderNumber() }} · {{ $order->customer_name }} · {{ $order->material_name }} · sisa {{ number_format($remaining, 2, ',', '.') }} {{ $order->unitLabel() }}
                                 </option>

@@ -73,9 +73,40 @@ class SubmissionNotification extends Notification
         return new self(
             'delivery',
             $delivery->id,
-            Delivery::STATUS_APPROVED,
-            'Bukti perjalanan baru tersedia',
-            'Bukti foto perjalanan muat-bongkar yang sudah selesai tersedia untuk dilihat.',
+            Delivery::STATUS_AWAITING_REVIEW,
+            'Pendapatan perjalanan perlu diverifikasi',
+            'Perjalanan selesai. Periksa jumlah dan bukti untuk memverifikasi nilai pendapatannya.',
+        );
+    }
+
+    public static function deliveryResubmitted(Delivery $delivery): self
+    {
+        return new self(
+            'delivery',
+            $delivery->id,
+            Delivery::STATUS_AWAITING_REVIEW,
+            'Perbaikan perjalanan perlu ditinjau',
+            'Manager Lapangan mengirim ulang perjalanan setelah melakukan perbaikan.',
+        );
+    }
+
+    public static function deliveryReviewed(Delivery $delivery): self
+    {
+        $statusLabel = $delivery->status === Delivery::STATUS_APPROVED ? 'disetujui' : 'dikembalikan';
+        $message = $delivery->status === Delivery::STATUS_APPROVED
+            ? 'Nilai pendapatan perjalanan Anda telah disetujui Keuangan.'
+            : 'Perjalanan Anda dikembalikan untuk diperbaiki.';
+
+        if (filled($delivery->review_note)) {
+            $message .= ' Catatan Keuangan: '.$delivery->review_note;
+        }
+
+        return new self(
+            'delivery',
+            $delivery->id,
+            $delivery->status,
+            'Pendapatan perjalanan '.$statusLabel,
+            $message,
         );
     }
 

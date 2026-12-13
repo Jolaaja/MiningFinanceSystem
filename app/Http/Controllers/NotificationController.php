@@ -49,6 +49,11 @@ class NotificationController extends Controller
                                         ->orWhereJsonContains('data->subject', 'other_income');
                                 });
                         })
+                        ->orWhere(function (Builder $deliveryQuery): void {
+                            $deliveryQuery
+                                ->whereJsonContains('data->subject', 'delivery')
+                                ->whereJsonContains('data->status', Delivery::STATUS_AWAITING_REVIEW);
+                        })
                         ->orWhereJsonContains('data->status', FundRequest::STATUS_SETTLEMENT_SUBMITTED);
                 })
                 ->count()
@@ -123,6 +128,7 @@ class NotificationController extends Controller
             ],
             'delivery' => [
                 Delivery::STATUS_PENDING,
+                Delivery::STATUS_AWAITING_REVIEW,
                 Delivery::STATUS_APPROVED,
                 Delivery::STATUS_REJECTED,
             ],

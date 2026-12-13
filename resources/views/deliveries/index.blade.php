@@ -7,7 +7,7 @@
     <div class="page-intro page-intro-between">
         <p class="muted">
             @if ($canReview)
-                Lihat foto bukti perjalanan yang sudah diselesaikan Manager Lapangan.
+                Verifikasi nilai pendapatan dari perjalanan yang diselesaikan Manager Lapangan.
             @else
                 Kelola perjalanan dan bukti fotonya. Setelah muatan diterima, kirim foto tiba dan serah-terima sekaligus dari satu formulir. Foto yang keliru hanya dapat diganti oleh pengunggah awal pada tanggal pertama foto tersebut diunggah.
             @endif
@@ -21,11 +21,10 @@
         <div class="alert alert-error" role="alert">{{ $errors->first('delivery_order_id') }}</div>
     @endif
 
-    @unless ($canReview)
-        <section class="panel report-filter">
+    <section class="panel report-filter">
             <form method="GET" action="{{ route('deliveries.index') }}" class="filter-row">
                 <div class="field filter-search">
-                    <label for="delivery-search">Cari catatan</label>
+                    <label for="delivery-search">{{ $canReview ? 'Cari perjalanan' : 'Cari catatan' }}</label>
                     <input id="delivery-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Kendaraan, tiket, pelanggan">
                 </div>
                 <div class="field">
@@ -33,8 +32,9 @@
                     <select id="delivery-status" name="status">
                         <option value="">Semua status</option>
                         <option value="in_progress" @selected(($filters['status'] ?? '') === 'in_progress')>Dalam perjalanan</option>
-                        <option value="pending" @selected(($filters['status'] ?? '') === 'pending')>Menunggu penyelesaian</option>
-                        <option value="approved" @selected(($filters['status'] ?? '') === 'approved')>Selesai</option>
+                        <option value="pending" @selected(($filters['status'] ?? '') === 'pending')>Menunggu penyelesaian lama</option>
+                        <option value="awaiting_review" @selected(($filters['status'] ?? '') === 'awaiting_review')>Menunggu verifikasi Keuangan</option>
+                        <option value="approved" @selected(($filters['status'] ?? '') === 'approved')>Pendapatan disetujui</option>
                         <option value="rejected" @selected(($filters['status'] ?? '') === 'rejected')>Perlu diperbaiki</option>
                     </select>
                 </div>
@@ -43,8 +43,7 @@
                     <a class="button button-quiet button-small" href="{{ route('deliveries.index') }}">Hapus penyaringan</a>
                 @endif
             </form>
-        </section>
-    @endunless
+    </section>
 
     <section class="record-list" aria-label="Daftar catatan muat-bongkar">
         @forelse ($deliveries as $delivery)
@@ -53,13 +52,14 @@
                     <span class="eyebrow">Bukti foto perjalanan</span>
                     <strong>{{ $delivery->delivery_date->translatedFormat('d M Y') }}</strong>
                 </span>
+                <span class="badge {{ $delivery->statusBadgeClass() }}">{{ $delivery->statusLabel() }}</span>
                 <span class="delivery-summary-arrow" aria-hidden="true">→</span>
             </a>
         @empty
             <div class="panel empty-state">
                 <span>▤</span>
                 <strong>{{ ! empty($filters['q']) || ! empty($filters['status']) ? 'Tidak ada catatan yang cocok' : 'Belum ada catatan perjalanan' }}</strong>
-                <p>{{ $canReview ? 'Bukti foto akan tampil setelah Manager Lapangan menyelesaikan perjalanan.' : 'Pilih pesanan dari Keuangan, lalu mulai perjalanan dari menu ini.' }}</p>
+                <p>{{ $canReview ? 'Perjalanan yang menunggu verifikasi dan riwayatnya akan tampil di sini.' : 'Buat pesanan terlebih dahulu, lalu mulai perjalanan dari menu ini.' }}</p>
                 @if (empty($filters['q']) && empty($filters['status']))
                     @can('submit-deliveries')
                     <a class="button button-primary" href="{{ route('deliveries.create') }}">Catat perjalanan pertama</a>

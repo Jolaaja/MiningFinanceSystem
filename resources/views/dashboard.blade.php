@@ -16,9 +16,9 @@
                 @elseif ($canViewBusinessReports && ! $canReview)
                     Pantau catatan lapangan dan perkembangan usaha tanpa perlu memeriksa langsung.
                 @elseif ($canReview)
-                    Kelola pesanan, harga, DP dan pembayaran pelanggan; pantau laporan serta bukti operasional.
+                    Verifikasi pendapatan perjalanan, catat pembayaran pelanggan, dan pantau laporan serta bukti operasional.
                 @else
-                    Kelola kendaraan dan unit, lalu catat perjalanan serta aktivitas lapangan menggunakan pesanan dari Keuangan.
+                    Kelola pesanan, kendaraan dan unit, lalu catat perjalanan serta aktivitas lapangan.
                 @endif
             </p>
             <a class="text-link" href="{{ route('user-guide.index') }}">Lihat panduan penggunaan sesuai peran →</a>
@@ -62,7 +62,7 @@
         <summary class="dashboard-disclosure-summary">
             <span class="dashboard-disclosure-copy">
                 <strong>Ringkasan cepat</strong>
-                <small>{{ number_format($pendingExpenseCount + ($canViewOperationalRecords ? $pendingWorkLogCount + $pendingDeliveryCount : 0), 0, ',', '.') }} catatan perlu ditindaklanjuti</small>
+                <small>{{ number_format($pendingExpenseCount + ($canViewOperationalRecords ? $pendingWorkLogCount + $pendingDeliveryCount : 0) + $pendingDeliveryReviewCount, 0, ',', '.') }} catatan perlu ditindaklanjuti</small>
             </span>
             <span class="dashboard-disclosure-chevron" aria-hidden="true">⌄</span>
         </summary>
@@ -70,9 +70,9 @@
         @if ($canViewBusinessReports)
             <article class="stat-card">
                 <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m5-14.5c0-1.4-2-2.5-5-2.5s-5 1.1-5 2.5 2 2.5 5 2.5 5 1.1 5 2.5-2 2.5-5 2.5-5 1.1-5 2.5 2 2.5 5 2.5 5-1.1 5-2.5"/></svg></div>
-                <div class="stat-label">Nilai perjalanan selesai · bulan ini</div>
+                <div class="stat-label">Pendapatan perjalanan disetujui · bulan ini</div>
                 <div class="stat-value">Rp {{ number_format($approvedRevenueTotal, 0, ',', '.') }}</div>
-                <div class="stat-note">Nilai usaha berdasarkan perjalanan yang diselesaikan Manager Lapangan</div>
+                <div class="stat-note">Nilai usaha dari perjalanan yang diverifikasi Keuangan</div>
             </article>
             <article class="stat-card">
                 <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12v12"/><path d="m19 7-9 9-4-4-4 4"/><path d="M3 20h18"/></svg></div>
@@ -90,12 +90,12 @@
         <article class="stat-card">
             <div class="stat-icon icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></div>
             <div class="stat-label">{{ $canReview ? 'Menunggu tinjauan' : ($canViewOperationalRecords ? 'Perlu ditindaklanjuti' : 'Menunggu pemeriksaan Keuangan') }}</div>
-            <div class="stat-value">{{ number_format($pendingExpenseCount + ($canViewOperationalRecords ? $pendingWorkLogCount + $pendingDeliveryCount : 0), 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
+            <div class="stat-value">{{ number_format($pendingExpenseCount + ($canViewOperationalRecords ? $pendingWorkLogCount + $pendingDeliveryCount : 0) + $pendingDeliveryReviewCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
             <div class="stat-note">
                 @if (auth()->user()->role === 'owner')
                     {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran menunggu
                 @elseif ($canReview)
-                    {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat
+                    {{ number_format($pendingDeliveryReviewCount, 0, ',', '.') }} pendapatan perjalanan · {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran
                 @elseif ($canViewOperationalRecords)
                     {{ number_format($pendingDeliveryCount, 0, ',', '.') }} perjalanan belum selesai · {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat
                 @else
@@ -169,12 +169,25 @@
                                     <h2>{{ $delivery->order->customer_name }} · {{ $delivery->vehicle_plate }}</h2>
                                     <p class="muted">{{ $delivery->order->material_name }} · {{ $delivery->delivery_date->format('d M Y') }} · {{ $delivery->submitter->name }}</p>
                                 </div>
-                                <span class="badge badge-{{ $delivery->status }}">{{ ['in_progress' => 'Dalam perjalanan', 'pending' => 'Menunggu penyelesaian', 'approved' => 'Selesai', 'rejected' => 'Perlu diperbaiki'][$delivery->status] }}</span>
+                                <span class="badge {{ $delivery->statusBadgeClass() }}">{{ $delivery->statusLabel() }}</span>
                             </div>
                             <div class="order-metrics">
                                 <div><span>Muat</span><strong>{{ number_format((float) $delivery->loaded_quantity, 2, ',', '.') }} {{ $delivery->order->unitLabel() }}</strong></div>
                                 <div><span>Bongkar</span><strong>{{ number_format((float) $delivery->unloaded_quantity, 2, ',', '.') }} {{ $delivery->order->unitLabel() }}</strong></div>
-                                <div><span>Nilai pemasukan</span><strong>Rp {{ number_format((int) $delivery->revenue_amount, 0, ',', '.') }}</strong></div>
+                                <div>
+                                    <span>Pendapatan perjalanan</span>
+                                    <strong>
+                                        @if ($delivery->status === \App\Models\Delivery::STATUS_APPROVED)
+                                            Rp {{ number_format((int) $delivery->revenue_amount, 0, ',', '.') }}
+                                        @elseif ($delivery->status === \App\Models\Delivery::STATUS_AWAITING_REVIEW)
+                                            Menunggu verifikasi
+                                        @elseif ($delivery->status === \App\Models\Delivery::STATUS_REJECTED)
+                                            Perlu diperbaiki
+                                        @else
+                                            Belum final
+                                        @endif
+                                    </strong>
+                                </div>
                                 <div><span>Sopir/operator</span><strong>{{ $delivery->driver_name }}</strong></div>
                             </div>
                             @if ($delivery->note)

@@ -52,7 +52,13 @@
             >
                 @csrf
                 @method('PUT')
-                <label for="photo-replacement-{{ $type }}-{{ $record->getKey() }}">Ganti foto hari ini</label>
+                <label for="photo-replacement-{{ $type }}-{{ $record->getKey() }}">
+                    @if ($record instanceof \App\Models\Delivery && $record->status === \App\Models\Delivery::STATUS_REJECTED)
+                        Ganti foto untuk perbaikan yang diminta Keuangan
+                    @else
+                        Ganti foto hari ini
+                    @endif
+                </label>
                 <input
                     id="photo-replacement-{{ $type }}-{{ $record->getKey() }}"
                     name="evidence_{{ $photoEvidence->id }}"
@@ -66,7 +72,11 @@
             </form>
         @elseif ($photoEvidence->uploaded_by === $currentUser?->id)
             <small class="form-hint" data-photo-evidence-lock>
-                @if ($photoEvidence->first_uploaded_at)
+                @if ($record instanceof \App\Models\Payroll && $record->status === \App\Models\Payroll::STATUS_PAID)
+                    Bukti dikunci setelah pembayaran penggajian dicatat.
+                @elseif ($record instanceof \App\Models\Delivery && $record->status === \App\Models\Delivery::STATUS_REJECTED)
+                    Foto hanya dapat diganti saat perjalanan menunggu perbaikan Keuangan.
+                @elseif ($photoEvidence->first_uploaded_at)
                     Foto hanya dapat diganti pada hari pertama diunggah ({{ $photoEvidence->first_uploaded_at->translatedFormat('d M Y') }}).
                 @else
                     Tanggal unggah pertama tidak diketahui, sehingga penggantian foto dikunci.

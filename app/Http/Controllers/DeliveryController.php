@@ -70,17 +70,16 @@ class DeliveryController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $filters = $user->canReviewFinance()
-            ? []
-            : $request->validate([
-                'q' => ['nullable', 'string', 'max:100'],
-                'status' => ['nullable', Rule::in([
-                    Delivery::STATUS_IN_PROGRESS,
-                    Delivery::STATUS_PENDING,
-                    Delivery::STATUS_APPROVED,
-                    Delivery::STATUS_REJECTED,
-                ])],
-            ]);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in([
+                Delivery::STATUS_IN_PROGRESS,
+                Delivery::STATUS_PENDING,
+                Delivery::STATUS_AWAITING_REVIEW,
+                Delivery::STATUS_APPROVED,
+                Delivery::STATUS_REJECTED,
+            ])],
+        ]);
         $search = trim($filters['q'] ?? '');
         $canViewAll = $user->canViewAllOperations();
 
@@ -88,7 +87,12 @@ class DeliveryController extends Controller
             ->when(! $canViewAll, fn (Builder $query) => $query->where('submitted_by', $user->id))
             ->when(
                 $user->canReviewFinance(),
-                fn (Builder $query) => $query->where('status', '!=', Delivery::STATUS_IN_PROGRESS),
+                fn (Builder $query) => $query
+                    ->where('status', '!=', Delivery::STATUS_IN_PROGRESS)
+                    ->orderByRaw('CASE WHEN status = ? THEN 0 WHEN status = ? THEN 1 ELSE 2 END', [
+                        Delivery::STATUS_AWAITING_REVIEW,
+                        Delivery::STATUS_REJECTED,
+                    ]),
             )
             ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
             ->when($search !== '', function (Builder $query) use ($search): void {
@@ -123,7 +127,7 @@ class DeliveryController extends Controller
         $canReview = $user->canReviewFinance();
 
         $this->ensureCanViewDelivery($user, $delivery);
-        $delivery->load(['submitter', 'order', 'photoEvidences.lastUploader']);
+        $delivery->load(['submitter', 'reviewer', 'order', 'photoEvidences.lastUploader']);
 
         $isDeliveryOwner = $user->role === 'operator' && $delivery->submitted_by === $user->id;
         $canEditEvidence = $delivery->photoEvidences
@@ -132,7 +136,7 @@ class DeliveryController extends Controller
         return view('deliveries.show', [
             'delivery' => $delivery,
             'canReview' => $canReview,
-            'canViewFinancials' => $user->can('manage-delivery-orders'),
+            'canViewFinancials' => $user->can('manage-customer-payments'),
             'canEditEvidence' => $canEditEvidence,
             'isDeliveryOwner' => $isDeliveryOwner,
             'isEvidenceEditExpired' => ! $canEditEvidence,
@@ -181,13 +185,13 @@ class DeliveryController extends Controller
     {
         $openOrders = DeliveryOrder::query()
             ->withSum([
-                'deliveries as approved_deliveries_sum_billable_quantity' => fn (Builder $query) => $query
-                    ->where('status', Delivery::STATUS_APPROVED),
+                'deliveries as reserved_deliveries_sum_billable_quantity' => fn (Builder $query) => $query
+                    ->whereIn('status', Delivery::STATUSES_RESERVING_QUANTITY),
             ], 'billable_quantity')
             ->withSum('payments as received_amount', 'amount')
             ->whereRaw(
-                'ordered_quantity > COALESCE((SELECT SUM(deliveries.billable_quantity) FROM deliveries WHERE deliveries.delivery_order_id = delivery_orders.id AND deliveries.status = ?), 0)',
-                [Delivery::STATUS_APPROVED],
+                'ordered_quantity > COALESCE((SELECT SUM(deliveries.billable_quantity) FROM deliveries WHERE deliveries.delivery_order_id = delivery_orders.id AND deliveries.status IN (?, ?, ?, ?)), 0)',
+                Delivery::STATUSES_RESERVING_QUANTITY,
             )
             ->latest('order_date')
             ->latest('id')
@@ -269,11 +273,11 @@ class DeliveryController extends Controller
                     ]);
                 }
 
-                $approvedQuantity = $order->deliveries()
-                    ->where('status', Delivery::STATUS_APPROVED)
+                $reservedQuantity = $order->deliveries()
+                    ->whereIn('status', Delivery::STATUSES_RESERVING_QUANTITY)
                     ->sum('billable_quantity');
 
-                if ($this->quantityInHundredths($approvedQuantity) >= $this->quantityInHundredths($order->ordered_quantity)) {
+                if ($this->quantityInHundredths($reservedQuantity) >= $this->quantityInHundredths($order->ordered_quantity)) {
                     throw ValidationException::withMessages([
                         'delivery_order_id' => 'Pesanan ini sudah mencapai jumlah yang dipesan.',
                     ]);
@@ -404,7 +408,7 @@ class DeliveryController extends Controller
                 $lockedDelivery->update([
                     ...$evidenceChanges,
                     ...$revenueChanges,
-                    'status' => Delivery::STATUS_APPROVED,
+                    'status' => Delivery::STATUS_AWAITING_REVIEW,
                 ]);
 
                 $this->auditTrail->record(
@@ -413,7 +417,7 @@ class DeliveryController extends Controller
                     $lockedDelivery,
                     'Perjalanan muat-bongkar diselesaikan Manager Lapangan',
                     [
-                        'status' => ['old' => $previousStatus, 'new' => Delivery::STATUS_APPROVED],
+                        'status' => ['old' => $previousStatus, 'new' => Delivery::STATUS_AWAITING_REVIEW],
                         'billable_quantity' => ['old' => null, 'new' => $lockedDelivery->billable_quantity],
                         'revenue_amount' => ['old' => 0, 'new' => $lockedDelivery->revenue_amount],
                         'arrival_evidence_captured_at' => [
@@ -427,7 +431,7 @@ class DeliveryController extends Controller
                     ],
                 );
 
-                $this->notifyFinanceOfCompletedDelivery($lockedDelivery);
+                $this->notifyFinanceOfDeliveryForReview($lockedDelivery);
             });
         } catch (Throwable $exception) {
             $this->deleteStoredEvidence($storedEvidencePaths);
@@ -436,7 +440,7 @@ class DeliveryController extends Controller
         }
 
         return redirect()->route('deliveries.index')
-            ->with('success', 'Empat foto lengkap dan perjalanan selesai. Keuangan dapat melihat bukti fotonya.');
+            ->with('success', 'Perjalanan selesai dan menunggu verifikasi nilai pendapatan oleh Keuangan.');
     }
 
     public function completeLegacy(Request $request, Delivery $delivery): RedirectResponse
@@ -476,7 +480,7 @@ class DeliveryController extends Controller
             );
             $lockedDelivery->update([
                 ...$revenueChanges,
-                'status' => Delivery::STATUS_APPROVED,
+                'status' => Delivery::STATUS_AWAITING_REVIEW,
             ]);
             $this->auditTrail->record(
                 $user,
@@ -484,16 +488,206 @@ class DeliveryController extends Controller
                 $lockedDelivery,
                 'Catatan muat-bongkar lama diselesaikan Manager Lapangan',
                 [
-                    'status' => ['old' => Delivery::STATUS_PENDING, 'new' => Delivery::STATUS_APPROVED],
+                    'status' => ['old' => Delivery::STATUS_PENDING, 'new' => Delivery::STATUS_AWAITING_REVIEW],
                     'billable_quantity' => ['old' => null, 'new' => $lockedDelivery->billable_quantity],
                     'revenue_amount' => ['old' => 0, 'new' => $lockedDelivery->revenue_amount],
                 ],
             );
-            $this->notifyFinanceOfCompletedDelivery($lockedDelivery);
+            $this->notifyFinanceOfDeliveryForReview($lockedDelivery);
         });
 
         return redirect()->route('deliveries.index')
-            ->with('success', 'Catatan lama diselesaikan. Keuangan dapat melihat bukti fotonya.');
+            ->with('success', 'Catatan lama selesai dan menunggu verifikasi nilai pendapatan oleh Keuangan.');
+    }
+
+    public function review(Request $request, Delivery $delivery): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', Rule::in([Delivery::STATUS_APPROVED, Delivery::STATUS_REJECTED])],
+            'review_note' => [
+                'nullable',
+                'string',
+                'max:1000',
+                Rule::requiredIf($request->input('status') === Delivery::STATUS_REJECTED),
+            ],
+        ], [
+            'review_note.required' => 'Tulis alasan perbaikan yang perlu dilakukan Manager Lapangan.',
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        DB::transaction(function () use ($delivery, $validated, $user): void {
+            $lockedDelivery = Delivery::query()->lockForUpdate()->findOrFail($delivery->id);
+
+            if ($lockedDelivery->status !== Delivery::STATUS_AWAITING_REVIEW) {
+                abort(409, 'Perjalanan ini tidak sedang menunggu verifikasi Keuangan.');
+            }
+
+            $previousStatus = $lockedDelivery->status;
+            $previousReviewNote = $lockedDelivery->review_note;
+            $lockedDelivery->update([
+                'status' => $validated['status'],
+                'review_note' => $validated['review_note'] ?? null,
+                'reviewed_by' => $user->id,
+                'reviewed_at' => now(),
+            ]);
+
+            $this->auditTrail->record(
+                $user,
+                'delivery.reviewed',
+                $lockedDelivery,
+                $validated['status'] === Delivery::STATUS_APPROVED
+                    ? 'Pendapatan perjalanan disetujui Keuangan'
+                    : 'Perjalanan dikembalikan untuk perbaikan',
+                [
+                    'status' => ['old' => $previousStatus, 'new' => $lockedDelivery->status],
+                    'review_note' => ['old' => $previousReviewNote, 'new' => $lockedDelivery->review_note],
+                    'reviewed_by' => ['old' => null, 'new' => $user->id],
+                    'reviewed_at' => ['old' => null, 'new' => $lockedDelivery->reviewed_at?->toIso8601String()],
+                ],
+            );
+
+            $submitter = $lockedDelivery->submitter;
+            if ($submitter instanceof User) {
+                $submitter->notify(SubmissionNotification::deliveryReviewed($lockedDelivery));
+            }
+        });
+
+        return redirect()->route('deliveries.show', $delivery)
+            ->with(
+                'success',
+                $validated['status'] === Delivery::STATUS_APPROVED
+                    ? 'Pendapatan perjalanan berhasil diverifikasi.'
+                    : 'Perjalanan dikembalikan kepada Manager Lapangan untuk diperbaiki.',
+            );
+    }
+
+    public function resubmitCorrection(Request $request, Delivery $delivery): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        abort_unless($delivery->submitted_by === $user->id, 404);
+        abort_unless($delivery->status === Delivery::STATUS_REJECTED, 409);
+
+        $delivery->loadMissing('order');
+        $isTripOrder = $delivery->order->quantity_unit === DeliveryOrder::UNIT_TRIP;
+        $requiresManualQuantity = $delivery->revenue_trigger === DeliveryOrder::BILLING_MANUAL;
+        $validated = $request->validate([
+            'loaded_quantity' => $isTripOrder
+                ? ['prohibited']
+                : ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
+            'unloaded_quantity' => $isTripOrder
+                ? ['prohibited']
+                : ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
+            'billable_quantity' => [
+                Rule::requiredIf($requiresManualQuantity),
+                $requiresManualQuantity ? 'numeric' : 'prohibited',
+                'nullable',
+                'decimal:0,2',
+                'min:0.01',
+                'max:999999.99',
+            ],
+        ], [
+            'billable_quantity.required' => 'Jumlah yang ditagihkan wajib diisi untuk pesanan dengan konfirmasi manual.',
+        ]);
+
+        $unloadedQuantity = $isTripOrder ? 1 : $validated['unloaded_quantity'];
+        if (
+            $requiresManualQuantity
+            && $this->quantityInHundredths($validated['billable_quantity'])
+            > $this->quantityInHundredths($unloadedQuantity)
+        ) {
+            throw ValidationException::withMessages([
+                'billable_quantity' => 'Jumlah yang ditagihkan tidak boleh melebihi jumlah bongkar yang diterima.',
+            ]);
+        }
+
+        DB::transaction(function () use (
+            $delivery,
+            $user,
+            $validated,
+            $isTripOrder,
+            $unloadedQuantity,
+        ): void {
+            $lockedDelivery = Delivery::query()->lockForUpdate()->findOrFail($delivery->id);
+            abort_unless(
+                $lockedDelivery->submitted_by === $user->id
+                    && $lockedDelivery->status === Delivery::STATUS_REJECTED,
+                409,
+            );
+            abort_if(
+                $lockedDelivery->ticket_evidence_path === null
+                    || $lockedDelivery->departure_evidence_path === null
+                    || $lockedDelivery->arrival_evidence_path === null
+                    || $lockedDelivery->unloading_evidence_path === null,
+                409,
+                'Lengkapi semua bukti foto sebelum mengirim ulang perjalanan.',
+            );
+
+            $previousValues = [
+                'loaded_quantity' => $lockedDelivery->loaded_quantity,
+                'unloaded_quantity' => $lockedDelivery->unloaded_quantity,
+                'billable_quantity' => $lockedDelivery->billable_quantity,
+                'revenue_amount' => $lockedDelivery->revenue_amount,
+                'status' => $lockedDelivery->status,
+                'review_note' => $lockedDelivery->review_note,
+                'reviewed_by' => $lockedDelivery->reviewed_by,
+                'reviewed_at' => $lockedDelivery->reviewed_at?->toIso8601String(),
+            ];
+            $lockedDelivery->fill([
+                'loaded_quantity' => $isTripOrder ? 1 : $validated['loaded_quantity'],
+                'unloaded_quantity' => $unloadedQuantity,
+            ]);
+            $revenueChanges = $this->calculateDeliveryRevenue(
+                $lockedDelivery,
+                $validated['billable_quantity'] ?? null,
+            );
+            $lockedDelivery->update([
+                ...$revenueChanges,
+                'status' => Delivery::STATUS_AWAITING_REVIEW,
+                'review_note' => null,
+                'reviewed_by' => null,
+                'reviewed_at' => null,
+            ]);
+
+            $this->auditTrail->record(
+                $user,
+                'delivery.resubmitted',
+                $lockedDelivery,
+                'Perjalanan diperbaiki dan diajukan ulang untuk verifikasi',
+                [
+                    'loaded_quantity' => [
+                        'old' => $previousValues['loaded_quantity'],
+                        'new' => $lockedDelivery->loaded_quantity,
+                    ],
+                    'unloaded_quantity' => [
+                        'old' => $previousValues['unloaded_quantity'],
+                        'new' => $lockedDelivery->unloaded_quantity,
+                    ],
+                    'billable_quantity' => [
+                        'old' => $previousValues['billable_quantity'],
+                        'new' => $lockedDelivery->billable_quantity,
+                    ],
+                    'revenue_amount' => [
+                        'old' => $previousValues['revenue_amount'],
+                        'new' => $lockedDelivery->revenue_amount,
+                    ],
+                    'status' => [
+                        'old' => $previousValues['status'],
+                        'new' => $lockedDelivery->status,
+                    ],
+                    'review_note' => ['old' => $previousValues['review_note'], 'new' => null],
+                    'reviewed_by' => ['old' => $previousValues['reviewed_by'], 'new' => null],
+                    'reviewed_at' => ['old' => $previousValues['reviewed_at'], 'new' => null],
+                ],
+            );
+
+            $this->notifyFinanceOfDeliveryForReview($lockedDelivery, true);
+        });
+
+        return redirect()->route('deliveries.show', $delivery)
+            ->with('success', 'Perbaikan perjalanan dikirim dan menunggu verifikasi Keuangan.');
     }
 
     public function updateEvidence(Request $request, Delivery $delivery, string $evidenceType): RedirectResponse
@@ -715,10 +909,14 @@ class DeliveryController extends Controller
             DeliveryOrder::BILLING_MANUAL => $manualQuantity,
             default => $delivery->unloaded_quantity,
         };
-        $alreadyBilledQuantity = $order->deliveries()
-            ->where('status', Delivery::STATUS_APPROVED)
+        $reservedQuantity = $order->deliveries()
+            ->whereIn('status', Delivery::STATUSES_RESERVING_QUANTITY)
+            ->when(
+                $delivery->exists,
+                fn (Builder $query) => $query->where('id', '<>', $delivery->getKey()),
+            )
             ->sum('billable_quantity');
-        $newBilledHundredths = $this->quantityInHundredths($alreadyBilledQuantity)
+        $newBilledHundredths = $this->quantityInHundredths($reservedQuantity)
             + $this->quantityInHundredths($billableQuantity);
 
         if ($newBilledHundredths > $this->quantityInHundredths($order->ordered_quantity)) {
@@ -740,7 +938,7 @@ class DeliveryController extends Controller
         ];
     }
 
-    private function notifyFinanceOfCompletedDelivery(Delivery $delivery): void
+    private function notifyFinanceOfDeliveryForReview(Delivery $delivery, bool $isCorrection = false): void
     {
         $financeUsers = User::query()
             ->where('role', 'finance')
@@ -749,7 +947,9 @@ class DeliveryController extends Controller
 
         Notification::send(
             $financeUsers,
-            SubmissionNotification::deliveryCompleted($delivery),
+            $isCorrection
+                ? SubmissionNotification::deliveryResubmitted($delivery)
+                : SubmissionNotification::deliveryCompleted($delivery),
         );
     }
 

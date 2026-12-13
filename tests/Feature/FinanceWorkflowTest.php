@@ -109,7 +109,7 @@ class FinanceWorkflowTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSeeText('1 catatan')
-            ->assertSeeText('1 pengeluaran · 0 aktivitas alat');
+            ->assertSeeText('0 pendapatan perjalanan · 1 pengeluaran');
     }
 
     public function test_operator_dashboard_keeps_secondary_actions_and_recent_data_in_disclosures(): void
@@ -793,6 +793,22 @@ class FinanceWorkflowTest extends TestCase
             'revenue_amount' => 1960000,
         ]);
         Delivery::factory()->for($order, 'order')->create([
+            'delivery_date' => today()->toDateString(),
+            'vehicle_plate' => 'AWAITING-REVIEW-TRIP',
+            'status' => Delivery::STATUS_AWAITING_REVIEW,
+            'billable_quantity' => 6,
+            'unit_price' => 245000,
+            'revenue_amount' => 1470000,
+        ]);
+        Delivery::factory()->for($order, 'order')->create([
+            'delivery_date' => today()->toDateString(),
+            'vehicle_plate' => 'REJECTED-TRIP',
+            'status' => Delivery::STATUS_REJECTED,
+            'billable_quantity' => 3,
+            'unit_price' => 245000,
+            'revenue_amount' => 735000,
+        ]);
+        Delivery::factory()->for($order, 'order')->create([
             'delivery_date' => today()->subMonth()->toDateString(),
             'vehicle_plate' => 'OUTSIDE-PERIOD',
             'status' => Delivery::STATUS_APPROVED,
@@ -816,8 +832,8 @@ class FinanceWorkflowTest extends TestCase
         $this->actingAs($finance)
             ->get(route('reports.index', ['month' => today()->format('Y-m')]))
             ->assertOk()
-            ->assertSeeText('Rincian nilai perjalanan')
-            ->assertSeeText('Nilai ini belum tentu sudah dibayar.')
+            ->assertSeeText('Rincian pendapatan terverifikasi')
+            ->assertSeeText('Pembayaran tetap dicatat terpisah.')
             ->assertSeeText($order->orderNumber())
             ->assertSeeText('PT Tambang Sentosa')
             ->assertSeeText('Batu split')
@@ -831,10 +847,13 @@ class FinanceWorkflowTest extends TestCase
             ->assertSeeText('Rp 1.000.000')
             ->assertSeeText('Keuangan NKM')
             ->assertDontSeeText('PENDING-TRIP')
+            ->assertDontSeeText('AWAITING-REVIEW-TRIP')
+            ->assertDontSeeText('REJECTED-TRIP')
             ->assertDontSeeText('OUTSIDE-PERIOD')
             ->assertDontSeeText('TRF-OUTSIDE-PERIOD')
             ->assertViewHas('deliveryRevenueDetails', fn ($deliveries): bool => $deliveries->total() === 2)
-            ->assertViewHas('deliveryPaymentDetails', fn ($payments): bool => $payments->total() === 1);
+            ->assertViewHas('deliveryPaymentDetails', fn ($payments): bool => $payments->total() === 1)
+            ->assertViewHas('pendingDeliveryCount', 3);
     }
 
     public function test_owner_report_does_not_expose_finance_only_trip_details(): void
@@ -852,8 +871,8 @@ class FinanceWorkflowTest extends TestCase
         $this->actingAs($owner)
             ->get(route('reports.index'))
             ->assertOk()
-            ->assertSeeText('Nilai perjalanan selesai')
-            ->assertDontSeeText('Rincian nilai perjalanan')
+            ->assertSeeText('Pendapatan perjalanan disetujui Keuangan')
+            ->assertDontSeeText('Rincian pendapatan terverifikasi')
             ->assertDontSeeText($order->orderNumber())
             ->assertViewHas('deliveryRevenueDetails', null)
             ->assertViewHas('deliveryPaymentDetails', null);
@@ -1034,14 +1053,37 @@ class FinanceWorkflowTest extends TestCase
             ->get(route('reports.income.export', $period))
             ->assertDownload('laporan-pemasukan-pembayaran-'.today()->format('Y-m').'.csv');
         $incomeCsv = $incomeResponse->streamedContent();
+        $incomeRows = array_map(
+            static fn (string $row): array => str_getcsv($row),
+            preg_split('/\r\n|\r|\n/', trim($incomeCsv)) ?: [],
+        );
+        $this->assertNotEmpty($incomeRows);
+        $this->assertCount(11, $incomeRows[0]);
+        foreach ($incomeRows as $incomeRow) {
+            $this->assertCount(11, $incomeRow);
+        }
 
-        $this->assertStringContainsString('Nilai perjalanan selesai', $incomeCsv);
+        $paymentRows = array_values(array_filter(
+            $incomeRows,
+            static fn (array $row): bool => ($row[0] ?? null) === 'Pembayaran pelanggan diterima',
+        ));
+        $this->assertCount(1, $paymentRows);
+        $this->assertSame('Transfer', $paymentRows[0][9]);
+
+        $this->assertStringContainsString('Pendapatan perjalanan terverifikasi', $incomeCsv);
         $this->assertStringContainsString('Pembayaran pelanggan diterima', $incomeCsv);
+        $this->assertStringContainsString('Metode pembayaran', $incomeCsv);
+        $this->assertStringContainsString('Transfer', $incomeCsv);
         $this->assertStringContainsString('Pengembalian sisa dana LPJ', $incomeCsv);
         $this->assertStringContainsString('PG-002', $incomeCsv);
         $this->assertStringContainsString('RET-REPORT-002', $incomeCsv);
         $this->assertStringContainsString("'=HYPERLINK", $incomeCsv);
         $this->assertStringNotContainsString("'=HYPERLINK(\"https://example.invalid\",\"payment\")", $incomeCsv);
+
+        $this->get(route('reports.index', $period))
+            ->assertOk()
+            ->assertSeeText('Metode')
+            ->assertSeeText('Transfer');
 
         $fundResponse = $this->get(route('reports.fund-requests.export', $period))
             ->assertDownload('laporan-dana-operasional-'.today()->format('Y-m').'.csv');

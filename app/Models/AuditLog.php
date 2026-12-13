@@ -22,6 +22,7 @@ class AuditLog extends Model
             'delivery.submitted' => 'Catatan muat-bongkar dikirim',
             'delivery.reviewed' => 'Catatan muat-bongkar diperiksa',
             'delivery.completed' => 'Perjalanan muat-bongkar diselesaikan',
+            'delivery.resubmitted' => 'Perjalanan diajukan ulang untuk verifikasi',
             'delivery.evidence_updated' => 'Foto bukti perjalanan diperbarui',
             'delivery_order.created' => 'Pesanan muatan pasir dibuat',
             'delivery_order.payment_recorded' => 'Pembayaran pesanan dicatat',

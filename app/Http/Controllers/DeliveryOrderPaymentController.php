@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -24,9 +25,15 @@ class DeliveryOrderPaymentController extends Controller
         $validated = $request->validate([
             'payment_date' => ['required', 'date', 'before_or_equal:today'],
             'amount' => ['required', 'integer', 'min:1', 'max:999999999999999'],
+            'payment_method' => ['required', Rule::in([
+                DeliveryOrderPayment::METHOD_TRANSFER,
+                DeliveryOrderPayment::METHOD_CASH,
+            ])],
             'payment_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
             'payment_evidence.required' => 'Foto bukti pembayaran wajib diunggah.',
+            'payment_method.required' => 'Pilih metode pembayaran.',
+            'payment_method.in' => 'Metode pembayaran harus Transfer atau Tunai.',
         ]);
 
         /** @var User $user */
@@ -44,7 +51,7 @@ class DeliveryOrderPaymentController extends Controller
 
                 if ($validated['amount'] > $remainingAmount) {
                     throw ValidationException::withMessages([
-                        'amount' => 'Pembayaran melebihi DP yang disepakati atau nilai perjalanan yang sudah diselesaikan.',
+                        'amount' => 'Pembayaran melebihi DP yang disepakati atau nilai perjalanan yang sudah disetujui Keuangan.',
                     ]);
                 }
 
@@ -61,6 +68,7 @@ class DeliveryOrderPaymentController extends Controller
                     'delivery_order_id' => $order->id,
                     'payment_date' => $validated['payment_date'],
                     'amount' => $validated['amount'],
+                    'payment_method' => $validated['payment_method'],
                     'payment_evidence_path' => $storedEvidencePath,
                     'recorded_by' => $user->id,
                 ]);
@@ -74,6 +82,7 @@ class DeliveryOrderPaymentController extends Controller
                         'delivery_order_id' => ['old' => null, 'new' => $order->id],
                         'payment_date' => ['old' => null, 'new' => $payment->payment_date->toDateString()],
                         'amount' => ['old' => null, 'new' => $payment->amount],
+                        'payment_method' => ['old' => null, 'new' => $payment->payment_method],
                         'payment_evidence_attached' => ['old' => false, 'new' => true],
                     ],
                 );
@@ -98,7 +107,7 @@ class DeliveryOrderPaymentController extends Controller
         $evidencePath = $payment->payment_evidence_path;
         abort_if($evidencePath === null, 404);
         abort_unless(
-            $request->user()->can('manage-delivery-orders')
+            $request->user()->can('manage-customer-payments')
             || $request->user()->can('view-business-reports'),
             404,
         );

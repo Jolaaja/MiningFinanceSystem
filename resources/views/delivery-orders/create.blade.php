@@ -56,7 +56,7 @@
                 <div class="field">
                     <label for="deposit_percentage">DP sebelum pengiriman (%) <span class="required">*</span></label>
                     <input id="deposit_percentage" name="deposit_percentage" type="number" min="0" max="100" step="1" value="{{ old('deposit_percentage') }}" placeholder="Contoh: 30" required>
-                    <small class="form-hint">0% berarti bayar sesuai perjalanan yang selesai; 1–99% perlu dicatat sebelum perjalanan pertama; 100% berarti lunas sebelum pengiriman.</small>
+                    <small class="form-hint">0% berarti bayar sesuai pendapatan perjalanan yang disetujui Keuangan; 1–99% perlu dicatat sebelum perjalanan pertama; 100% berarti lunas sebelum pengiriman.</small>
                     @error('deposit_percentage')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">

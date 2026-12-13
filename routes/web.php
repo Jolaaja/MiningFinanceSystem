@@ -3,10 +3,13 @@
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\BudgetController;
+use App\Http\Controllers\CustomerInvoiceController;
+use App\Http\Controllers\CustomerInvoicePaymentAllocationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\DeliveryOrderController;
 use App\Http\Controllers\DeliveryOrderPaymentController;
+use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
@@ -15,6 +18,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperatorHistoryController;
 use App\Http\Controllers\OtherIncomeController;
 use App\Http\Controllers\PayoutAccountController;
+use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\PhotoEvidenceController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UserController;
@@ -59,11 +63,20 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
             ->name('delivery-orders.store');
         Route::get('/pesanan/{deliveryOrder}', [DeliveryOrderController::class, 'show'])->name('delivery-orders.show');
         Route::post('/pesanan/{deliveryOrder}/pembayaran', [DeliveryOrderPaymentController::class, 'store'])
-            ->middleware('can:manage-delivery-orders')
+            ->middleware('can:manage-customer-payments')
             ->name('delivery-order-payments.store');
     });
     Route::get('/pesanan/pembayaran/{payment}/bukti', [DeliveryOrderPaymentController::class, 'evidence'])
         ->name('delivery-order-payments.evidence');
+    Route::middleware('can:manage-customer-invoices')->group(function (): void {
+        Route::get('/invoice-pelanggan', [CustomerInvoiceController::class, 'index'])->name('customer-invoices.index');
+        Route::get('/invoice-pelanggan/baru', [CustomerInvoiceController::class, 'create'])->name('customer-invoices.create');
+        Route::post('/invoice-pelanggan', [CustomerInvoiceController::class, 'store'])->name('customer-invoices.store');
+        Route::put('/invoice-pelanggan/{customerInvoice}/alokasi-pembayaran/{payment}', [CustomerInvoicePaymentAllocationController::class, 'update'])
+            ->name('customer-invoices.allocations.update');
+        Route::get('/invoice-pelanggan/{customerInvoice}', [CustomerInvoiceController::class, 'show'])
+            ->name('customer-invoices.show');
+    });
     Route::get('/bukti-foto/{photoEvidence}/status', [PhotoEvidenceController::class, 'status'])
         ->name('photo-evidences.status');
     Route::put('/bukti-foto/{photoEvidence}', [PhotoEvidenceController::class, 'update'])
@@ -84,6 +97,12 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         Route::post('/pengiriman/{delivery}/selesaikan-catatan-lama', [DeliveryController::class, 'completeLegacy'])
             ->middleware('can:submit-deliveries')
             ->name('deliveries.legacy-complete');
+        Route::post('/pengiriman/{delivery}/tinjau-pendapatan', [DeliveryController::class, 'review'])
+            ->middleware('can:review-finance')
+            ->name('deliveries.review');
+        Route::post('/pengiriman/{delivery}/ajukan-ulang', [DeliveryController::class, 'resubmitCorrection'])
+            ->middleware('can:submit-deliveries')
+            ->name('deliveries.resubmit');
         Route::get('/pengiriman/{delivery}/status-foto', [DeliveryController::class, 'evidenceStatus'])
             ->name('deliveries.evidence-status');
         Route::get('/pengiriman/{delivery}/bukti/{evidenceType}', [DeliveryController::class, 'evidence'])
@@ -173,6 +192,25 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::post('/anggaran', [BudgetController::class, 'store'])
         ->middleware('can:review-finance')
         ->name('budgets.store');
+    Route::middleware('can:manage-payroll')->group(function (): void {
+        Route::get('/karyawan', [EmployeeController::class, 'index'])->name('employees.index');
+        Route::post('/karyawan', [EmployeeController::class, 'store'])->name('employees.store');
+        Route::patch('/karyawan/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
+
+        Route::get('/penggajian', [PayrollController::class, 'index'])->name('payrolls.index');
+        Route::get('/penggajian/baru', [PayrollController::class, 'create'])->name('payrolls.create');
+        Route::post('/penggajian', [PayrollController::class, 'store'])->name('payrolls.store');
+        Route::get('/penggajian/{payroll}', [PayrollController::class, 'show'])->name('payrolls.show');
+        Route::get('/penggajian/{payroll}/ubah', [PayrollController::class, 'edit'])->name('payrolls.edit');
+        Route::put('/penggajian/{payroll}', [PayrollController::class, 'update'])->name('payrolls.update');
+        Route::post('/penggajian/{payroll}/pembayaran', [PayrollController::class, 'markPaid'])
+            ->name('payrolls.payment.store');
+        Route::get('/penggajian/{payroll}/bukti-pembayaran', [PayrollController::class, 'paymentEvidence'])
+            ->name('payrolls.payment-evidence');
+    });
+    Route::get('/ringkasan-penggajian', [PayrollController::class, 'summary'])
+        ->middleware('can:view-payroll-summary')
+        ->name('payrolls.summary');
     Route::middleware('can:view-operational-records')->group(function (): void {
         Route::get('/aktivitas-alat', [WorkLogController::class, 'index'])->name('work-logs.index');
         Route::get('/aktivitas-alat/baru', [WorkLogController::class, 'create'])

@@ -40,6 +40,7 @@ class UserGuideTest extends TestCase
                 [
                     route('work-logs.create'),
                     route('expenses.create'),
+                    route('delivery-orders.create'),
                     route('delivery-orders.index'),
                     route('vehicles.index'),
                     route('equipment.index'),
@@ -55,7 +56,7 @@ class UserGuideTest extends TestCase
                 [
                     route('expenses.create'),
                     route('expenses.index'),
-                    route('delivery-orders.create'),
+                    route('customer-invoices.index'),
                     route('delivery-orders.index'),
                     route('work-logs.index'),
                     route('deliveries.index'),
@@ -117,13 +118,13 @@ class UserGuideTest extends TestCase
             ->assertSee('Manager Lapangan mendaftarkan dan mengaktifkan kendaraan serta unit')
             ->assertSee('unggah foto saat tiba dan setelah serah-terima dalam satu formulir')
             ->assertSee('tanggal pertama foto tersebut diunggah')
-            ->assertSee('tanggal batasnya terlihat di bawah foto')
+            ->assertSee('Tanggal batas penggantian ditampilkan di bawah foto')
             ->assertSee('Ajukan dana operasional')
             ->assertSee('sopir/operator menghubungi Manager Lapangan')
-            ->assertSee('status kelayakan DP')
-            ->assertSee('tanpa melihat harga atau nominal pembayaran')
+            ->assertSee('Manager Lapangan mengisi rincian pesanan termasuk harga serta DP')
+            ->assertSee('tidak dapat melihat nominal pembayaran atau bukti transfer')
             ->assertSee('Dasar jumlah tagihan mengikuti pesanan')
-            ->assertSee('harga dan pembayaran pelanggan tetap dikelola Keuangan')
+            ->assertSee('Anda mengisi harga serta DP dalam pesanan')
             ->assertSee('Pemasukan lainnya')
             ->assertSee('data pelapor/kendaraan')
             ->assertSee('ajukan ulang paling banyak satu kali')
@@ -134,7 +135,7 @@ class UserGuideTest extends TestCase
             ->assertSee(route('delivery-orders.index'))
             ->assertSee(route('vehicles.index'))
             ->assertSee(route('equipment.index'))
-            ->assertDontSee(route('delivery-orders.create'))
+            ->assertSee(route('delivery-orders.create'))
             ->assertSee(route('expenses.index'))
             ->assertSee(route('fund-requests.index'));
     }
@@ -176,8 +177,14 @@ class UserGuideTest extends TestCase
             ->assertSee('catatan penolakan lama')
             ->assertSee('kuitansi serah-terima tunai')
             ->assertSee('nama pengunggah terbaru akan diperbarui otomatis')
-            ->assertSee('Kelola pesanan dan pembayaran pelanggan')
-            ->assertSee(route('delivery-orders.create'))
+            ->assertSee('Catat pembayaran pelanggan')
+            ->assertSee('alokasikan nominal penerimaan secara manual ke invoice terkait')
+            ->assertSee('satu pembayaran dapat dibagi ke beberapa invoice')
+            ->assertSee('Buat invoice customer')
+            ->assertSee('perjalanan yang sudah disetujui Keuangan dan belum pernah ditagihkan')
+            ->assertSee(route('customer-invoices.index'))
+            ->assertSee('Manager Lapangan membuat pesanan beserta harga')
+            ->assertDontSee(route('delivery-orders.create'))
             ->assertSee(route('delivery-orders.index'))
             ->assertSee(route('deliveries.index'))
             ->assertDontSee(route('vehicles.index'))

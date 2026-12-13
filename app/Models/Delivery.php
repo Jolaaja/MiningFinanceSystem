@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 #[Fillable([
@@ -45,9 +46,18 @@ class Delivery extends Model
 
     public const STATUS_PENDING = 'pending';
 
+    public const STATUS_AWAITING_REVIEW = 'awaiting_review';
+
     public const STATUS_APPROVED = 'approved';
 
     public const STATUS_REJECTED = 'rejected';
+
+    public const STATUSES_RESERVING_QUANTITY = [
+        self::STATUS_PENDING,
+        self::STATUS_AWAITING_REVIEW,
+        self::STATUS_APPROVED,
+        self::STATUS_REJECTED,
+    ];
 
     public const VEHICLE_DUMP_TRUCK = 'dump_truck';
 
@@ -98,6 +108,11 @@ class Delivery extends Model
         return $this->morphMany(PhotoEvidence::class, 'evidenceable');
     }
 
+    public function customerInvoiceLine(): HasOne
+    {
+        return $this->hasOne(CustomerInvoiceLine::class);
+    }
+
     public function vehicleTypeLabel(): string
     {
         if ($this->vehicle_type === null) {
@@ -105,6 +120,27 @@ class Delivery extends Model
         }
 
         return self::vehicleTypes()[$this->vehicle_type] ?? 'Belum ditentukan';
+    }
+
+    public function statusLabel(): string
+    {
+        return match ($this->status) {
+            self::STATUS_IN_PROGRESS => 'Dalam perjalanan',
+            self::STATUS_PENDING => 'Menunggu penyelesaian lama',
+            self::STATUS_AWAITING_REVIEW => 'Menunggu verifikasi Keuangan',
+            self::STATUS_APPROVED => 'Pendapatan disetujui',
+            self::STATUS_REJECTED => 'Perlu diperbaiki',
+            default => $this->status,
+        };
+    }
+
+    public function statusBadgeClass(): string
+    {
+        return match ($this->status) {
+            self::STATUS_APPROVED => 'badge-approved',
+            self::STATUS_REJECTED => 'badge-rejected',
+            default => 'badge-pending',
+        };
     }
 
     /**

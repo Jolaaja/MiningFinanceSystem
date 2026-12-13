@@ -29,16 +29,31 @@
         <article class="stat-card">
             <div class="stat-label">Jumlah ditagihkan</div>
             <div class="stat-value">{{ number_format($approvedQuantity, 2, ',', '.') }} <span class="stat-unit">{{ $order->unitLabel() }}</span></div>
-            <div class="stat-note">Dari perjalanan yang diselesaikan</div>
+            <div class="stat-note">Dari perjalanan yang disetujui Keuangan</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-label">Menunggu verifikasi/perbaikan</div>
+            <div class="stat-value">{{ number_format($verificationQuantity, 2, ',', '.') }} <span class="stat-unit">{{ $order->unitLabel() }}</span></div>
+            <div class="stat-note">@if ($canViewFinancials) Rp {{ number_format($verificationRevenue, 0, ',', '.') }} nilai belum disetujui @else Belum masuk jumlah yang ditagihkan @endif</div>
         </article>
         <article class="stat-card">
             <div class="stat-label">Sisa pesanan</div>
             <div class="stat-value">{{ number_format($remainingQuantity, 2, ',', '.') }} <span class="stat-unit">{{ $order->unitLabel() }}</span></div>
-            <div class="stat-note">Belum masuk jumlah yang ditagihkan</div>
+            <div class="stat-note">Tersedia untuk perjalanan baru</div>
         </article>
+        @if ($canViewOrderTerms)
+            <article class="stat-card">
+                <div class="stat-label">Tarif pesanan</div>
+                <div class="stat-value">Rp {{ number_format($order->unit_price, 0, ',', '.') }} <span class="stat-unit">/ {{ $order->unitLabel() }}</span></div>
+                <div class="stat-note">DP disepakati {{ $order->deposit_percentage }}% · Rp {{ number_format($depositTargetAmount, 0, ',', '.') }}</div>
+                @unless ($canViewFinancials)
+                    <div class="stat-note">Status DP: {{ $canStartDelivery ? 'terpenuhi' : 'belum terpenuhi' }}</div>
+                @endunless
+            </article>
+        @endif
         @if ($canViewFinancials)
             <article class="stat-card">
-                <div class="stat-label">Nilai perjalanan selesai</div>
+                <div class="stat-label">Pendapatan perjalanan disetujui</div>
                 <div class="stat-value">Rp {{ number_format($approvedRevenue, 0, ',', '.') }}</div>
                 <div class="stat-note">Diterima Rp {{ number_format($receivedAmount, 0, ',', '.') }} · masih dapat ditagih Rp {{ number_format($outstandingAmount, 0, ',', '.') }}</div>
                 <div class="stat-note">DP {{ $order->deposit_percentage }}% · target Rp {{ number_format($depositTargetAmount, 0, ',', '.') }} · {{ $depositBalanceAmount > 0 ? 'kurang Rp '.number_format($depositBalanceAmount, 0, ',', '.') : 'terpenuhi' }}</div>
@@ -47,7 +62,7 @@
     </section>
 
     @unless ($canViewFinancials)
-        <p class="form-hint">Status DP: {{ $canStartDelivery ? 'terpenuhi' : 'belum terpenuhi' }}. Keuangan mengelola nominal harga dan pembayaran.</p>
+        <p class="form-hint">Keuangan mencatat penerimaan pembayaran beserta metode dan bukti. Rincian pembayaran tidak ditampilkan di akun Manager Lapangan.</p>
     @endunless
 
     <section class="panel">
@@ -70,9 +85,9 @@
                             <td>{{ $delivery->driver_name }}<small>Dicatat {{ $delivery->submitter?->name ?? 'akun dihapus' }}</small></td>
                             <td>{{ number_format((float) $delivery->loaded_quantity, 2, ',', '.') }} {{ $order->unitLabel() }}</td>
                             <td>{{ number_format((float) $delivery->unloaded_quantity, 2, ',', '.') }} {{ $order->unitLabel() }}</td>
-                            <td><span class="badge badge-{{ $delivery->status }}">{{ ['in_progress' => 'Dalam perjalanan', 'pending' => 'Menunggu penyelesaian', 'approved' => 'Selesai', 'rejected' => 'Perlu diperbaiki'][$delivery->status] }}</span>@if ($delivery->review_note)<small class="review-note">{{ $delivery->review_note }}</small>@endif</td>
+                            <td><span class="badge {{ $delivery->statusBadgeClass() }}">{{ $delivery->statusLabel() }}</span>@if ($delivery->review_note)<small class="review-note">{{ $delivery->review_note }}</small>@endif</td>
                             @if ($canViewFinancials)
-                                <td class="amount">{{ $delivery->status === 'approved' ? 'Rp '.number_format($delivery->revenue_amount, 0, ',', '.') : '-' }}</td>
+                                <td class="amount">{{ $delivery->status === \App\Models\Delivery::STATUS_APPROVED ? 'Rp '.number_format($delivery->revenue_amount, 0, ',', '.') : '-' }}</td>
                             @endif
                         </tr>
                     @endforeach
@@ -86,10 +101,10 @@
     @if ($canViewFinancials)
         <section class="panel">
             <div class="panel-heading">
-                <div><h3>Penerimaan pembayaran</h3><p class="muted">Nilai perjalanan dan uang yang benar-benar diterima dicatat terpisah. DP dapat dicatat sebelum perjalanan dimulai.</p></div>
+                <div><h3>Penerimaan pembayaran</h3>                <p class="muted">Nilai perjalanan dan uang yang benar-benar diterima dicatat terpisah. Keuangan mencatat DP atau pembayaran beserta metode dan bukti pembayarannya.</p></div>
             </div>
             @if ($canStartDelivery && $receivedAmount > $approvedRevenue)
-                <p class="form-hint">Uang muka yang belum tertutup nilai perjalanan: Rp {{ number_format($receivedAmount - $approvedRevenue, 0, ',', '.') }}. Uang muka bukan nilai penjualan sampai perjalanan selesai.</p>
+                <p class="form-hint">Uang muka yang belum tertutup nilai perjalanan disetujui: Rp {{ number_format($receivedAmount - $approvedRevenue, 0, ',', '.') }}. Uang muka bukan nilai penjualan sampai pendapatan perjalanan disetujui Keuangan.</p>
             @elseif (! $canStartDelivery && $canRecordPayments && $depositBalanceAmount > 0)
                 <p class="evidence-note">Catat DP sebesar Rp {{ number_format($depositBalanceAmount, 0, ',', '.') }} beserta foto bukti sebelum memulai perjalanan.</p>
             @endif
@@ -107,6 +122,15 @@
                             <input id="amount" name="amount" type="number" min="1" max="{{ $outstandingAmount }}" step="1" value="{{ old('amount') }}" required>
                             @error('amount')<small class="field-error">{{ $message }}</small>@enderror
                         </div>
+                        <div class="field">
+                            <label for="payment_method">Metode pembayaran <span class="required">*</span></label>
+                            <select id="payment_method" name="payment_method" required>
+                                <option value="">Pilih metode pembayaran</option>
+                                <option value="transfer" @selected(old('payment_method') === 'transfer')>Transfer</option>
+                                <option value="cash" @selected(old('payment_method') === 'cash')>Tunai</option>
+                            </select>
+                            @error('payment_method')<small class="field-error">{{ $message }}</small>@enderror
+                        </div>
                         <div class="field field-full evidence-upload-field">
                             <label for="payment_evidence">Foto bukti pembayaran <span class="required">* wajib</span></label>
                             <input id="payment_evidence" name="payment_evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
@@ -122,12 +146,13 @@
             @else
                 <div class="table-wrap">
                     <table>
-                        <thead><tr><th>Tanggal</th><th>Jumlah</th><th>Bukti</th><th>Dicatat oleh</th></tr></thead>
+                        <thead><tr><th>Tanggal</th><th>Jumlah</th><th>Metode</th><th>Bukti</th><th>Dicatat oleh</th></tr></thead>
                         <tbody>
                         @foreach ($payments as $payment)
                             <tr>
                                 <td>{{ $payment->payment_date->format('d M Y') }}</td>
                                 <td class="amount">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                                <td>{{ $payment->paymentMethodLabel() }}</td>
                                 <td>
                                     @if ($payment->payment_evidence_path)
                                         <x-photo-evidence :record="$payment" type="delivery_order_payment" label="pembayaran pesanan" />

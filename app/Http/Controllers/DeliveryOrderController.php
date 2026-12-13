@@ -35,6 +35,10 @@ class DeliveryOrderController extends Controller
                 'deliveries as approved_revenue' => fn (Builder $query) => $query
                     ->where('status', Delivery::STATUS_APPROVED),
             ], 'revenue_amount')
+            ->withSum([
+                'deliveries as reserved_billable_quantity' => fn (Builder $query) => $query
+                    ->whereIn('status', Delivery::STATUSES_RESERVING_QUANTITY),
+            ], 'billable_quantity')
             ->withSum('payments as received_amount', 'amount')
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $searchQuery) use ($search): void {
@@ -54,7 +58,8 @@ class DeliveryOrderController extends Controller
             'orders' => $orders,
             'filters' => $filters,
             'canManageOrders' => $user->can('manage-delivery-orders'),
-            'canViewFinancials' => $user->can('manage-delivery-orders'),
+            'canViewFinancials' => $user->can('manage-customer-payments'),
+            'canViewOrderTerms' => $user->canViewDeliveryOrders(),
         ]);
     }
 
@@ -137,10 +142,18 @@ class DeliveryOrderController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $canViewFinancials = $user->can('manage-delivery-orders');
+        $canViewFinancials = $user->can('manage-customer-payments');
+        $canViewOrderTerms = $user->canViewDeliveryOrders();
         $approvedDeliveries = $deliveryOrder->deliveries()->where('status', Delivery::STATUS_APPROVED);
         $approvedQuantity = (float) (clone $approvedDeliveries)->sum('billable_quantity');
         $approvedRevenue = (int) (clone $approvedDeliveries)->sum('revenue_amount');
+        $reservedQuantity = (float) $deliveryOrder->deliveries()
+            ->whereIn('status', Delivery::STATUSES_RESERVING_QUANTITY)
+            ->sum('billable_quantity');
+        $verificationDeliveries = $deliveryOrder->deliveries()
+            ->whereIn('status', [Delivery::STATUS_AWAITING_REVIEW, Delivery::STATUS_REJECTED]);
+        $verificationQuantity = (float) (clone $verificationDeliveries)->sum('billable_quantity');
+        $verificationRevenue = (int) (clone $verificationDeliveries)->sum('revenue_amount');
         $totalReceivedAmount = (int) $deliveryOrder->payments()->sum('amount');
         $receivedAmount = $canViewFinancials ? $totalReceivedAmount : null;
         $depositTargetAmount = $deliveryOrder->depositTarget();
@@ -172,14 +185,17 @@ class DeliveryOrderController extends Controller
                     ->withQueryString()
                 : collect(),
             'approvedQuantity' => $approvedQuantity,
-            'remainingQuantity' => max(0, (float) $deliveryOrder->ordered_quantity - $approvedQuantity),
+            'verificationQuantity' => $verificationQuantity,
+            'remainingQuantity' => max(0, (float) $deliveryOrder->ordered_quantity - $reservedQuantity),
             'approvedRevenue' => $canViewFinancials ? $approvedRevenue : null,
+            'verificationRevenue' => $canViewFinancials ? $verificationRevenue : null,
             'receivedAmount' => $receivedAmount,
             'depositTargetAmount' => $depositTargetAmount,
             'depositBalanceAmount' => $depositBalanceAmount,
             'outstandingAmount' => $collectionDueAmount,
             'canViewFinancials' => $canViewFinancials,
-            'canRecordPayments' => $user->can('manage-delivery-orders'),
+            'canViewOrderTerms' => $canViewOrderTerms,
+            'canRecordPayments' => $user->can('manage-customer-payments'),
             'canStartDelivery' => $user->can('submit-deliveries')
                 && $totalReceivedAmount >= $depositTargetAmount,
         ]);

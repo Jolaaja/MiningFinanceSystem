@@ -19,7 +19,7 @@ class DeliveryOrderWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_finance_manages_orders_and_manager_uses_them_for_field_deliveries(): void
+    public function test_manager_manages_orders_while_finance_records_payments_and_manager_uses_orders_for_deliveries(): void
     {
         $this->freezeTime();
         Storage::fake('local');
@@ -28,26 +28,13 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $this->actingAs($finance)
             ->get(route('delivery-orders.create'))
-            ->assertOk();
+            ->assertForbidden();
 
         $this->actingAs($manager)
             ->get(route('delivery-orders.create'))
-            ->assertForbidden();
+            ->assertOk();
 
         $this->actingAs($finance)
-            ->post(route('delivery-orders.store'), [
-                'customer_name' => 'Pelanggan Baru',
-                'material_name' => 'Pasir beton',
-                'destination' => 'Proyek Utara',
-                'order_date' => today()->toDateString(),
-                'ordered_quantity' => 80,
-                'quantity_unit' => DeliveryOrder::UNIT_TON,
-                'unit_price' => 175000,
-                'deposit_percentage' => 0,
-                'revenue_trigger' => DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
-            ])->assertRedirect();
-
-        $this->actingAs($manager)
             ->post(route('delivery-orders.store'), [
                 'customer_name' => 'Pelanggan Baru',
                 'material_name' => 'Pasir beton',
@@ -60,18 +47,34 @@ class DeliveryOrderWorkflowTest extends TestCase
                 'revenue_trigger' => DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
             ])->assertForbidden();
 
+        $this->actingAs($manager)
+            ->post(route('delivery-orders.store'), [
+                'customer_name' => 'Pelanggan Baru',
+                'material_name' => 'Pasir beton',
+                'destination' => 'Proyek Utara',
+                'order_date' => today()->toDateString(),
+                'ordered_quantity' => 80,
+                'quantity_unit' => DeliveryOrder::UNIT_TON,
+                'unit_price' => 175000,
+                'deposit_percentage' => 0,
+                'revenue_trigger' => DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
+            ])->assertRedirect();
+
         $order = DeliveryOrder::query()->sole();
         $this->assertDatabaseHas('delivery_orders', [
             'customer_name' => 'Pelanggan Baru',
             'deposit_percentage' => 0,
-            'created_by' => $finance->id,
+            'created_by' => $manager->id,
         ]);
         $this->actingAs($manager)
             ->get(route('delivery-orders.show', $order))
             ->assertOk()
             ->assertViewHas('canViewFinancials', false)
+            ->assertViewHas('canViewOrderTerms', true)
             ->assertViewHas('canStartDelivery', true)
-            ->assertDontSee('Rp 175.000');
+            ->assertSeeText('Rp 175.000 / ton')
+            ->assertDontSee('Penerimaan pembayaran')
+            ->assertDontSee('name="amount"', false);
         $this->actingAs($finance)
             ->get(route('delivery-orders.show', $order))
             ->assertOk()
@@ -138,7 +141,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         ])->assertRedirect(route('deliveries.index'));
 
         $delivery->refresh();
-        $this->assertSame(Delivery::STATUS_APPROVED, $delivery->status);
+        $this->assertSame(Delivery::STATUS_AWAITING_REVIEW, $delivery->status);
         $this->assertSame('10.00', $delivery->billable_quantity);
         $this->assertSame(1750000, $delivery->revenue_amount);
         $this->assertNotNull($delivery->arrival_evidence_path);
@@ -173,14 +176,15 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->actingAs($finance)
             ->get(route('delivery-orders.show', $order))
             ->assertOk()
-            ->assertSeeText('Nilai perjalanan selesai');
+            ->assertViewHas('approvedRevenue', 0)
+            ->assertViewHas('verificationRevenue', 1750000)
+            ->assertSeeText('Pendapatan perjalanan disetujui');
 
-        $this->get(route('deliveries.index', ['q' => 'B 1234 XYZ', 'status' => 'rejected']))
+        $this->get(route('deliveries.index', ['q' => 'B 1234 XYZ', 'status' => Delivery::STATUS_AWAITING_REVIEW]))
             ->assertOk()
             ->assertSee('Bukti foto perjalanan')
             ->assertSee(route('deliveries.show', $delivery), false)
             ->assertDontSee('Lihat foto Tiket / surat jalan')
-            ->assertDontSee('B 1234 XYZ')
             ->assertDontSee('Pelanggan Baru')
             ->assertDontSee('SJ-778')
             ->assertDontSee('1.750.000');
@@ -189,7 +193,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertOk()
             ->assertSeeText('Klik foto untuk melihat tanpa meninggalkan halaman.')
             ->assertSee('Lihat foto Tiket / surat jalan')
-            ->assertSeeText('Rincian nilai perjalanan')
+            ->assertSeeText('Rincian pendapatan perjalanan')
             ->assertSeeText('Pelanggan Baru')
             ->assertSeeText('B 1234 XYZ')
             ->assertSeeText('10,00 ton')
@@ -197,6 +201,13 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertSeeText('Rp 1.750.000')
             ->assertDontSee('SJ-778')
             ->assertSeeText('Mode lihat saja');
+
+        $this->post(route('deliveries.review', $delivery), [
+            'status' => Delivery::STATUS_APPROVED,
+        ])->assertRedirect(route('deliveries.show', $delivery));
+
+        $this->assertSame(Delivery::STATUS_APPROVED, $delivery->fresh()->status);
+        $this->assertSame($finance->id, $delivery->fresh()->reviewed_by);
 
         $this->get(route('dashboard'))
             ->assertOk()
@@ -217,11 +228,114 @@ class DeliveryOrderWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_order_requires_an_explicit_deposit_percentage_between_zero_and_one_hundred(): void
+    public function test_finance_must_approve_a_returned_delivery_after_manager_corrections(): void
     {
+        $this->freezeTime();
+        Storage::fake('local');
+        $manager = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
+        $order = DeliveryOrder::factory()->create([
+            'ordered_quantity' => 100,
+            'unit_price' => 150000,
+        ]);
+        $delivery = $this->completeDeliveryForReview($order, $manager);
+        $this->travelTo(now()->addDay());
 
         $this->actingAs($finance)
+            ->post(route('deliveries.review', $delivery), [
+                'status' => Delivery::STATUS_REJECTED,
+                'review_note' => 'Ganti foto saat tiba dan perbaiki jumlah bongkar.',
+            ])
+            ->assertRedirect(route('deliveries.show', $delivery));
+
+        $this->assertSame(Delivery::STATUS_REJECTED, $delivery->fresh()->status);
+        $this->assertSame($finance->id, $delivery->fresh()->reviewed_by);
+        $this->assertSame('Ganti foto saat tiba dan perbaiki jumlah bongkar.', $delivery->fresh()->review_note);
+        $this->assertSame(1, $manager->notifications()->count());
+
+        $arrivalEvidence = $delivery->photoEvidences()
+            ->where('evidence_type', 'delivery_arrival')
+            ->firstOrFail();
+        $originalPhotoPath = $arrivalEvidence->file_path;
+
+        $this->actingAs($manager)
+            ->get(route('deliveries.show', $delivery))
+            ->assertOk()
+            ->assertSeeText('Catatan sebelumnya')
+            ->assertSeeText('Ganti foto saat tiba dan perbaiki jumlah bongkar.')
+            ->assertSeeText('Foto yang diminta dapat diganti oleh pengunggah awal selama perjalanan menunggu perbaikan.')
+            ->assertSeeText('Ganti foto untuk perbaikan yang diminta Keuangan');
+
+        $this->put(route('photo-evidences.update', $arrivalEvidence), [
+            'evidence_'.$arrivalEvidence->id => UploadedFile::fake()->image('foto-tiba-koreksi.jpg'),
+        ])->assertRedirect();
+
+        $arrivalEvidence->refresh();
+        $this->assertNotSame($originalPhotoPath, $arrivalEvidence->file_path);
+        $this->assertSame(2, $arrivalEvidence->version);
+
+        $this->post(route('deliveries.resubmit', $delivery), [
+            'loaded_quantity' => 11,
+            'unloaded_quantity' => 9,
+        ])->assertRedirect(route('deliveries.show', $delivery));
+
+        $delivery->refresh();
+        $this->assertSame(Delivery::STATUS_AWAITING_REVIEW, $delivery->status);
+        $this->assertNull($delivery->review_note);
+        $this->assertNull($delivery->reviewed_by);
+        $this->assertSame('11.00', $delivery->loaded_quantity);
+        $this->assertSame('9.00', $delivery->unloaded_quantity);
+        $this->assertSame('9.00', $delivery->billable_quantity);
+        $this->assertSame(1350000, $delivery->revenue_amount);
+        $this->assertSame(2, $finance->notifications()->count());
+        $this->assertDatabaseHas('audit_logs', [
+            'auditable_type' => Delivery::class,
+            'auditable_id' => $delivery->id,
+            'event' => 'delivery.resubmitted',
+        ]);
+
+        $this->actingAs($finance)
+            ->post(route('deliveries.review', $delivery), [
+                'status' => Delivery::STATUS_APPROVED,
+            ])
+            ->assertRedirect(route('deliveries.show', $delivery));
+
+        $this->assertSame(Delivery::STATUS_APPROVED, $delivery->fresh()->status);
+        $this->assertSame(1350000, $delivery->fresh()->revenue_amount);
+    }
+
+    public function test_only_finance_can_review_and_return_requires_a_note(): void
+    {
+        Storage::fake('local');
+        $manager = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $order = DeliveryOrder::factory()->create();
+        $delivery = $this->completeDeliveryForReview($order, $manager);
+
+        $this->actingAs($manager)
+            ->post(route('deliveries.review', $delivery), [
+                'status' => Delivery::STATUS_APPROVED,
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($finance)
+            ->from(route('deliveries.show', $delivery))
+            ->post(route('deliveries.review', $delivery), [
+                'status' => Delivery::STATUS_REJECTED,
+            ])
+            ->assertRedirect(route('deliveries.show', $delivery))
+            ->assertSessionHasErrors('review_note');
+
+        $this->assertSame(Delivery::STATUS_AWAITING_REVIEW, $delivery->fresh()->status);
+        $this->assertNull($delivery->fresh()->reviewed_by);
+        $this->assertSame(0, $manager->notifications()->count());
+    }
+
+    public function test_order_requires_an_explicit_deposit_percentage_between_zero_and_one_hundred(): void
+    {
+        $manager = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($manager)
             ->post(route('delivery-orders.store'), [
                 'customer_name' => 'Pelanggan Baru',
                 'material_name' => 'Pasir beton',
@@ -381,7 +495,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->assertSame($startedAt->toDateString(), $delivery->delivery_date->toDateString());
         $this->assertSame($startedAt->copy()->addDay()->format('Y-m-d H:i'), $delivery->arrival_evidence_captured_at->format('Y-m-d H:i'));
         $this->assertSame($startedAt->copy()->addDay()->format('Y-m-d H:i'), $delivery->unloading_evidence_captured_at->format('Y-m-d H:i'));
-        $this->assertSame(Delivery::STATUS_APPROVED, $delivery->status);
+        $this->assertSame(Delivery::STATUS_AWAITING_REVIEW, $delivery->status);
     }
 
     public function test_delivery_evidence_is_hidden_from_other_operators_but_visible_to_finance(): void
@@ -526,7 +640,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->actingAs($finance)
             ->get(route('deliveries.show', $delivery))
             ->assertOk()
-            ->assertSeeText('Rincian nilai perjalanan')
+            ->assertSeeText('Rincian pendapatan perjalanan')
             ->assertSeeText($order->orderNumber())
             ->assertSeeText('PT Tambang Sentosa')
             ->assertSeeText('Batu split')
@@ -534,7 +648,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertSeeText('12,50 ton')
             ->assertSeeText('Rp 200.000 / ton')
             ->assertSeeText('Rp 2.500.000')
-            ->assertSeeText('Pembayaran pelanggan dicatat terpisah di Laporan Usaha.')
+            ->assertSeeText('Pembayaran pelanggan dicatat terpisah.')
             ->assertSeeText('Mode lihat saja')
             ->assertDontSeeText('TRF-PAGE-001');
     }
@@ -746,7 +860,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             'unloading_evidence' => UploadedFile::fake()->image('setelah-bongkar-lagi.jpg'),
         ])->assertStatus(409);
 
-        $this->assertSame(Delivery::STATUS_APPROVED, $delivery->fresh()->status);
+        $this->assertSame(Delivery::STATUS_AWAITING_REVIEW, $delivery->fresh()->status);
         $this->assertNotNull($delivery->fresh()->unloading_evidence_path);
     }
 
@@ -779,7 +893,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             'unloading_evidence' => UploadedFile::fake()->image('setelah-bongkar.jpg'),
         ])->assertRedirect(route('deliveries.index'));
 
-        $this->assertSame(Delivery::STATUS_APPROVED, $delivery->fresh()->status);
+        $this->assertSame(Delivery::STATUS_AWAITING_REVIEW, $delivery->fresh()->status);
         $this->assertSame($arrivalPath, $delivery->fresh()->arrival_evidence_path);
         $this->assertSame($arrivalCapturedAt->toIso8601String(), $delivery->fresh()->arrival_evidence_captured_at->toIso8601String());
     }
@@ -817,62 +931,10 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->post(route('deliveries.legacy-complete', $delivery))
             ->assertRedirect(route('deliveries.index'));
 
-        $this->assertSame(Delivery::STATUS_APPROVED, $delivery->fresh()->status);
+        $this->assertSame(Delivery::STATUS_AWAITING_REVIEW, $delivery->fresh()->status);
         $this->assertSame('10.00', $delivery->fresh()->billable_quantity);
         $this->assertSame(1500000, $delivery->fresh()->revenue_amount);
         $this->assertSame(1, $finance->notifications()->count());
-    }
-
-    public function test_finance_manages_orders_and_payments_but_cannot_submit_field_deliveries(): void
-    {
-        $finance = User::factory()->create(['role' => 'finance']);
-        $manager = User::factory()->create(['role' => 'operator']);
-        $order = DeliveryOrder::factory()->create([
-            'ordered_quantity' => 10,
-            'unit_price' => 100,
-            'deposit_percentage' => 100,
-        ]);
-
-        $this->actingAs($finance)
-            ->get(route('delivery-orders.index'))
-            ->assertOk();
-
-        $this->get(route('delivery-orders.create'))
-            ->assertOk();
-
-        $this->post(route('delivery-order-payments.store', $order), [
-            'payment_date' => today()->toDateString(),
-            'amount' => 1000,
-            'payment_evidence' => UploadedFile::fake()->image('deposit.png'),
-        ])->assertRedirect(route('delivery-orders.show', $order));
-
-        $this->get(route('deliveries.create'))
-            ->assertForbidden();
-
-        $this->post(route('deliveries.store'), [
-            'delivery_order_id' => $order->id,
-            'delivery_date' => today()->toDateString(),
-            'vehicle_plate' => 'B 1234 XYZ',
-            'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
-            'driver_name' => 'Operator',
-            'loaded_quantity' => 10,
-            'unloaded_quantity' => 10,
-        ])->assertForbidden();
-
-        $this->actingAs($manager)
-            ->post(route('delivery-order-payments.store', $order), [
-                'payment_date' => today()->toDateString(),
-                'amount' => 1,
-                'payment_evidence' => UploadedFile::fake()->image('manager-payment.png'),
-            ])
-            ->assertForbidden();
-
-        $this->assertDatabaseHas('delivery_order_payments', [
-            'delivery_order_id' => $order->id,
-            'recorded_by' => $finance->id,
-            'amount' => 1000,
-        ]);
-        $this->assertDatabaseCount('deliveries', 0);
     }
 
     public function test_delivery_completion_notifies_finance_with_photo_only_details(): void
@@ -914,8 +976,8 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->assertSame(0, $inactiveFinance->notifications()->count());
         $this->assertSame('delivery', $financeNotification->data['subject']);
         $this->assertSame($delivery->id, $financeNotification->data['subject_id']);
-        $this->assertSame(Delivery::STATUS_APPROVED, $financeNotification->data['status']);
-        $this->assertSame('Bukti perjalanan baru tersedia', $financeNotification->data['title']);
+        $this->assertSame(Delivery::STATUS_AWAITING_REVIEW, $financeNotification->data['status']);
+        $this->assertSame('Pendapatan perjalanan perlu diverifikasi', $financeNotification->data['title']);
         $this->assertStringNotContainsString('B 1234 XYZ', $financeNotification->data['message']);
         $this->assertSame(0, $operator->notifications()->count());
     }
@@ -1005,6 +1067,74 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertSeeText('sisa 2,00 ton');
     }
 
+    public function test_finance_records_payments_but_cannot_manage_orders_or_submit_field_deliveries(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $manager = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create([
+            'ordered_quantity' => 10,
+            'unit_price' => 100,
+            'deposit_percentage' => 100,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('delivery-orders.index'))
+            ->assertOk();
+
+        $this->get(route('delivery-orders.create'))
+            ->assertForbidden();
+
+        $this->post(route('delivery-order-payments.store', $order), [
+            'payment_date' => today()->toDateString(),
+            'amount' => 1000,
+            'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
+            'payment_evidence' => UploadedFile::fake()->image('deposit.png'),
+        ])->assertRedirect(route('delivery-orders.show', $order));
+
+        $this->get(route('deliveries.create'))
+            ->assertForbidden();
+
+        $this->post(route('deliveries.store'), [
+            'delivery_order_id' => $order->id,
+            'delivery_date' => today()->toDateString(),
+            'vehicle_plate' => 'B 1234 XYZ',
+            'vehicle_type' => Delivery::VEHICLE_DUMP_TRUCK,
+            'driver_name' => 'Operator',
+            'loaded_quantity' => 10,
+            'unloaded_quantity' => 10,
+        ])->assertForbidden();
+
+        $this->actingAs($manager)
+            ->get(route('delivery-orders.create'))
+            ->assertOk();
+
+        $this->post(route('delivery-orders.store'), [
+            'customer_name' => 'Pesanan Manager',
+            'material_name' => 'Batu split',
+            'order_date' => today()->toDateString(),
+            'ordered_quantity' => 10,
+            'quantity_unit' => DeliveryOrder::UNIT_TON,
+            'unit_price' => 100,
+            'deposit_percentage' => 100,
+            'revenue_trigger' => DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
+        ])->assertRedirect();
+
+        $this->post(route('delivery-order-payments.store', $order), [
+            'payment_date' => today()->toDateString(),
+            'amount' => 1,
+            'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
+            'payment_evidence' => UploadedFile::fake()->image('manager-payment.png'),
+        ])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('delivery_order_payments', [
+            'delivery_order_id' => $order->id,
+            'recorded_by' => $finance->id,
+            'amount' => 1000,
+        ]);
+        $this->assertDatabaseCount('deliveries', 0);
+    }
+
     public function test_only_finance_can_record_customer_payments_and_view_their_evidence(): void
     {
         $this->freezeTime();
@@ -1020,18 +1150,21 @@ class DeliveryOrderWorkflowTest extends TestCase
         $payment = [
             'payment_date' => today()->toDateString(),
             'amount' => 1500001,
+            'payment_method' => DeliveryOrderPayment::METHOD_CASH,
         ];
 
         $this->actingAs($manager)
             ->get(route('delivery-orders.show', $order))
             ->assertOk()
             ->assertDontSee('name="amount"', false)
+            ->assertDontSee('name="payment_method"', false)
             ->assertDontSee('name="payment_reference"', false);
 
         $this->actingAs($finance)
             ->get(route('delivery-orders.show', $order))
             ->assertOk()
-            ->assertSee('name="amount"', false);
+            ->assertSee('name="amount"', false)
+            ->assertSee('name="payment_method"', false);
 
         $this->actingAs($manager)
             ->post(route('delivery-order-payments.store', $order), [
@@ -1067,6 +1200,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->assertDatabaseHas('delivery_order_payments', [
             'delivery_order_id' => $order->id,
             'amount' => 1500000,
+            'payment_method' => DeliveryOrderPayment::METHOD_CASH,
             'payment_reference' => null,
             'recorded_by' => $finance->id,
         ]);
@@ -1078,6 +1212,45 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->get(route('delivery-order-payments.evidence', $paymentRecord))
             ->assertOk()
             ->assertHeader('X-Content-Type-Options', 'nosniff');
+    }
+
+    public function test_finance_must_choose_a_supported_payment_method(): void
+    {
+        Storage::fake('local');
+        $finance = User::factory()->create(['role' => 'finance']);
+        $order = DeliveryOrder::factory()->create();
+        $payload = [
+            'payment_date' => today()->toDateString(),
+            'amount' => 1000,
+            'payment_evidence' => UploadedFile::fake()->image('payment.png'),
+        ];
+
+        $this->actingAs($finance)
+            ->from(route('delivery-orders.show', $order))
+            ->post(route('delivery-order-payments.store', $order), $payload)
+            ->assertSessionHasErrors([
+                'payment_method' => 'Pilih metode pembayaran.',
+            ]);
+
+        $this->post(route('delivery-order-payments.store', $order), [
+            ...$payload,
+            'payment_method' => 'cheque',
+        ])->assertSessionHasErrors([
+            'payment_method' => 'Metode pembayaran harus Transfer atau Tunai.',
+        ]);
+
+        $this->assertDatabaseCount('delivery_order_payments', 0);
+    }
+
+    public function test_legacy_customer_payments_without_a_method_are_labeled_as_unrecorded(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $payment = DeliveryOrderPayment::factory()->create(['payment_method' => null]);
+
+        $this->actingAs($finance)
+            ->get(route('delivery-orders.show', $payment->order))
+            ->assertOk()
+            ->assertSeeText('Belum dicatat');
     }
 
     public function test_manager_must_record_agreed_deposit_before_starting_a_delivery(): void
@@ -1117,6 +1290,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->post(route('delivery-order-payments.store', $order), [
             'payment_date' => today()->toDateString(),
             'amount' => 450000,
+            'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
             'payment_evidence' => UploadedFile::fake()->image('deposit.png'),
         ])->assertForbidden();
 
@@ -1124,6 +1298,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->post(route('delivery-order-payments.store', $order), [
                 'payment_date' => today()->toDateString(),
                 'amount' => 450000,
+                'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
                 'payment_evidence' => UploadedFile::fake()->image('deposit.png'),
             ])->assertRedirect(route('delivery-orders.show', $order));
 
@@ -1137,7 +1312,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_customer_payments_are_limited_to_agreed_deposit_and_completed_delivery_value(): void
+    public function test_customer_payments_are_limited_to_agreed_deposit_and_approved_delivery_value(): void
     {
         $this->freezeTime();
         Storage::fake('local');
@@ -1153,6 +1328,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->post(route('delivery-order-payments.store', $order), [
                 'payment_date' => today()->toDateString(),
                 'amount' => 450001,
+                'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
                 'payment_evidence' => UploadedFile::fake()->image('over-deposit.png'),
             ])
             ->assertSessionHasErrors('amount');
@@ -1161,24 +1337,36 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->post(route('delivery-order-payments.store', $order), [
                 'payment_date' => today()->toDateString(),
                 'amount' => 450000,
+                'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
                 'payment_evidence' => UploadedFile::fake()->image('deposit.png'),
             ])->assertRedirect(route('delivery-orders.show', $order));
 
-        Delivery::factory()->for($order, 'order')->create([
-            'status' => Delivery::STATUS_APPROVED,
+        $delivery = Delivery::factory()->for($order, 'order')->create([
+            'status' => Delivery::STATUS_AWAITING_REVIEW,
             'billable_quantity' => 4,
             'revenue_amount' => 600000,
         ]);
 
         $this->post(route('delivery-order-payments.store', $order), [
             'payment_date' => today()->toDateString(),
+            'amount' => 1,
+            'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
+            'payment_evidence' => UploadedFile::fake()->image('before-approval.png'),
+        ])->assertSessionHasErrors('amount');
+
+        $delivery->update(['status' => Delivery::STATUS_APPROVED]);
+
+        $this->post(route('delivery-order-payments.store', $order), [
+            'payment_date' => today()->toDateString(),
             'amount' => 150001,
+            'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
             'payment_evidence' => UploadedFile::fake()->image('over-delivery.png'),
         ])->assertSessionHasErrors('amount');
 
         $this->post(route('delivery-order-payments.store', $order), [
             'payment_date' => today()->toDateString(),
             'amount' => 150000,
+            'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
             'payment_evidence' => UploadedFile::fake()->image('delivery-payment.png'),
         ])->assertRedirect(route('delivery-orders.show', $order));
 
@@ -1215,6 +1403,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->post(route('delivery-order-payments.store', $order), [
             'payment_date' => today()->toDateString(),
             'amount' => 1500000,
+            'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
             'payment_evidence' => UploadedFile::fake()->image('full-payment.png'),
         ])->assertRedirect(route('delivery-orders.show', $order));
 
@@ -1229,7 +1418,7 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertOk()
             ->assertViewHas('canStartDelivery', true)
             ->assertViewHas('receivedAmount', null)
-            ->assertDontSee('Rp 1.500.000');
+            ->assertDontSeeText('Diterima Rp 1.500.000');
 
         $this->post(route('deliveries.store'), [
             'delivery_order_id' => $order->id,
@@ -1328,6 +1517,9 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertOk()
             ->assertSeeText('Pelanggan Aktif')
             ->assertSeeText('Pelanggan Manual')
+            ->assertSeeText('Tarif')
+            ->assertSeeText('DP disepakati')
+            ->assertSeeText('Status DP')
             ->assertDontSeeText('1.500.000');
 
         $this->get(route('delivery-orders.show', $approvedOrder))
@@ -1430,9 +1622,32 @@ class DeliveryOrderWorkflowTest extends TestCase
             ])
             ->assertRedirect(route('deliveries.index'));
 
-        $this->assertSame(Delivery::STATUS_APPROVED, $delivery->fresh()->status);
+        $this->assertSame(Delivery::STATUS_AWAITING_REVIEW, $delivery->fresh()->status);
         $this->assertSame($expectedQuantity, $delivery->fresh()->billable_quantity);
         $this->assertSame($expectedRevenue, $delivery->fresh()->revenue_amount);
+    }
+
+    private function completeDeliveryForReview(DeliveryOrder $order, User $manager): Delivery
+    {
+        $vehicle = Vehicle::factory()->create();
+
+        $this->actingAs($manager)
+            ->post(route('deliveries.store'), [
+                'delivery_order_id' => $order->id,
+                'vehicle_id' => $vehicle->id,
+                'driver_name' => 'Sopir Lapangan',
+                'loaded_quantity' => 12,
+                'unloaded_quantity' => 10,
+                ...$this->initialDeliveryEvidence(),
+            ])
+            ->assertRedirect(route('deliveries.index'));
+
+        $delivery = Delivery::query()->latest('id')->firstOrFail();
+
+        $this->post(route('deliveries.complete', $delivery), $this->finalDeliveryEvidence())
+            ->assertRedirect(route('deliveries.index'));
+
+        return $delivery->fresh();
     }
 
     /**

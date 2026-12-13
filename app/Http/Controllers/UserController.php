@@ -223,6 +223,7 @@ class UserController extends Controller
             'expenses' => ['user_id', 'reviewed_by', 'paid_by'],
             'fund_requests' => ['user_id', 'reviewed_by', 'disbursed_by', 'settlement_verified_by'],
             'monthly_budgets' => ['created_by'],
+            'payrolls' => ['created_by', 'paid_by'],
             'work_logs' => ['user_id', 'reviewed_by'],
         ];
 
