@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ExpenseCategory;
 use App\Models\User;
 use App\Services\AuditTrail;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,13 +17,38 @@ class ExpenseCategoryController extends Controller
 {
     public function __construct(private AuditTrail $auditTrail) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(['all', 'active', 'inactive'])],
+        ]);
+        $search = trim($filters['q'] ?? '');
+        $status = $filters['status'] ?? 'all';
+
         return view('expense-categories.index', [
             'categories' => ExpenseCategory::query()
                 ->withCount('expenses')
+                ->when($search !== '', fn (Builder $query) => $query
+                    ->where('name', 'like', '%'.$search.'%'))
+                ->when(
+                    $status === 'active',
+                    fn (Builder $query) => $query->where('is_active', true),
+                )
+                ->when(
+                    $status === 'inactive',
+                    fn (Builder $query) => $query->where('is_active', false),
+                )
                 ->orderBy('name')
-                ->paginate(20),
+                ->paginate(20)
+                ->withQueryString(),
+            'filters' => $filters,
+            'statusCounts' => [
+                'all' => ExpenseCategory::query()->count(),
+                'active' => ExpenseCategory::query()->where('is_active', true)->count(),
+                'inactive' => ExpenseCategory::query()->where('is_active', false)->count(),
+            ],
+            'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
         ]);
     }
 

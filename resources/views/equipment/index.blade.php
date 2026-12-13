@@ -8,6 +8,68 @@
         <p class="muted">Daftarkan unit agar operator dapat menautkan aktivitas dan pengeluaran. Nonaktifkan unit daripada menghapusnya agar histori tetap utuh.</p>
         <a class="button button-secondary" href="{{ route('expense-categories.index') }}">Kelola kategori biaya</a>
     </div>
+
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Master Unit</strong>
+                <small>Tambah unit, pilih hour meter, lalu cek status aktif/nonaktif.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Tambah atau import unit</strong><small>Gunakan formulir manual atau template CSV untuk banyak unit.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Tentukan hour meter</strong><small>Aktifkan meter hanya untuk unit yang benar-benar mencatat jam kerja.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Nonaktifkan, jangan hapus</strong><small>Riwayat aktivitas dan pengeluaran tetap terhubung ke unit lama.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="equipment-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="equipment-shortcuts-heading">Shortcut unit</h3>
+                <p class="muted">Saring unit berdasarkan status atau penggunaan hour meter.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid finance-shortcut-grid-wide">
+            @foreach ([
+                'all' => ['label' => 'Semua unit', 'hint' => 'Seluruh unit terdaftar', 'icon' => 'ALL'],
+                'active' => ['label' => 'Aktif', 'hint' => 'Siap dipakai', 'icon' => '✓'],
+                'inactive' => ['label' => 'Nonaktif', 'hint' => 'Tidak dipakai lagi', 'icon' => '×'],
+                'meter' => ['label' => 'Pakai hour meter', 'hint' => 'Unit dengan jam kerja', 'icon' => 'HM'],
+            ] as $status => $item)
+                <a class="finance-shortcut {{ ($filters['status'] ?? 'all') === $status ? 'active' : '' }}" href="{{ route('equipment.index', ['status' => $status === 'all' ? null : $status, 'q' => $filters['q'] ?? null]) }}">
+                    <span aria-hidden="true">{{ $item['icon'] }}</span>
+                    <span><strong>{{ $item['label'] }}</strong><small>{{ $item['hint'] }}</small></span>
+                    <span class="finance-shortcut-count">{{ number_format($statusCounts[$status], 0, ',', '.') }}</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+
+    <section class="panel">
+        <form method="GET" action="{{ route('equipment.index') }}" class="filter-row" role="search" aria-label="Cari unit">
+            @if ($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
+            <div class="field filter-search">
+                <label for="equipment-search">Cari unit</label>
+                <input id="equipment-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Kode, nama, atau nomor polisi">
+            </div>
+            <div class="filter-actions">
+                <button class="button button-primary" type="submit">Cari unit</button>
+                @if ($hasFilters)<a class="button button-quiet" href="{{ route('equipment.index') }}">Hapus penyaringan</a>@endif
+            </div>
+        </form>
+    </section>
+
     @if ($errors->has('equipment_import'))
         <div class="alert alert-error" role="alert">{{ $errors->first('equipment_import') }}</div>
     @endif

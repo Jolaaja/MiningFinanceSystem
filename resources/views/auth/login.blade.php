@@ -56,6 +56,7 @@
             <p class="eyebrow">AKSES TERLINDUNGI</p>
             <h1 id="login-heading">Selamat datang kembali</h1>
             <p class="muted">Masuk untuk mencatat aktivitas dan memantau pengeluaran operasional.</p>
+            <p class="login-role-hint">Gunakan akun aktif sesuai peran: Manager Lapangan, Keuangan, atau Direktur.</p>
 
             @if ($errors->any())
                 <div class="alert alert-error" role="alert">{{ $errors->first() }}</div>

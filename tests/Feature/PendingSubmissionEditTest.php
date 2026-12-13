@@ -44,6 +44,8 @@ class PendingSubmissionEditTest extends TestCase
             ->assertSee('Rincian sebelumnya')
             ->assertSee('Ubah pengajuan pengeluaran')
             ->assertSee('Foto pengganti opsional')
+            ->assertSeeText('Cara mengisi pengeluaran')
+            ->assertSeeText('Shortcut pengeluaran')
             ->assertSee('Lihat foto pengeluaran saat ini');
 
         $this->put(route('expenses.update', $expense), [

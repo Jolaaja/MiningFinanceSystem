@@ -259,6 +259,50 @@ class NotificationWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_notification_center_guides_and_filters_unread_review_and_decision_items(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $finance->notify(new SubmissionNotification(
+            'expense',
+            101,
+            Expense::STATUS_PENDING,
+            'Pengeluaran menunggu',
+            'Perlu ditinjau.',
+        ));
+        $finance->notify(new SubmissionNotification(
+            'expense',
+            102,
+            Expense::STATUS_APPROVED,
+            'Pengeluaran disetujui',
+            'Keputusan tersedia.',
+        ));
+
+        $this->actingAs($finance)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Notifikasi')
+            ->assertSeeText('Shortcut notifikasi')
+            ->assertViewHas('notificationCounts', [
+                'all' => 2,
+                'unread' => 2,
+                'review' => 1,
+                'decision' => 1,
+            ]);
+
+        $this->get(route('notifications.index', ['filter' => 'review']))
+            ->assertOk()
+            ->assertViewHas('notifications', fn ($notifications): bool => $notifications->total() === 1
+                && $notifications->getCollection()->first()->data['status'] === Expense::STATUS_PENDING);
+
+        $this->get(route('notifications.index', ['filter' => 'decision']))
+            ->assertOk()
+            ->assertViewHas('notifications', fn ($notifications): bool => $notifications->total() === 1
+                && $notifications->getCollection()->first()->data['status'] === Expense::STATUS_APPROVED);
+
+        $this->get(route('notifications.index', ['filter' => 'invalid']))
+            ->assertSessionHasErrors('filter');
+    }
+
     public function test_notification_action_labels_match_the_subject_type(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);

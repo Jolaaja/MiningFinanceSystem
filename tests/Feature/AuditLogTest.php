@@ -24,6 +24,47 @@ class AuditLogTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_finance_audit_index_guides_and_filters_by_category_and_search(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        AuditLog::query()->create([
+            'actor_id' => $finance->id,
+            'event' => 'expense.submitted',
+            'auditable_type' => Expense::class,
+            'auditable_id' => 1,
+            'summary' => 'Pengeluaran khusus dicatat',
+            'changes' => [],
+        ]);
+        AuditLog::query()->create([
+            'actor_id' => $finance->id,
+            'event' => 'user.updated',
+            'auditable_type' => User::class,
+            'auditable_id' => 2,
+            'summary' => 'Akun pengguna diperbarui',
+            'changes' => [],
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('audit-logs.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Riwayat Aktivitas')
+            ->assertSeeText('Shortcut riwayat')
+            ->assertViewHas('categoryCounts', fn (array $counts): bool => $counts['all'] === 2
+                && $counts['finance'] === 1
+                && $counts['account'] === 1);
+
+        $this->get(route('audit-logs.index', ['category' => 'finance']))
+            ->assertOk()
+            ->assertViewHas('logs', fn ($logs): bool => $logs->total() === 1);
+
+        $this->get(route('audit-logs.index', ['q' => 'Akun pengguna']))
+            ->assertOk()
+            ->assertViewHas('logs', fn ($logs): bool => $logs->total() === 1);
+
+        $this->get(route('audit-logs.index', ['category' => 'invalid']))
+            ->assertSessionHasErrors('category');
+    }
+
     public function test_finance_can_view_audit_history_but_operators_cannot(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);

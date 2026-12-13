@@ -9,6 +9,77 @@
         <a class="button button-primary" href="{{ route('customer-invoices.create') }}">＋ Buat invoice</a>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Pemasukan</strong>
+                <small>Ikuti tiga langkah untuk membuat invoice dan memeriksa pembayaran.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Pilih perjalanan disetujui</strong><small>Buka “Buat invoice” dan pilih pesanan yang memiliki perjalanan sudah diverifikasi.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Pilih perjalanan belum ditagihkan</strong><small>Centang satu atau beberapa perjalanan yang belum pernah masuk invoice.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Cetak dan alokasikan pembayaran</strong><small>Buka invoice untuk mencetak, melihat sisa, atau mengalokasikan pembayaran pelanggan.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="invoice-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="invoice-shortcuts-heading">Shortcut invoice</h3>
+                <p class="muted">Saring invoice berdasarkan status pembayaran.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            <a class="finance-shortcut {{ ($filters['status'] ?? null) === null ? 'active' : '' }}" href="{{ route('customer-invoices.index', ['q' => $filters['q'] ?? null]) }}">
+                <span aria-hidden="true">ALL</span>
+                <span><strong>Semua invoice</strong><small>Seluruh invoice customer</small></span>
+                <span class="finance-shortcut-count">{{ number_format($statusCounts['all'], 0, ',', '.') }}</span>
+            </a>
+            <a class="finance-shortcut {{ ($filters['status'] ?? null) === 'unpaid' ? 'active' : '' }}" href="{{ route('customer-invoices.index', ['status' => 'unpaid', 'q' => $filters['q'] ?? null]) }}">
+                <span aria-hidden="true">0%</span>
+                <span><strong>Belum dibayar</strong><small>Belum ada alokasi pembayaran</small></span>
+                <span class="finance-shortcut-count">{{ number_format($statusCounts['unpaid'], 0, ',', '.') }}</span>
+            </a>
+            <a class="finance-shortcut {{ ($filters['status'] ?? null) === 'partial' ? 'active' : '' }}" href="{{ route('customer-invoices.index', ['status' => 'partial', 'q' => $filters['q'] ?? null]) }}">
+                <span aria-hidden="true">½</span>
+                <span><strong>Dibayar sebagian</strong><small>Sudah ada pembayaran, belum lunas</small></span>
+                <span class="finance-shortcut-count">{{ number_format($statusCounts['partial'], 0, ',', '.') }}</span>
+            </a>
+            <a class="finance-shortcut {{ ($filters['status'] ?? null) === 'paid' ? 'active' : '' }}" href="{{ route('customer-invoices.index', ['status' => 'paid', 'q' => $filters['q'] ?? null]) }}">
+                <span aria-hidden="true">✓</span>
+                <span><strong>Lunas</strong><small>Alokasi memenuhi total invoice</small></span>
+                <span class="finance-shortcut-count">{{ number_format($statusCounts['paid'], 0, ',', '.') }}</span>
+            </a>
+        </div>
+    </section>
+
+    <section class="panel">
+        <form method="GET" action="{{ route('customer-invoices.index') }}" class="filter-row" role="search" aria-label="Cari dan saring invoice customer">
+            @if ($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
+            <div class="field filter-search">
+                <label for="invoice-search">Cari invoice</label>
+                <input id="invoice-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Nomor INV, pelanggan, atau material">
+            </div>
+            <div class="filter-actions">
+                <button class="button button-primary" type="submit">Cari invoice</button>
+                @if ($hasFilters)
+                    <a class="button button-quiet" href="{{ route('customer-invoices.index') }}">Hapus penyaringan</a>
+                @endif
+            </div>
+        </form>
+    </section>
+
     <section class="panel">
         @if ($invoices->isEmpty())
             <div class="empty-state">

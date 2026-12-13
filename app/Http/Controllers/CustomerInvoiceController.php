@@ -20,18 +20,82 @@ class CustomerInvoiceController extends Controller
 {
     public function __construct(private AuditTrail $auditTrail) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        return view('customer-invoices.index', [
-            'invoices' => CustomerInvoice::query()
-                ->with('order')
-                ->withCount('lines')
-                ->withSum('lines', 'amount')
-                ->withSum('paymentAllocations', 'amount')
-                ->latest('invoice_date')
-                ->latest('id')
-                ->paginate(15),
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(['unpaid', 'partial', 'paid'])],
         ]);
+        $search = trim($filters['q'] ?? '');
+        $status = $filters['status'] ?? null;
+        $invoices = CustomerInvoice::query()
+            ->with('order')
+            ->withCount('lines')
+            ->withSum('lines', 'amount')
+            ->withSum('paymentAllocations', 'amount')
+            ->when($search !== '', function (Builder $query) use ($search): void {
+                $query->where(function (Builder $searchQuery) use ($search): void {
+                    $pattern = '%'.$search.'%';
+                    $searchQuery
+                        ->whereHas(
+                            'order',
+                            fn (Builder $orderQuery) => $orderQuery
+                                ->where('customer_name', 'like', $pattern)
+                                ->orWhere('material_name', 'like', $pattern),
+                        );
+
+                    if (preg_match('/^INV-(\d+)$/i', $search, $matches) === 1) {
+                        $searchQuery->orWhere('id', (int) $matches[1]);
+                    }
+                });
+            })
+            ->when($status !== null, fn (Builder $query) => $this->applyPaymentStatus($query, $status))
+            ->latest('invoice_date')
+            ->latest('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('customer-invoices.index', [
+            'invoices' => $invoices,
+            'filters' => $filters,
+            'statusCounts' => [
+                'all' => CustomerInvoice::query()->count(),
+                'unpaid' => $this->statusCount('unpaid'),
+                'partial' => $this->statusCount('partial'),
+                'paid' => $this->statusCount('paid'),
+            ],
+            'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
+        ]);
+    }
+
+    private function statusCount(string $status): int
+    {
+        return $this->applyPaymentStatus(
+            CustomerInvoice::query()
+                ->withSum('lines', 'amount')
+                ->withSum('paymentAllocations', 'amount'),
+            $status,
+        )->count();
+    }
+
+    private function applyPaymentStatus(Builder $query, string $status): Builder
+    {
+        return match ($status) {
+            'unpaid' => $query->whereRaw(
+                '(SELECT COALESCE(SUM(amount), 0) FROM customer_invoice_payment_allocations WHERE customer_invoice_id = customer_invoices.id) = 0',
+            ),
+            'partial' => $query->whereRaw(
+                '(SELECT COALESCE(SUM(amount), 0) FROM customer_invoice_payment_allocations WHERE customer_invoice_id = customer_invoices.id) > 0
+                AND (SELECT COALESCE(SUM(amount), 0) FROM customer_invoice_payment_allocations WHERE customer_invoice_id = customer_invoices.id)
+                    < (SELECT COALESCE(SUM(amount), 0) FROM customer_invoice_lines WHERE customer_invoice_id = customer_invoices.id)',
+            ),
+            'paid' => $query->whereRaw(
+                '(SELECT COALESCE(SUM(amount), 0) FROM customer_invoice_lines WHERE customer_invoice_id = customer_invoices.id) > 0
+                AND (SELECT COALESCE(SUM(amount), 0) FROM customer_invoice_payment_allocations WHERE customer_invoice_id = customer_invoices.id)
+                    >= (SELECT COALESCE(SUM(amount), 0) FROM customer_invoice_lines WHERE customer_invoice_id = customer_invoices.id)',
+            ),
+            default => $query,
+        };
     }
 
     public function create(Request $request): View

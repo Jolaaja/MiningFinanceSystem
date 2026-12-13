@@ -27,6 +27,8 @@ class UserGuideTest extends TestCase
                 ->assertSee($roleLabel)
                 ->assertSee($stepTitle)
                 ->assertSee($destination)
+                ->assertSeeText('Cara memakai panduan sesuai peran')
+                ->assertSeeText('Shortcut cepat sesuai peran')
                 ->assertSee('Langkah singkat sesuai peran Anda');
 
             if ($role === 'finance') {

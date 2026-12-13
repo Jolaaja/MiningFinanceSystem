@@ -23,8 +23,59 @@
             <a class="button button-secondary" href="{{ route('expenses.index', ['expense_type' => \App\Models\Expense::TYPE_DIRECTOR_OPERATIONAL]) }}">Tinjau pengeluaran Direktur</a>
         </section>
     @endif
+
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Pengeluaran</strong>
+                <small>Pilih status yang perlu ditindaklanjuti, lalu periksa bukti dan pembayaran.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Pilih shortcut</strong><small>Menunggu, disetujui, ditolak, belum dibayar, atau sudah dibayar.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Periksa bukti</strong><small>Cocokkan kategori, jumlah, unit, pengaju, dan foto nota.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Tinjau atau catat pembayaran</strong><small>Setujui/tolak pengajuan, lalu catat tanggal dan bukti pembayaran.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="expense-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="expense-shortcuts-heading">Shortcut pengeluaran</h3>
+                <p class="muted">Buka daftar sesuai tindakan yang paling perlu dilakukan.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid finance-shortcut-grid-wide">
+            @foreach ([
+                'all' => ['label' => 'Semua', 'hint' => 'Seluruh pengeluaran', 'icon' => 'ALL'],
+                'pending' => ['label' => 'Menunggu', 'hint' => 'Perlu ditinjau Keuangan', 'icon' => '◷'],
+                'approved' => ['label' => 'Disetujui', 'hint' => 'Sudah lolos pemeriksaan', 'icon' => '✓'],
+                'rejected' => ['label' => 'Ditolak', 'hint' => 'Perlu diperbaiki pengaju', 'icon' => '×'],
+                'unpaid' => ['label' => 'Belum dibayar', 'hint' => 'Disetujui, pembayaran belum dicatat', 'icon' => 'RP'],
+                'paid' => ['label' => 'Sudah dibayar', 'hint' => 'Pembayaran sudah dicatat', 'icon' => '✓$'],
+            ] as $shortcut => $item)
+                <a class="finance-shortcut {{ ($filters['shortcut'] ?? null) === $shortcut || ($shortcut === 'all' && ! isset($filters['shortcut'])) ? 'active' : '' }}" href="{{ route('expenses.index', ['shortcut' => $shortcut === 'all' ? null : $shortcut, 'q' => $filters['q'] ?? null, 'expense_type' => $filters['expense_type'] ?? null]) }}">
+                    <span aria-hidden="true">{{ $item['icon'] }}</span>
+                    <span><strong>{{ $item['label'] }}</strong><small>{{ $item['hint'] }}</small></span>
+                    <span class="finance-shortcut-count">{{ number_format($shortcutCounts[$shortcut], 0, ',', '.') }}</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+
     <section class="panel">
         <form method="GET" action="{{ route('expenses.index') }}" class="filter-row" role="search" aria-label="Cari dan saring pengeluaran">
+        @if ($filters['shortcut'] ?? null)<input type="hidden" name="shortcut" value="{{ $filters['shortcut'] }}">@endif
             <div class="field filter-search">
                 <label for="expense-search">Cari pengeluaran</label>
                 <input id="expense-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Keterangan, kategori, unit, atau pengaju">

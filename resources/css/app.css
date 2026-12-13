@@ -1082,6 +1082,195 @@ select {
     font-size: 11px;
 }
 
+.finance-feature-guide,
+.finance-shortcuts {
+    margin-bottom: 19px;
+}
+
+.finance-guide-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 15px 17px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.finance-guide-summary::-webkit-details-marker {
+    display: none;
+}
+
+.finance-guide-summary strong,
+.finance-guide-summary small {
+    display: block;
+}
+
+.finance-guide-summary strong {
+    color: #223b48;
+    font-size: 14px;
+    font-weight: 850;
+}
+
+.finance-guide-summary small {
+    margin-top: 4px;
+    color: #687570;
+    font-size: 11px;
+}
+
+.finance-feature-guide[open] .finance-guide-summary {
+    border-bottom: 1px solid var(--line);
+}
+
+.finance-feature-guide[open] .finance-guide-summary > span:last-child {
+    transform: rotate(180deg);
+}
+
+.finance-guide-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 14px 17px 17px;
+}
+
+.finance-guide-steps > div {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 13px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface-raised);
+}
+
+.finance-guide-steps > div > span {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: #fff;
+    background: var(--brand);
+    font-size: 12px;
+    font-weight: 850;
+}
+
+.finance-guide-steps p {
+    margin: 0;
+}
+
+.finance-guide-steps strong,
+.finance-guide-steps small {
+    display: block;
+}
+
+.finance-guide-steps strong {
+    color: #223b48;
+    font-size: 13px;
+    font-weight: 850;
+}
+
+.finance-guide-steps small {
+    margin-top: 4px;
+    color: #687570;
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.finance-shortcut-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.finance-shortcut-grid-wide {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#report-summary,
+#report-income,
+#report-expenses,
+#report-fund,
+#report-details {
+    scroll-margin-top: 90px;
+}
+
+.finance-shortcut {
+    min-width: 0;
+    min-height: 82px;
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    color: #223b48;
+    background: var(--surface);
+    transition: border-color .16s ease, background .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.finance-shortcut:hover,
+.finance-shortcut.active {
+    transform: translateY(-1px);
+    border-color: #6e9a83;
+    background: var(--success-surface);
+    box-shadow: 0 8px 18px #27394b14;
+}
+
+.finance-shortcut.active {
+    box-shadow: inset 3px 0 var(--accent), 0 8px 18px #27394b14;
+}
+
+.finance-shortcut > span:first-child {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    color: var(--brand-dark);
+    background: var(--success-surface);
+    font-size: 11px;
+    font-weight: 850;
+}
+
+.finance-shortcut strong,
+.finance-shortcut small {
+    display: block;
+}
+
+.finance-shortcut strong {
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 850;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.finance-shortcut small {
+    margin-top: 3px;
+    overflow: hidden;
+    color: #687570;
+    font-size: 10px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.finance-shortcut-count {
+    min-width: 27px;
+    min-height: 27px;
+    display: inline-grid;
+    place-items: center;
+    padding: 0 7px;
+    border-radius: 99px;
+    color: var(--brand-dark);
+    background: #fff;
+    font-size: 11px;
+    font-weight: 850;
+}
+
 .master-data-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1138,6 +1327,19 @@ select {
     font-weight: 850;
 }
 
+.master-data-count {
+    min-width: 32px;
+    min-height: 32px;
+    display: inline-grid;
+    place-items: center;
+    padding: 0 8px;
+    border-radius: 99px;
+    color: var(--brand-dark);
+    background: var(--success-surface);
+    font-size: 11px;
+    font-weight: 850;
+}
+
 .dashboard-action-disclosure {
     min-width: 0;
     flex: 1 1 auto;
@@ -1153,6 +1355,321 @@ select {
     display: flex;
     flex-wrap: wrap;
     gap: 9px;
+}
+
+.operator-dashboard-guide,
+.operator-dashboard-shortcuts,
+.owner-dashboard-guide,
+.owner-dashboard-shortcuts {
+    margin-bottom: 19px;
+}
+
+.owner-guide-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 15px 17px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.owner-guide-summary::-webkit-details-marker {
+    display: none;
+}
+
+.owner-guide-summary strong,
+.owner-guide-summary small {
+    display: block;
+}
+
+.owner-guide-summary strong {
+    color: #223b48;
+    font-size: 14px;
+    font-weight: 850;
+}
+
+.owner-guide-summary small {
+    margin-top: 4px;
+    color: #687570;
+    font-size: 11px;
+}
+
+.owner-dashboard-guide[open] .owner-guide-summary {
+    border-bottom: 1px solid var(--line);
+}
+
+.owner-dashboard-guide[open] .owner-guide-summary > span:last-child {
+    transform: rotate(180deg);
+}
+
+.owner-guide-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 14px 17px 17px;
+}
+
+.owner-guide-steps > div {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 13px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface-raised);
+}
+
+.owner-guide-steps > div > span {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: #fff;
+    background: var(--brand);
+    font-size: 12px;
+    font-weight: 850;
+}
+
+.owner-guide-steps p {
+    margin: 0;
+}
+
+.owner-guide-steps strong,
+.owner-guide-steps small {
+    display: block;
+}
+
+.owner-guide-steps strong {
+    color: #223b48;
+    font-size: 13px;
+    font-weight: 850;
+}
+
+.owner-guide-steps small {
+    margin-top: 4px;
+    color: #687570;
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.owner-shortcut-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.owner-shortcut {
+    min-width: 0;
+    min-height: 82px;
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    color: #223b48;
+    background: var(--surface);
+    transition: border-color .16s ease, background .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.owner-shortcut:hover {
+    transform: translateY(-1px);
+    border-color: #6e9a83;
+    background: var(--success-surface);
+    box-shadow: 0 8px 18px #27394b14;
+}
+
+.owner-shortcut > span:first-child {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    color: var(--brand-dark);
+    background: var(--success-surface);
+    font-size: 11px;
+    font-weight: 850;
+}
+
+.owner-shortcut strong,
+.owner-shortcut small {
+    display: block;
+}
+
+.owner-shortcut strong {
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 850;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.owner-shortcut small {
+    margin-top: 3px;
+    overflow: hidden;
+    color: #687570;
+    font-size: 10px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.operator-guide-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 15px 17px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.operator-guide-summary::-webkit-details-marker {
+    display: none;
+}
+
+.operator-guide-summary strong,
+.operator-guide-summary small {
+    display: block;
+}
+
+.operator-guide-summary strong {
+    color: #223b48;
+    font-size: 14px;
+    font-weight: 850;
+}
+
+.operator-guide-summary small {
+    margin-top: 4px;
+    color: #687570;
+    font-size: 11px;
+}
+
+.operator-dashboard-guide[open] .operator-guide-summary {
+    border-bottom: 1px solid var(--line);
+}
+
+.operator-dashboard-guide[open] .operator-guide-summary > span:last-child {
+    transform: rotate(180deg);
+}
+
+.operator-guide-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 14px 17px 17px;
+}
+
+.operator-guide-steps > div {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 13px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface-raised);
+}
+
+.operator-guide-steps > div > span {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: #fff;
+    background: var(--brand);
+    font-size: 12px;
+    font-weight: 850;
+}
+
+.operator-guide-steps p {
+    margin: 0;
+}
+
+.operator-guide-steps strong,
+.operator-guide-steps small {
+    display: block;
+}
+
+.operator-guide-steps strong {
+    color: #223b48;
+    font-size: 13px;
+    font-weight: 850;
+}
+
+.operator-guide-steps small {
+    margin-top: 4px;
+    color: #687570;
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.operator-shortcut-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.operator-shortcut {
+    min-width: 0;
+    min-height: 82px;
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    color: #223b48;
+    background: var(--surface);
+    transition: border-color .16s ease, background .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.operator-shortcut:hover {
+    transform: translateY(-1px);
+    border-color: #6e9a83;
+    background: var(--success-surface);
+    box-shadow: 0 8px 18px #27394b14;
+}
+
+.operator-shortcut > span:first-child {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    color: var(--brand-dark);
+    background: var(--success-surface);
+    font-size: 11px;
+    font-weight: 850;
+}
+
+.operator-shortcut strong,
+.operator-shortcut small {
+    display: block;
+}
+
+.operator-shortcut strong {
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 850;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.operator-shortcut small {
+    margin-top: 3px;
+    overflow: hidden;
+    color: #687570;
+    font-size: 10px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .camera-preview {
@@ -1854,6 +2371,55 @@ input[type=file] {
     justify-content: flex-end;
     gap: 8px;
     margin-top: 6px;
+}
+
+.fund-request-preview {
+    padding: 16px;
+    border: 1px solid #d8e2d8;
+    border-radius: 12px;
+    background: var(--surface-soft);
+}
+
+.fund-request-preview-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.fund-request-preview-heading strong {
+    color: #344c53;
+}
+
+.fund-request-preview-heading span {
+    color: #687570;
+    font-size: 12px;
+}
+
+.fund-request-preview dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    margin: 0;
+}
+
+.fund-request-preview dl div {
+    min-width: 0;
+    display: grid;
+    gap: 3px;
+}
+
+.fund-request-preview dt {
+    color: #687570;
+    font-size: 11px;
+}
+
+.fund-request-preview dd {
+    margin: 0;
+    color: #293c4b;
+    font-size: 13px;
+    font-weight: 750;
 }
 
 .filter-row {
@@ -3192,6 +3758,17 @@ details[open] summary {
     color: #687570;
 }
 
+.login-role-hint {
+    margin: -18px 0 24px;
+    padding: 9px 11px;
+    border: 1px solid #d7e3da;
+    border-radius: 10px;
+    color: #587063;
+    background: var(--surface-soft);
+    font-size: 11px;
+    line-height: 1.45;
+}
+
 .login-card .form-stack {
     gap: 11px;
 }
@@ -3820,6 +4397,19 @@ textarea:focus-visible {
 
     .master-data-grid {
         grid-template-columns: 1fr;
+    }
+
+    .operator-guide-steps,
+    .operator-shortcut-grid,
+    .owner-guide-steps,
+    .owner-shortcut-grid,
+    .finance-guide-steps,
+    .finance-shortcut-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .finance-shortcut-grid-wide {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .mobile-tabbar {
@@ -4706,6 +5296,89 @@ html[data-theme="dark"] .master-data-card small {
     color: #aab8ad;
 }
 
+html[data-theme="dark"] .master-data-count {
+    color: #e5ebe1;
+    background: #354b46;
+}
+
+html[data-theme="dark"] .operator-guide-summary strong,
+html[data-theme="dark"] .operator-guide-steps strong,
+html[data-theme="dark"] .operator-shortcut strong {
+    color: #e5ebe1;
+}
+
+html[data-theme="dark"] .operator-guide-summary small,
+html[data-theme="dark"] .operator-guide-steps small,
+html[data-theme="dark"] .operator-shortcut small {
+    color: #aab8ad;
+}
+
+html[data-theme="dark"] .operator-guide-steps > div,
+html[data-theme="dark"] .operator-shortcut {
+    border-color: #40504d;
+    color: #e5ebe1;
+    background: #25383e;
+}
+
+html[data-theme="dark"] .operator-shortcut:hover {
+    border-color: #76a98e;
+    background: #354b46;
+}
+
+html[data-theme="dark"] .owner-guide-summary strong,
+html[data-theme="dark"] .owner-guide-steps strong,
+html[data-theme="dark"] .owner-shortcut strong {
+    color: #e5ebe1;
+}
+
+html[data-theme="dark"] .owner-guide-summary small,
+html[data-theme="dark"] .owner-guide-steps small,
+html[data-theme="dark"] .owner-shortcut small {
+    color: #aab8ad;
+}
+
+html[data-theme="dark"] .owner-guide-steps > div,
+html[data-theme="dark"] .owner-shortcut {
+    border-color: #40504d;
+    color: #e5ebe1;
+    background: #25383e;
+}
+
+html[data-theme="dark"] .owner-shortcut:hover {
+    border-color: #76a98e;
+    background: #354b46;
+}
+
+html[data-theme="dark"] .finance-guide-summary strong,
+html[data-theme="dark"] .finance-guide-steps strong,
+html[data-theme="dark"] .finance-shortcut strong {
+    color: #e5ebe1;
+}
+
+html[data-theme="dark"] .finance-guide-summary small,
+html[data-theme="dark"] .finance-guide-steps small,
+html[data-theme="dark"] .finance-shortcut small {
+    color: #aab8ad;
+}
+
+html[data-theme="dark"] .finance-guide-steps > div,
+html[data-theme="dark"] .finance-shortcut {
+    border-color: #40504d;
+    color: #e5ebe1;
+    background: #25383e;
+}
+
+html[data-theme="dark"] .finance-shortcut:hover,
+html[data-theme="dark"] .finance-shortcut.active {
+    border-color: #76a98e;
+    background: #354b46;
+}
+
+html[data-theme="dark"] .finance-shortcut-count {
+    color: #e5ebe1;
+    background: #25383e;
+}
+
 html[data-theme="dark"] .ledger-guide-step,
 html[data-theme="dark"] .ledger-shortcut {
     border-color: #40504d;
@@ -5211,6 +5884,12 @@ html[data-theme="dark"] .login-footnote {
     color: #b6c0b8;
 }
 
+html[data-theme="dark"] .login-role-hint {
+    border-color: #40504d;
+    color: #c4d1c5;
+    background: #304941;
+}
+
 html[data-theme="dark"] .login-card .form-stack > label {
     color: #d5ded5;
 }
@@ -5232,6 +5911,20 @@ html[data-theme="dark"] .login-card .password-toggle {
 
 html[data-theme="dark"] .login-footnote svg {
     stroke: #b8cdbb;
+}
+
+html[data-theme="dark"] .fund-request-preview {
+    border-color: #40504d;
+}
+
+html[data-theme="dark"] .fund-request-preview-heading strong,
+html[data-theme="dark"] .fund-request-preview dd {
+    color: #edf0e8;
+}
+
+html[data-theme="dark"] .fund-request-preview-heading span,
+html[data-theme="dark"] .fund-request-preview dt {
+    color: #b6c0b8;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -5592,6 +6285,15 @@ html[data-theme="dark"] .customer-invoice-preview-heading strong {
 }
 
 @media (max-width: 640px) {
+    .fund-request-preview dl {
+        grid-template-columns: 1fr;
+    }
+
+    .fund-request-preview-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
     .customer-invoice-header,
     .customer-invoice-parties {
         flex-direction: column;

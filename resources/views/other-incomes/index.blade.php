@@ -11,6 +11,53 @@
         @endif
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Pemasukan lainnya</strong>
+                <small>Catat penerimaan di luar pesanan, lalu tunggu atau lakukan tinjauan Keuangan.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Catat pemasukan</strong><small>Isi jenis, sumber, pihak penerima, tanggal, jumlah, dan bukti foto.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Periksa status</strong><small>Pemasukan menunggu tinjauan sebelum masuk laporan kas.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Ikuti keputusan</strong><small>Jika ditolak, buat catatan baru dan sebutkan nomor PM sebelumnya.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="other-income-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="other-income-shortcuts-heading">Shortcut pemasukan lainnya</h3>
+                <p class="muted">Buka catatan berdasarkan status pemeriksaan.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            @foreach ([
+                'all' => ['label' => 'Semua', 'hint' => 'Seluruh pemasukan lain', 'icon' => 'ALL'],
+                'pending' => ['label' => 'Menunggu tinjauan', 'hint' => 'Belum disetujui atau ditolak', 'icon' => '◷'],
+                'approved' => ['label' => 'Disetujui', 'hint' => 'Sudah masuk laporan kas', 'icon' => '✓'],
+                'rejected' => ['label' => 'Ditolak', 'hint' => 'Perlu catatan baru', 'icon' => '×'],
+            ] as $status => $item)
+                <a class="finance-shortcut {{ ($filters['status'] ?? null) === $status || ($status === 'all' && ! isset($filters['status'])) ? 'active' : '' }}" href="{{ route('other-incomes.index', ['status' => $status === 'all' ? null : $status, 'q' => $filters['q'] ?? null]) }}">
+                    <span aria-hidden="true">{{ $item['icon'] }}</span>
+                    <span><strong>{{ $item['label'] }}</strong><small>{{ $item['hint'] }}</small></span>
+                    <span class="finance-shortcut-count">{{ number_format($statusCounts[$status], 0, ',', '.') }}</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+
     <section class="panel report-filter">
         <form method="GET" action="{{ route('other-incomes.index') }}" class="filter-row" role="search" aria-label="Cari dan saring pemasukan lainnya">
             <div class="field filter-search">

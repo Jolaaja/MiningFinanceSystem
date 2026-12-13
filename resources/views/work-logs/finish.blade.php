@@ -7,6 +7,31 @@
     <div class="page-intro">
         <p class="muted">Waktu selesai akan dicatat otomatis dari server saat Anda mengirim form ini.</p>
     </div>
+
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara menyelesaikan shift</strong>
+                <small>Periksa hour meter, unggah foto, lalu kirim untuk disetujui otomatis.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Periksa jam meter</strong><small>Angka selesai harus sama atau lebih tinggi dari angka mulai.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Unggah bukti</strong><small>Ambil foto dokumentasi aktivitas sebelum mengirim.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Kirim penyelesaian</strong><small>Waktu selesai dan persetujuan dicatat otomatis oleh sistem.</small></p>
+            </div>
+        </div>
+    </details>
+
     <section class="panel form-panel">
         <div class="panel-heading">
             <div>

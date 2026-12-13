@@ -23,8 +23,10 @@ class DeliveryOrderController extends Controller
         $user = $request->user();
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(['all', 'deposit_pending', 'outstanding', 'completed'])],
         ]);
         $search = trim($filters['q'] ?? '');
+        $status = $filters['status'] ?? 'all';
 
         $orders = DeliveryOrder::query()
             ->withSum([
@@ -49,6 +51,30 @@ class DeliveryOrderController extends Controller
                         ->orWhere('destination', 'like', $pattern);
                 });
             })
+            ->when($status === 'deposit_pending', fn (Builder $query) => $query
+                ->whereRaw(
+                    '(SELECT COALESCE(SUM(amount), 0) FROM delivery_order_payments WHERE delivery_order_id = delivery_orders.id)
+                        < ROUND((ordered_quantity * unit_price * deposit_percentage / 100), 0)',
+                ))
+            ->when($status === 'outstanding', fn (Builder $query) => $query
+                ->whereRaw(
+                    '(SELECT COALESCE(SUM(amount), 0) FROM delivery_order_payments WHERE delivery_order_id = delivery_orders.id)
+                        < (SELECT COALESCE(SUM(revenue_amount), 0) FROM deliveries WHERE delivery_order_id = delivery_orders.id AND status = ?)',
+                    [Delivery::STATUS_APPROVED],
+                ))
+            ->when($status === 'completed', fn (Builder $query) => $query
+                ->whereRaw(
+                    '(SELECT COALESCE(SUM(billable_quantity), 0) FROM deliveries
+                        WHERE delivery_order_id = delivery_orders.id
+                        AND status IN (?, ?, ?, ?))
+                        >= ordered_quantity',
+                    [
+                        Delivery::STATUS_PENDING,
+                        Delivery::STATUS_AWAITING_REVIEW,
+                        Delivery::STATUS_APPROVED,
+                        Delivery::STATUS_REJECTED,
+                    ],
+                ))
             ->latest('order_date')
             ->latest('id')
             ->paginate(15)
@@ -60,7 +86,44 @@ class DeliveryOrderController extends Controller
             'canManageOrders' => $user->can('manage-delivery-orders'),
             'canViewFinancials' => $user->can('manage-customer-payments'),
             'canViewOrderTerms' => $user->canViewDeliveryOrders(),
+            'statusCounts' => [
+                'all' => DeliveryOrder::query()->count(),
+                'deposit_pending' => $this->statusCount('deposit_pending'),
+                'outstanding' => $this->statusCount('outstanding'),
+                'completed' => $this->statusCount('completed'),
+            ],
+            'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
         ]);
+    }
+
+    private function statusCount(string $status): int
+    {
+        $query = DeliveryOrder::query();
+
+        return (match ($status) {
+            'deposit_pending' => $query->whereRaw(
+                '(SELECT COALESCE(SUM(amount), 0) FROM delivery_order_payments WHERE delivery_order_id = delivery_orders.id)
+                    < ROUND((ordered_quantity * unit_price * deposit_percentage / 100), 0)',
+            ),
+            'outstanding' => $query->whereRaw(
+                '(SELECT COALESCE(SUM(amount), 0) FROM delivery_order_payments WHERE delivery_order_id = delivery_orders.id)
+                    < (SELECT COALESCE(SUM(revenue_amount), 0) FROM deliveries WHERE delivery_order_id = delivery_orders.id AND status = ?)',
+                [Delivery::STATUS_APPROVED],
+            ),
+            'completed' => $query->whereRaw(
+                '(SELECT COALESCE(SUM(billable_quantity), 0) FROM deliveries
+                    WHERE delivery_order_id = delivery_orders.id
+                    AND status IN (?, ?, ?, ?))
+                    >= ordered_quantity',
+                [
+                    Delivery::STATUS_PENDING,
+                    Delivery::STATUS_AWAITING_REVIEW,
+                    Delivery::STATUS_APPROVED,
+                    Delivery::STATUS_REJECTED,
+                ],
+            ),
+            default => $query,
+        })->count();
     }
 
     public function create(): View

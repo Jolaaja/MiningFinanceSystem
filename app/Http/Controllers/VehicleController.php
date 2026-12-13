@@ -6,6 +6,7 @@ use App\Models\Delivery;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\AuditTrail;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,15 +17,40 @@ class VehicleController extends Controller
 {
     public function __construct(private AuditTrail $auditTrail) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(['all', 'active', 'inactive'])],
+        ]);
+        $search = trim($filters['q'] ?? '');
+        $status = $filters['status'] ?? 'all';
+
         return view('vehicles.index', [
             'vehicles' => Vehicle::query()
+                ->when($search !== '', fn (Builder $query) => $query
+                    ->where('plate_number', 'like', '%'.$search.'%'))
+                ->when(
+                    $status === 'active',
+                    fn (Builder $query) => $query->where('is_active', true),
+                )
+                ->when(
+                    $status === 'inactive',
+                    fn (Builder $query) => $query->where('is_active', false),
+                )
                 ->orderByDesc('is_active')
                 ->orderBy('vehicle_type')
                 ->orderBy('plate_number')
-                ->paginate(20),
+                ->paginate(20)
+                ->withQueryString(),
             'vehicleTypes' => Delivery::vehicleTypes(),
+            'filters' => $filters,
+            'statusCounts' => [
+                'all' => Vehicle::query()->count(),
+                'active' => Vehicle::query()->where('is_active', true)->count(),
+                'inactive' => Vehicle::query()->where('is_active', false)->count(),
+            ],
+            'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
         ]);
     }
 

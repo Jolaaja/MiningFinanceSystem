@@ -120,12 +120,28 @@ class DeliveryController extends Controller
             ->latest('id')
             ->paginate(20)
             ->withQueryString();
+        $visibleStatusQuery = Delivery::query()
+            ->when(! $canViewAll, fn (Builder $query) => $query->where('submitted_by', $user->id))
+            ->when(
+                $user->canReviewFinance(),
+                fn (Builder $query) => $query->where('status', '!=', Delivery::STATUS_IN_PROGRESS),
+            );
 
         return view('deliveries.index', [
             'deliveries' => $deliveries,
             'filters' => $filters,
             'canReview' => $user->canReviewFinance(),
             'statusOptions' => $statusOptions,
+            'statusCounts' => [
+                'all' => (clone $visibleStatusQuery)->count(),
+                'in_progress' => $user->role === 'operator'
+                    ? (clone $visibleStatusQuery)->where('status', Delivery::STATUS_IN_PROGRESS)->count()
+                    : 0,
+                'pending' => (clone $visibleStatusQuery)->where('status', Delivery::STATUS_PENDING)->count(),
+                'awaiting_review' => (clone $visibleStatusQuery)->where('status', Delivery::STATUS_AWAITING_REVIEW)->count(),
+                'approved' => (clone $visibleStatusQuery)->where('status', Delivery::STATUS_APPROVED)->count(),
+                'rejected' => (clone $visibleStatusQuery)->where('status', Delivery::STATUS_REJECTED)->count(),
+            ],
         ]);
     }
 

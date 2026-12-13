@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\AuditTrail;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,15 +18,51 @@ class UserController extends Controller
 {
     public function __construct(private AuditTrail $auditTrail) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'role' => ['nullable', Rule::in(['finance', 'owner', 'operator'])],
+            'status' => ['nullable', Rule::in(['active', 'inactive'])],
+        ]);
+        $search = trim($filters['q'] ?? '');
+        $users = User::query()
+            ->when($search !== '', fn (EloquentBuilder $query) => $query
+                ->where(fn (EloquentBuilder $searchQuery) => $searchQuery
+                    ->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('email', 'like', '%'.$search.'%')))
+            ->when(
+                isset($filters['role']),
+                fn (EloquentBuilder $query) => $query->where('role', $filters['role']),
+            )
+            ->when(
+                isset($filters['status']),
+                fn (EloquentBuilder $query) => $query->where(
+                    'is_active',
+                    $filters['status'] === 'active',
+                ),
+            )
+            ->orderBy('name')
+            ->paginate(20)
+            ->withQueryString();
+
         return view('users.index', [
-            'users' => User::query()->orderBy('name')->paginate(20),
+            'users' => $users,
+            'filters' => $filters,
             'roles' => [
                 'finance' => 'Keuangan',
                 'owner' => 'Direktur',
                 'operator' => 'Manager Lapangan',
             ],
+            'userCounts' => [
+                'all' => User::query()->count(),
+                'active' => User::query()->where('is_active', true)->count(),
+                'inactive' => User::query()->where('is_active', false)->count(),
+                'finance' => User::query()->where('role', 'finance')->count(),
+                'owner' => User::query()->where('role', 'owner')->count(),
+                'operator' => User::query()->where('role', 'operator')->count(),
+            ],
+            'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
         ]);
     }
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CustomerInvoice;
+use App\Models\CustomerInvoicePaymentAllocation;
 use App\Models\Delivery;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderPayment;
@@ -13,6 +14,75 @@ use Tests\TestCase;
 class CustomerInvoiceWorkflowTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_finance_invoice_index_guides_and_filters_by_payment_status(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $unpaidOrder = DeliveryOrder::factory()->create(['customer_name' => 'PT Belum Dibayar']);
+        $unpaidDelivery = $this->completedDelivery($unpaidOrder, []);
+        $unpaid = $this->createInvoiceForDelivery($unpaidOrder, $unpaidDelivery, $finance);
+        $partialOrder = DeliveryOrder::factory()->create(['customer_name' => 'PT Sebagian']);
+        $partialDelivery = $this->completedDelivery($partialOrder, []);
+        $partial = $this->createInvoiceForDelivery($partialOrder, $partialDelivery, $finance);
+        $paidOrder = DeliveryOrder::factory()->create(['customer_name' => 'PT Lunas']);
+        $paidDelivery = $this->completedDelivery($paidOrder, []);
+        $paid = $this->createInvoiceForDelivery($paidOrder, $paidDelivery, $finance);
+
+        CustomerInvoicePaymentAllocation::factory()
+            ->forInvoiceAndPayment($partial, DeliveryOrderPayment::factory()->for($partialOrder, 'order')->create())
+            ->create(['amount' => 750000]);
+        CustomerInvoicePaymentAllocation::factory()
+            ->forInvoiceAndPayment($paid, DeliveryOrderPayment::factory()->for($paidOrder, 'order')->create())
+            ->create(['amount' => 1500000]);
+
+        $this->actingAs($finance)
+            ->get(route('customer-invoices.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Pemasukan')
+            ->assertSeeText('Shortcut invoice')
+            ->assertSeeText('Belum dibayar')
+            ->assertSeeText('Dibayar sebagian')
+            ->assertSeeText('Lunas')
+            ->assertViewHas('statusCounts', fn (array $counts): bool => $counts['all'] === 3
+                && $counts['unpaid'] === 1
+                && $counts['partial'] === 1
+                && $counts['paid'] === 1);
+
+        $this->get(route('customer-invoices.index', ['status' => 'partial']))
+            ->assertOk()
+            ->assertViewHas('invoices', fn ($invoices): bool => $invoices->total() === 1
+                && $invoices->getCollection()->contains(fn ($invoice): bool => $invoice->id === $partial->id));
+
+        $this->get(route('customer-invoices.index', ['q' => 'PT Lunas']))
+            ->assertOk()
+            ->assertViewHas('invoices', fn ($invoices): bool => $invoices->total() === 1
+                && $invoices->getCollection()->contains(fn ($invoice): bool => $invoice->id === $paid->id));
+
+        $this->get(route('customer-invoices.index', ['status' => 'unexpected']))
+            ->assertSessionHasErrors('status');
+
+        $this->assertModelExists($unpaid);
+    }
+
+    public function test_invoice_create_and_detail_guide_users_through_invoice_flow(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $order = DeliveryOrder::factory()->create(['customer_name' => 'PT Panduan Invoice']);
+        $delivery = $this->completedDelivery($order, []);
+        $invoice = $this->createInvoiceForDelivery($order, $delivery, $finance);
+
+        $this->actingAs($finance)
+            ->get(route('customer-invoices.create', ['delivery_order_id' => $order->id]))
+            ->assertOk()
+            ->assertSeeText('Cara membuat invoice customer')
+            ->assertSeeText('Shortcut invoice');
+
+        $this->get(route('customer-invoices.show', $invoice))
+            ->assertOk()
+            ->assertSeeText('Cara mengelola invoice')
+            ->assertSeeText('Alokasi pembayaran')
+            ->assertSeeText('Cetak / Simpan PDF');
+    }
 
     public function test_finance_can_issue_and_print_an_invoice_for_selected_completed_deliveries(): void
     {

@@ -38,9 +38,11 @@ class FundRequestController extends Controller
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
             'lpj_month' => ['nullable', 'date_format:Y-m'],
+            'shortcut' => ['nullable', Rule::in(['pending', 'approved', 'disbursed', 'settlement_submitted', 'settled'])],
         ]);
         $search = trim($filters['q'] ?? '');
         $canViewAll = $user->role === 'finance';
+        $shortcut = $filters['shortcut'] ?? null;
 
         $fundRequests = FundRequest::query()
             ->with([
@@ -56,6 +58,10 @@ class FundRequestController extends Controller
             ->when(
                 ($filters['status'] ?? null) !== null,
                 fn (Builder $query) => $query->where('status', $filters['status']),
+            )
+            ->when(
+                $shortcut !== null,
+                fn (Builder $query) => $query->where('status', $shortcut),
             )
             ->when(
                 ($filters['date_from'] ?? null) !== null,
@@ -125,7 +131,25 @@ class FundRequestController extends Controller
             'canViewHistory' => $user->can('view-operator-history'),
             'canRequestFunds' => $user->can('request-operational-funds'),
             'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
+            'shortcutCounts' => [
+                'all' => $canViewAll
+                    ? FundRequest::query()->count()
+                    : FundRequest::query()->where('user_id', $user->id)->count(),
+                'pending' => $this->shortcutCount($user, FundRequest::STATUS_PENDING),
+                'approved' => $this->shortcutCount($user, FundRequest::STATUS_APPROVED),
+                'disbursed' => $this->shortcutCount($user, FundRequest::STATUS_DISBURSED),
+                'settlement_submitted' => $this->shortcutCount($user, FundRequest::STATUS_SETTLEMENT_SUBMITTED),
+                'settled' => $this->shortcutCount($user, FundRequest::STATUS_SETTLED),
+            ],
         ]);
+    }
+
+    private function shortcutCount(User $user, string $status): int
+    {
+        return FundRequest::query()
+            ->when($user->role !== 'finance', fn (Builder $query) => $query->where('user_id', $user->id))
+            ->where('status', $status)
+            ->count();
     }
 
     public function create(Request $request): View

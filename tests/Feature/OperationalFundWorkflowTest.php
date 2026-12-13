@@ -18,6 +18,37 @@ class OperationalFundWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_finance_fund_index_guides_and_filters_by_shortcut(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        FundRequest::factory()->create(['status' => FundRequest::STATUS_PENDING]);
+        FundRequest::factory()->create(['status' => FundRequest::STATUS_APPROVED]);
+        FundRequest::factory()->create(['status' => FundRequest::STATUS_DISBURSED]);
+        FundRequest::factory()->create(['status' => FundRequest::STATUS_SETTLEMENT_SUBMITTED]);
+        FundRequest::factory()->create(['status' => FundRequest::STATUS_SETTLED]);
+
+        $this->actingAs($finance)
+            ->get(route('fund-requests.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Pengajuan Dana & LPJ')
+            ->assertSeeText('Shortcut pengajuan dana')
+            ->assertViewHas('shortcutCounts', [
+                'all' => 5,
+                'pending' => 1,
+                'approved' => 1,
+                'disbursed' => 1,
+                'settlement_submitted' => 1,
+                'settled' => 1,
+            ]);
+
+        $this->get(route('fund-requests.index', ['shortcut' => 'settlement_submitted']))
+            ->assertOk()
+            ->assertViewHas('fundRequests', fn ($requests): bool => $requests->total() === 1);
+
+        $this->get(route('fund-requests.index', ['shortcut' => 'invalid']))
+            ->assertSessionHasErrors('shortcut');
+    }
+
     public function test_manager_submits_a_fund_request_and_finance_can_view_reporter_details(): void
     {
         $this->freezeTime();
@@ -31,7 +62,8 @@ class OperationalFundWorkflowTest extends TestCase
             ->get(route('fund-requests.create'))
             ->assertOk()
             ->assertSee('Ajukan dana operasional')
-            ->assertSee('bukan pencatatan pengeluaran yang sudah terjadi');
+            ->assertSee('bukan pencatatan pengeluaran yang sudah terjadi')
+            ->assertSeeText('Ringkasan pengajuan');
 
         $this->actingAs($operator)
             ->post(route('fund-requests.store'), [
@@ -149,6 +181,37 @@ class OperationalFundWorkflowTest extends TestCase
         ])->assertSessionHasErrors('vehicle_type');
 
         $this->assertDatabaseCount('fund_requests', 0);
+    }
+
+    public function test_fund_request_create_guides_and_links_to_rekening_and_lpj(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($operator)
+            ->get(route('fund-requests.create'))
+            ->assertOk()
+            ->assertSeeText('Cara mengajukan dana operasional')
+            ->assertSeeText('Shortcut dana')
+            ->assertSeeText('Rekening pencairan')
+            ->assertSeeText('Daftar pengajuan')
+            ->assertSeeText('Monitoring LPJ')
+            ->assertSee(route('payout-account.edit'))
+            ->assertSee(route('fund-requests.index'));
+    }
+
+    public function test_fund_request_create_explains_when_no_allowed_category_is_active(): void
+    {
+        ExpenseCategory::query()
+            ->whereIn('slug', FundRequest::REQUEST_CATEGORY_SLUGS)
+            ->update(['is_active' => false]);
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($operator)
+            ->get(route('fund-requests.create'))
+            ->assertOk()
+            ->assertSeeText('Kategori pengajuan dana belum tersedia')
+            ->assertSeeText('Hubungi Keuangan')
+            ->assertDontSee('data-fund-request-form', false);
     }
 
     public function test_fund_requests_only_accept_the_two_configured_categories_and_require_details(): void
@@ -511,6 +574,26 @@ class OperationalFundWorkflowTest extends TestCase
         $this->assertNull($fundRequest->fresh()->return_evidence_path);
     }
 
+    public function test_payout_account_guides_and_provides_shortcuts(): void
+    {
+        $operator = User::factory()->create([
+            'role' => 'operator',
+            'bank_name' => 'Bank Contoh',
+            'bank_account_name' => 'Nama Rekening',
+            'bank_account_number' => '1234567890',
+        ]);
+
+        $this->actingAs($operator)
+            ->get(route('payout-account.edit'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Rekening Pencairan')
+            ->assertSeeText('Shortcut pencairan')
+            ->assertSeeText('Ajukan dana')
+            ->assertSeeText('Pengajuan & LPJ')
+            ->assertSee('value="Bank Contoh"', false)
+            ->assertSee('value="Nama Rekening"', false);
+    }
+
     public function test_settlement_requires_a_photo_and_rejects_spending_above_the_disbursement(): void
     {
         Storage::fake('local');
@@ -540,6 +623,32 @@ class OperationalFundWorkflowTest extends TestCase
 
         $this->assertSame(FundRequest::STATUS_DISBURSED, $fundRequest->fresh()->status);
         $this->assertDatabaseCount('notifications', 0);
+    }
+
+    public function test_operator_history_guides_and_filters_expenses_or_funds(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $operator = User::factory()->create(['role' => 'operator']);
+        Expense::factory()->create(['user_id' => $operator->id]);
+        FundRequest::factory()->create(['user_id' => $operator->id]);
+
+        $this->actingAs($finance)
+            ->get(route('operator-history.show', $operator))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Riwayat Manager Lapangan')
+            ->assertSeeText('Shortcut riwayat')
+            ->assertSeeText('Permintaan dana operasional')
+            ->assertSeeText('Pengeluaran dan penggantian biaya');
+
+        $this->get(route('operator-history.show', ['user' => $operator, 'section' => 'expenses']))
+            ->assertOk()
+            ->assertSeeText('Pengeluaran dan penggantian biaya')
+            ->assertDontSeeText('Permintaan dana operasional');
+
+        $this->get(route('operator-history.show', ['user' => $operator, 'section' => 'funds']))
+            ->assertOk()
+            ->assertSeeText('Permintaan dana operasional')
+            ->assertDontSeeText('Pengeluaran dan penggantian biaya');
     }
 
     public function test_operator_history_is_scoped_and_only_finance_can_see_payout_account_details(): void

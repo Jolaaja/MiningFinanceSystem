@@ -8,6 +8,56 @@
         <p class="muted">Gunakan formulir ini hanya untuk uang masuk yang tidak terkait pembayaran pesanan pelanggan. Setiap transaksi wajib memiliki foto bukti.</p>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara mencatat pemasukan lain</strong>
+                <small>Pilih jenis, lengkapi rincian, unggah bukti, lalu tunggu tinjauan Keuangan.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Pilih jenis dan asal</strong><small>Gunakan jenis yang benar dan jelaskan asal penerimaan.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Lengkapi nominal</strong><small>Isi pihak penerima, tanggal, jumlah, dan keterangan dengan tepat.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Unggah bukti</strong><small>Bukti wajib agar Keuangan dapat menyetujui atau menolak dengan jelas.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="other-income-create-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="other-income-create-shortcuts-heading">Shortcut pemasukan lainnya</h3>
+                <p class="muted">Buka daftar status atau catatan yang sudah diajukan.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            <a class="finance-shortcut" href="{{ route('other-incomes.index') }}">
+                <span aria-hidden="true">ALL</span>
+                <span><strong>Semua pemasukan</strong><small>Lihat status semua catatan</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('other-incomes.index', ['status' => 'pending']) }}">
+                <span aria-hidden="true">◷</span>
+                <span><strong>Menunggu tinjauan</strong><small>Periksa catatan yang belum diputuskan</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('other-incomes.index', ['status' => 'rejected']) }}">
+                <span aria-hidden="true">×</span>
+                <span><strong>Yang ditolak</strong><small>Buat catatan baru dengan nomor PM lama</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+        </div>
+    </section>
+
     <section class="panel form-panel">
         <form method="POST" action="{{ route('other-incomes.store') }}" enctype="multipart/form-data" class="form-stack">
             @csrf

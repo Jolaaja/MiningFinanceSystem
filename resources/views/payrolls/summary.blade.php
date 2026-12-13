@@ -7,6 +7,57 @@
     <div class="page-intro">
         <p class="muted">Ringkasan total per bulan tanpa nama karyawan atau rincian gaji individual. Beban gaji bruto masuk ke Selisih Usaha bulanan berdasarkan bulan payroll.</p>
     </div>
+
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Ringkasan Penggajian</strong>
+                <small>Pilih periode lalu baca total gaji tanpa melihat rincian karyawan.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Pilih periode</strong><small>Gunakan bulan payroll untuk melihat total periode tersebut.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Baca komponen total</strong><small>Cocokkan gaji pokok, tambahan, potongan, dan total bersih.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Periksa status pembayaran</strong><small>Total sudah dibayar dan belum dibayar tampil terpisah.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="payroll-summary-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="payroll-summary-shortcuts-heading">Shortcut ringkasan</h3>
+                <p class="muted">Akses cepat ke ringkasan periode dan laporan usaha.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            <a class="finance-shortcut active" href="{{ route('payrolls.summary', ['month' => $month]) }}">
+                <span aria-hidden="true">GJ</span>
+                <span><strong>Bulan terpilih</strong><small>{{ \Carbon\CarbonImmutable::parse($month.'-01')->translatedFormat('F Y') }}</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('reports.index', ['period' => 'month', 'month' => $month]) }}">
+                <span aria-hidden="true">LK</span>
+                <span><strong>Laporan usaha</strong><small>Lihat beban gaji dan selisih usaha</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('notifications.index') }}">
+                <span aria-hidden="true">!</span>
+                <span><strong>Notifikasi</strong><small>Periksa keputusan atau tindak lanjut</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+        </div>
+    </section>
+
     <section class="panel report-filter">
         <form method="GET" action="{{ route('payrolls.summary') }}" class="filter-row">
             <label for="summary-month">Periode</label>

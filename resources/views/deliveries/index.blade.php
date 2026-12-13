@@ -21,6 +21,57 @@
         <div class="alert alert-error" role="alert">{{ $errors->first('delivery_order_id') }}</div>
     @endif
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Muat &amp; bongkar</strong>
+                <small>Ikuti status perjalanan dari mulai, selesai, verifikasi, sampai diperbaiki.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Mulai perjalanan</strong><small>Pilih pesanan, kendaraan, sopir, dan kirim foto tiket serta muatan.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Lengkapi tiba dan bongkar</strong><small>Ambil foto saat tiba dan serah-terima lalu selesaikan perjalanan.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Periksa hasil verifikasi</strong><small>Keuangan menyetujui atau mengembalikan perjalanan dengan catatan.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="delivery-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="delivery-shortcuts-heading">Shortcut perjalanan</h3>
+                <p class="muted">Buka perjalanan sesuai tahap yang perlu ditindaklanjuti.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid finance-shortcut-grid-wide">
+            @foreach ([
+                'all' => ['label' => 'Semua', 'hint' => 'Seluruh perjalanan', 'icon' => 'ALL'],
+                'in_progress' => ['label' => 'Dalam perjalanan', 'hint' => 'Belum tiba dan selesai', 'icon' => '◷'],
+                'pending' => ['label' => 'Menunggu penyelesaian', 'hint' => 'Catatan lama', 'icon' => '…'],
+                'awaiting_review' => ['label' => 'Menunggu verifikasi', 'hint' => 'Perlu pemeriksaan Keuangan', 'icon' => 'V'],
+                'approved' => ['label' => 'Disetujui', 'hint' => 'Pendapatan sudah terverifikasi', 'icon' => '✓'],
+                'rejected' => ['label' => 'Perlu diperbaiki', 'hint' => 'Ada catatan Keuangan', 'icon' => '×'],
+            ] as $status => $item)
+                @if ($status !== 'in_progress' || ! $canReview)
+                    <a class="finance-shortcut {{ ($filters['status'] ?? null) === $status || ($status === 'all' && ! isset($filters['status'])) ? 'active' : '' }}" href="{{ route('deliveries.index', ['status' => $status === 'all' ? null : $status, 'q' => $filters['q'] ?? null]) }}">
+                        <span aria-hidden="true">{{ $item['icon'] }}</span>
+                        <span><strong>{{ $item['label'] }}</strong><small>{{ $item['hint'] }}</small></span>
+                        <span class="finance-shortcut-count">{{ number_format($statusCounts[$status], 0, ',', '.') }}</span>
+                    </a>
+                @endif
+            @endforeach
+        </div>
+    </section>
+
     <section class="panel report-filter">
             <form method="GET" action="{{ route('deliveries.index') }}" class="filter-row">
                 <div class="field filter-search">

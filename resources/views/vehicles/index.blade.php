@@ -8,6 +8,66 @@
         <p class="muted">Daftarkan kendaraan yang dapat dipilih Manager Lapangan. Nonaktifkan kendaraan daripada menghapusnya agar riwayat perjalanan tetap utuh; perubahan data kendaraan tidak mengubah snapshot perjalanan lama.</p>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Master Kendaraan</strong>
+                <small>Tambahkan kendaraan, cek status, lalu nonaktifkan jika tidak lagi dipakai.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Tambah kendaraan</strong><small>Pilih jenis dan isi nomor polisi yang belum terdaftar.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Gunakan shortcut status</strong><small>Cari kendaraan aktif atau nonaktif dengan cepat.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Nonaktifkan, jangan hapus</strong><small>Riwayat perjalanan lama tetap tersimpan saat kendaraan dinonaktifkan.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="vehicle-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="vehicle-shortcuts-heading">Shortcut kendaraan</h3>
+                <p class="muted">Saring kendaraan berdasarkan status aktif.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            @foreach ([
+                'all' => ['label' => 'Semua', 'hint' => 'Seluruh kendaraan', 'icon' => 'ALL'],
+                'active' => ['label' => 'Aktif', 'hint' => 'Siap dipakai', 'icon' => '✓'],
+                'inactive' => ['label' => 'Nonaktif', 'hint' => 'Tidak dipakai lagi', 'icon' => '×'],
+            ] as $status => $item)
+                <a class="finance-shortcut {{ ($filters['status'] ?? 'all') === $status ? 'active' : '' }}" href="{{ route('vehicles.index', ['status' => $status === 'all' ? null : $status, 'q' => $filters['q'] ?? null]) }}">
+                    <span aria-hidden="true">{{ $item['icon'] }}</span>
+                    <span><strong>{{ $item['label'] }}</strong><small>{{ $item['hint'] }}</small></span>
+                    <span class="finance-shortcut-count">{{ number_format($statusCounts[$status], 0, ',', '.') }}</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+
+    <section class="panel">
+        <form method="GET" action="{{ route('vehicles.index') }}" class="filter-row" role="search" aria-label="Cari kendaraan">
+            @if ($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
+            <div class="field filter-search">
+                <label for="vehicle-search">Cari nomor polisi</label>
+                <input id="vehicle-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Contoh: KT 1234 AB">
+            </div>
+            <div class="filter-actions">
+                <button class="button button-primary" type="submit">Cari kendaraan</button>
+                @if ($hasFilters)<a class="button button-quiet" href="{{ route('vehicles.index') }}">Hapus penyaringan</a>@endif
+            </div>
+        </form>
+    </section>
+
     <section class="panel form-panel compact-panel">
         <h3>Tambah kendaraan</h3>
         <form method="POST" action="{{ route('vehicles.store') }}" class="form-stack">

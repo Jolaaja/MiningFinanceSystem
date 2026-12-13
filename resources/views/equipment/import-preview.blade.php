@@ -8,6 +8,96 @@
         <p class="muted">Periksa semua baris sebelum menyimpan. Jika ada kesalahan atau kode duplikat, perbaiki file lalu unggah ulang; tidak ada unit yang akan diimpor sebagian.</p>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memeriksa pratinjau import</strong>
+                <small>Periksa semua baris sampai tidak ada kesalahan atau kode duplikat.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Periksa baris CSV</strong><small>Cocokkan kode, nama, jenis, nomor polisi, dan hour meter.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Perbaiki baris bermasalah</strong><small>Unggah ulang file sebelum memakai tombol impor.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Impor hanya jika valid</strong><small>Tombol impor tersedia jika semua baris siap disimpan.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="import-preview-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="import-preview-shortcuts-heading">Shortcut import unit</h3>
+                <p class="muted">Buka daftar unit atau unduh template lagi jika perlu.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            <a class="finance-shortcut" href="{{ route('equipment.index') }}">
+                <span aria-hidden="true">UN</span>
+                <span><strong>Daftar unit</strong><small>Kembali ke master unit</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('equipment.import-template') }}">
+                <span aria-hidden="true">CSV</span>
+                <span><strong>Template CSV</strong><small>Unduh format impor terbaru</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+        </div>
+    </section>
+
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memeriksa pratinjau import</strong>
+                <small>Periksa semua baris sampai tidak ada kesalahan atau kode duplikat.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Periksa baris CSV</strong><small>Cocokkan kode, nama, jenis, nomor polisi, dan hour meter.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Perbaiki baris bermasalah</strong><small>Unggah ulang file sebelum memakai tombol impor.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Impor hanya jika valid</strong><small>Tombol impor tersedia jika semua baris siap disimpan.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="import-preview-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="import-preview-shortcuts-heading">Shortcut import unit</h3>
+                <p class="muted">Buka daftar unit atau unduh template lagi jika perlu.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            <a class="finance-shortcut" href="{{ route('equipment.index') }}">
+                <span aria-hidden="true">UN</span>
+                <span><strong>Daftar unit</strong><small>Kembali ke master unit</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('equipment.import-template') }}">
+                <span aria-hidden="true">CSV</span>
+                <span><strong>Template CSV</strong><small>Unduh format impor terbaru</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+        </div>
+    </section>
+
     @if ($generalErrors !== [])
         <div class="alert alert-error" role="alert">
             <ul>

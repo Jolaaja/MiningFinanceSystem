@@ -19,6 +19,12 @@ class UserGuideController extends Controller
                 'roleLabel' => 'Manager Lapangan',
                 'roleAvatar' => '🚜',
                 'intro' => 'Kelola kendaraan, unit alat berat, pesanan pelanggan, dan kegiatan lapangan. Manager Lapangan mengisi rincian pesanan termasuk harga serta DP; Keuangan memverifikasi nilai pendapatan perjalanan dan mencatat penerimaan pembayaran beserta metode serta buktinya. Tanggal aktivitas dan perjalanan mengikuti tanggal server.',
+                'quickLinks' => [
+                    ['label' => 'Catat muat-bongkar', 'url' => route('deliveries.create'), 'icon' => 'MB'],
+                    ['label' => 'Pesanan pelanggan', 'url' => route('delivery-orders.index'), 'icon' => 'PS'],
+                    ['label' => 'Catat aktivitas alat', 'url' => route('work-logs.create'), 'icon' => 'AA'],
+                    ['label' => 'Catat pengeluaran', 'url' => route('expenses.create'), 'icon' => 'PG'],
+                ],
                 'notice' => 'Koneksi internet diperlukan untuk mengirim catatan dan foto. Aktivitas alat otomatis disetujui saat shift diselesaikan dan hour meter unit langsung diperbarui. Foto aktivitas wajib dikirim saat shift diselesaikan. Foto perjalanan harus JPG, PNG, atau WebP maksimal 5 MB. Waktu server menunjukkan kapan bukti diterima, bukan lokasi atau waktu foto diambil. Jika foto perjalanan salah, Manager Lapangan yang membuat catatan dapat menggantinya hanya pada tanggal pertama foto tersebut diunggah. Tanggal batas penggantian ditampilkan di bawah foto; setelah tanggal itu tombol penggantian tidak tersedia. Shift aktivitas yang sudah dimulai dapat diselesaikan setelah tengah malam tanpa mengubah tanggal mulai. Tahap tiba dan bongkar juga boleh dikirim setelah tengah malam untuk perjalanan yang sudah dimulai. Manager Lapangan mendaftarkan dan mengaktifkan kendaraan serta unit dari menu masing-masing. Perjalanan hanya dapat dimulai setelah Keuangan mencatat DP yang disepakati. Untuk kebutuhan dana mendadak seperti ban bocor, sopir/operator menghubungi Manager Lapangan; Manager mengajukan dana ke Keuangan dan mengisi nama pelapor serta kendaraan terkait. Jika catatan lama masih menunggu, periksa lalu konfirmasikan di daftar aktivitas. Jika pengeluaran ditolak, baca catatan Keuangan dan ajukan ulang paling banyak satu kali pada tanggal pencatatan dengan bukti foto baru. Pemasukan lain yang ditolak tidak dapat diedit: buat catatan baru dan sebutkan nomor PM sebelumnya pada keterangannya. Permintaan dana yang ditolak juga tidak dapat dikirim ulang pada catatan yang sama; buat pengajuan baru dengan nomor PG baru dan rujuk nomor PG sebelumnya.',
                 'steps' => [
                     [
@@ -103,6 +109,14 @@ class UserGuideController extends Controller
                 'roleLabel' => 'Keuangan',
                 'roleAvatar' => '💼',
                 'intro' => 'Verifikasi nilai pendapatan dari perjalanan yang selesai, buat invoice dari perjalanan yang disetujui, catat penerimaan pembayaran pelanggan beserta metode dan buktinya, kelola penggajian, tinjau pengajuan keuangan, serta pantau laporan usaha. Manager Lapangan mengisi pesanan dan data operasional. Keuangan memverifikasi nilai pendapatan, tetapi tidak mengubah data lapangan atau membuat pesanan.',
+                'quickLinks' => [
+                    ['label' => 'Buku Kas', 'url' => route('reports.ledger'), 'icon' => 'BK'],
+                    ['label' => 'Pemasukan', 'url' => route('customer-invoices.index'), 'icon' => 'PM'],
+                    ['label' => 'Piutang Customer', 'url' => route('delivery-orders.index'), 'icon' => 'PT'],
+                    ['label' => 'Pengeluaran', 'url' => route('expenses.index'), 'icon' => 'PG'],
+                    ['label' => 'Pengajuan Dana', 'url' => route('fund-requests.index'), 'icon' => 'DA'],
+                    ['label' => 'Penggajian', 'url' => route('payrolls.index'), 'icon' => 'GJ'],
+                ],
                 'notice' => 'Aktivitas alat otomatis disetujui setelah Manager menyelesaikan shift, dan hour meter langsung diperbarui. Keuangan dapat membaca detail aktivitas dan bukti foto, tetapi tidak mengubah atau menyetujuinya. Untuk pendapatan perjalanan, periksa kesesuaian tarif, jumlah ditagihkan, dan foto tiket, muatan, kedatangan, serta serah-terima. Setujui nilai yang sesuai atau kembalikan dengan catatan perbaikan; hanya perjalanan yang disetujui masuk laporan dan dapat ditagihkan. Keuangan memeriksa data, tetapi Manager tetap bertanggung jawab mengubah data lapangan. Untuk setiap DP atau pembayaran pelanggan, pilih metode Transfer atau Tunai, lalu catat tanggal, nominal, serta bukti transfer atau kuitansi/serah-terima tunai. Jika foto perjalanan diganti oleh pengunggah awal pada tanggal pertama foto itu diunggah, waktu dan nama pengunggah terbaru akan diperbarui otomatis. Foto bukti wajib disimpan saat mencatat pembayaran pengeluaran dan pencairan dana, baik transfer maupun tunai. Pengembalian sisa di atas Rp0 juga wajib memiliki foto bukti; pengembalian Rp0 dikecualikan. Pengajuan pengeluaran Direktur tersedia melalui bagian dan filter khusus pada halaman Pengeluaran. Saat meminta perbaikan pengajuan lain, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
                 'steps' => [
                     [
@@ -212,6 +226,12 @@ class UserGuideController extends Controller
                 'roleLabel' => 'Direktur',
                 'roleAvatar' => '📊',
                 'intro' => 'Lihat ringkasan pemasukan dan pengeluaran usaha serta ringkasan total penggajian, dan ajukan pengeluaran serta kirim LPJ melalui akun Direktur.',
+                'quickLinks' => [
+                    ['label' => 'Laporan usaha', 'url' => route('reports.index'), 'icon' => 'RP'],
+                    ['label' => 'Pengeluaran Direktur', 'url' => route('expenses.create'), 'icon' => 'PG'],
+                    ['label' => 'Ajukan dana', 'url' => route('fund-requests.create'), 'icon' => 'DA'],
+                    ['label' => 'LPJ saya', 'url' => route('fund-requests.index'), 'icon' => 'LPJ'],
+                ],
                 'notice' => 'Laporan bersifat baca-saja. Ringkasan penggajian hanya menampilkan total tanpa nama atau rincian gaji karyawan. Persetujuan, transfer, dan penutupan LPJ ditangani Keuangan. Setiap pengajuan memiliki nomor PG otomatis untuk memudahkan pelacakan.',
                 'steps' => [
                     [

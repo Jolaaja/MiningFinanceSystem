@@ -9,6 +9,51 @@
         <a class="button button-secondary" href="{{ route('payrolls.index', ['month' => $month]) }}">Kembali ke penggajian</a>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara menyusun penggajian</strong>
+                <small>Pilih karyawan, tentukan periode, lalu periksa komponen dan total bersih.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Pilih karyawan dan bulan</strong><small>Gaji pokok disalin dari data karyawan pada saat penggajian dibuat.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Tambah komponen manual</strong><small>Gunakan baris tambahan untuk penghasilan atau potongan.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Periksa total bersih</strong><small>Pastikan potongan tidak melebihi total penghasilan sebelum disimpan.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="payroll-form-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="payroll-form-shortcuts-heading">Shortcut penggajian</h3>
+                <p class="muted">Buka data pendukung sebelum menyimpan payroll.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            <a class="finance-shortcut" href="{{ route('employees.index') }}">
+                <span aria-hidden="true">KR</span>
+                <span><strong>Data karyawan</strong><small>Periksa gaji pokok dan status aktif</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('payrolls.index', ['month' => $month]) }}">
+                <span aria-hidden="true">PG</span>
+                <span><strong>Daftar penggajian</strong><small>Lihat status pembayaran periode ini</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+        </div>
+    </section>
+
     <section class="panel form-panel" aria-labelledby="payroll-form-heading">
         <div class="panel-heading">
             <div>

@@ -12,6 +12,72 @@
             <a class="button button-secondary" href="{{ route('reports.fund-requests.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ CSV aktivitas Dana Operasional</a>
         </div>
     </div>
+
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Laporan Keuangan</strong>
+                <small>Mulai dari ringkasan, pilih periode, lalu buka rincian yang dibutuhkan.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Pilih periode</strong><small>Gunakan laporan bulanan atau mingguan sesuai kebutuhan.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Baca ringkasan</strong><small>Cocokkan pendapatan, pengeluaran, gaji, uang masuk, dan Selisih Usaha.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Buka rincian atau unduh</strong><small>Gunakan shortcut untuk loncat ke bagian, lalu unduh CSV yang sesuai.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="report-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="report-shortcuts-heading">Shortcut laporan</h3>
+                <p class="muted">Loncat langsung ke bagian laporan yang ingin diperiksa.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid finance-shortcut-grid-wide">
+            <a class="finance-shortcut" href="#report-summary">
+                <span aria-hidden="true">Σ</span>
+                <span><strong>Ringkasan usaha</strong><small>Pendapatan, biaya, gaji, dan Selisih Usaha</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="#report-income">
+                <span aria-hidden="true">+</span>
+                <span><strong>Pemasukan</strong><small>Perjalanan, pembayaran, dan pemasukan lain</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="#report-expenses">
+                <span aria-hidden="true">−</span>
+                <span><strong>Pengeluaran</strong><small>Biaya operasional dan daftar transaksi</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="#report-fund">
+                <span aria-hidden="true">LPJ</span>
+                <span><strong>Dana Operasional</strong><small>Pencairan, pemakaian, dan pengembalian</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="#report-details">
+                <span aria-hidden="true">↕</span>
+                <span><strong>Rincian transaksi</strong><small>Daftar perjalanan, pembayaran, dan pengeluaran</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('reports.ledger') }}">
+                <span aria-hidden="true">BK</span>
+                <span><strong>Buku Kas</strong><small>Buka mutasi kas dan bank secara terpisah</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+        </div>
+    </section>
+
     <section class="panel report-filter">
         <div class="period-filter-grid">
             <form method="GET" action="{{ route('reports.index') }}" class="filter-row">
@@ -30,7 +96,7 @@
         <p class="form-hint">Periode yang dipilih: {{ \Carbon\Carbon::parse($startDate)->translatedFormat('d M Y') }} – {{ \Carbon\Carbon::parse($endDate)->translatedFormat('d M Y') }}.</p>
     </section>
 
-    <section class="stat-grid report-stats">
+    <section class="stat-grid report-stats" id="report-summary">
         <article class="stat-card">
             <div class="stat-icon icon-green">Rp</div>
             <div class="stat-label">Biaya operasional disetujui</div>
@@ -107,7 +173,7 @@
         </article>
     </section>
 
-    <section class="panel">
+    <section class="panel" id="report-fund">
         <div class="panel-heading">
             <div>
                 <h3>Dana Operasional</h3>
@@ -146,7 +212,7 @@
         <p class="form-hint">Ringkasan periode mengikuti tanggal pencairan, pengiriman pertanggungjawaban, atau verifikasi. Status terbuka menunjukkan posisi saat ini. Pemakaian LPJ tidak ditambahkan lagi ke pengeluaran; dana yang dicairkan telah tercatat di bagian ini.</p>
     </section>
 
-    <section class="report-grid">
+    <section class="report-grid" id="report-income">
         <article class="panel">
             <div class="panel-heading"><div><h3>Pendapatan per kendaraan</h3><p class="muted">Hanya perjalanan yang disetujui Keuangan</p></div></div>
             @forelse ($byVehicle as $item)
@@ -267,7 +333,7 @@
         </section>
     @endcan
 
-    <section class="report-grid">
+    <section class="report-grid" id="report-expenses">
         <article class="panel">
             <div class="panel-heading"><div><h3>Pengeluaran per kategori</h3><p class="muted">Transaksi yang disetujui</p></div></div>
             @forelse ($byCategory as $item)
@@ -295,7 +361,7 @@
         @endforelse
     </section>
 
-    <section class="panel">
+    <section class="panel" id="report-details">
         <div class="panel-heading"><div><h3>Daftar transaksi</h3><p class="muted">Termasuk pengajuan menunggu dan ditolak</p></div></div>
         @if ($expenses->isEmpty())
             <div class="empty-state"><span>▤</span><strong>Belum ada transaksi</strong><p>Data akan muncul setelah pengeluaran dicatat.</p></div>

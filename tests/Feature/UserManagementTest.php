@@ -15,6 +15,38 @@ class UserManagementTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_finance_user_index_guides_and_filters_by_status_and_role(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        User::factory()->create(['role' => 'operator', 'is_active' => true]);
+        User::factory()->create(['role' => 'owner', 'is_active' => false]);
+
+        $this->actingAs($finance)
+            ->get(route('users.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Pengaturan')
+            ->assertSeeText('Shortcut pengguna')
+            ->assertViewHas('userCounts', [
+                'all' => 3,
+                'active' => 2,
+                'inactive' => 1,
+                'finance' => 1,
+                'owner' => 1,
+                'operator' => 1,
+            ]);
+
+        $this->get(route('users.index', ['status' => 'inactive']))
+            ->assertOk()
+            ->assertViewHas('users', fn ($users): bool => $users->total() === 1);
+
+        $this->get(route('users.index', ['role' => 'operator']))
+            ->assertOk()
+            ->assertViewHas('users', fn ($users): bool => $users->total() === 1);
+
+        $this->get(route('users.index', ['status' => 'invalid']))
+            ->assertSessionHasErrors('status');
+    }
+
     public function test_finance_can_create_a_user_with_a_confirmed_password(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);

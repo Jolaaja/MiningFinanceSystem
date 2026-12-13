@@ -26,6 +26,10 @@ class PayrollController extends Controller
     public function index(Request $request): View
     {
         $month = $this->validatedMonth($request);
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::in(['all', Payroll::STATUS_UNPAID, Payroll::STATUS_PAID])],
+        ]);
+        $status = $filters['status'] ?? 'all';
         $monthDate = CarbonImmutable::parse($month.'-01')->toDateString();
         $nextMonthDate = CarbonImmutable::parse($monthDate)->addMonth()->toDateString();
 
@@ -34,12 +38,33 @@ class PayrollController extends Controller
             'payrolls' => Payroll::query()
                 ->where('payroll_month', '>=', $monthDate)
                 ->where('payroll_month', '<', $nextMonthDate)
+                ->when(
+                    $status !== 'all',
+                    fn (Builder $query) => $query->where('status', $status),
+                )
                 ->with(['items', 'payer', 'photoEvidences.lastUploader'])
                 ->orderBy('employee_name')
                 ->orderBy('id')
                 ->paginate(20)
                 ->withQueryString(),
             'summary' => $this->summaryForMonth($monthDate),
+            'filters' => $filters,
+            'statusCounts' => [
+                'all' => Payroll::query()
+                    ->where('payroll_month', '>=', $monthDate)
+                    ->where('payroll_month', '<', $nextMonthDate)
+                    ->count(),
+                'unpaid' => Payroll::query()
+                    ->where('payroll_month', '>=', $monthDate)
+                    ->where('payroll_month', '<', $nextMonthDate)
+                    ->where('status', Payroll::STATUS_UNPAID)
+                    ->count(),
+                'paid' => Payroll::query()
+                    ->where('payroll_month', '>=', $monthDate)
+                    ->where('payroll_month', '<', $nextMonthDate)
+                    ->where('status', Payroll::STATUS_PAID)
+                    ->count(),
+            ],
         ]);
     }
 

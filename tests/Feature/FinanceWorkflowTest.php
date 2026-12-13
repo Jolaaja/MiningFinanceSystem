@@ -26,7 +26,10 @@ class FinanceWorkflowTest extends TestCase
     public function test_guest_must_sign_in_to_open_the_dashboard(): void
     {
         $this->get(route('dashboard'))->assertRedirect(route('login'));
-        $this->get(route('login'))->assertOk()->assertSee('Selamat datang');
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Selamat datang')
+            ->assertSeeText('Gunakan akun aktif sesuai peran');
     }
 
     public function test_valid_credentials_sign_the_user_in(): void
@@ -135,7 +138,15 @@ class FinanceWorkflowTest extends TestCase
             ->assertSeeText('Pesanan customer')
             ->assertSeeText('Data karyawan')
             ->assertSeeText('Kategori biaya')
-            ->assertSeeText('Anggaran bulanan');
+            ->assertSeeText('Anggaran bulanan')
+            ->assertSeeText('Cara memakai Data Master')
+            ->assertViewHas('masterCounts', [
+                'delivery_orders' => 0,
+                'employees' => 0,
+                'expense_categories' => 2,
+                'budgets' => 0,
+                'users' => 2,
+            ]);
 
         $this->actingAs($operator)
             ->get(route('finance-master.index'))
@@ -371,6 +382,12 @@ class FinanceWorkflowTest extends TestCase
             ->assertSeeText('Ajukan dana operasional')
             ->assertSeeText('Ringkasan cepat')
             ->assertSeeText('Catatan terbaru')
+            ->assertSeeText('Cara memakai dashboard lapangan')
+            ->assertSeeText('Shortcut lapangan')
+            ->assertSeeText('Pesanan pelanggan')
+            ->assertSeeText('Catat muat-bongkar')
+            ->assertSeeText('Aktivitas alat')
+            ->assertSeeText('Pengeluaran')
             ->assertSeeText('NKM Operasional')
             ->assertSeeText('Aplikasi Pengawas')
             ->assertSeeText('Input DT/CD')
@@ -388,6 +405,12 @@ class FinanceWorkflowTest extends TestCase
         $this->actingAs($owner)
             ->get(route('dashboard'))
             ->assertOk()
+            ->assertSeeText('Cara memakai dashboard Direktur')
+            ->assertSeeText('Shortcut Direktur')
+            ->assertSeeText('Laporan usaha')
+            ->assertSeeText('Pengeluaran Direktur')
+            ->assertSeeText('Ajukan dana')
+            ->assertSeeText('LPJ saya')
             ->assertSeeText('Catat pengeluaran Direktur')
             ->assertSeeText('Aksi lainnya')
             ->assertSeeText('Ajukan dana operasional');
@@ -638,6 +661,47 @@ class FinanceWorkflowTest extends TestCase
         ]))->assertSessionHasErrors('date_to');
     }
 
+    public function test_operator_work_log_index_guides_and_filters_by_status_shortcut(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        WorkLog::factory()->create([
+            'user_id' => $operator->id,
+            'status' => WorkLog::STATUS_IN_PROGRESS,
+        ]);
+        WorkLog::factory()->create([
+            'user_id' => $operator->id,
+            'status' => WorkLog::STATUS_PENDING,
+        ]);
+        WorkLog::factory()->create([
+            'user_id' => $operator->id,
+            'status' => WorkLog::STATUS_APPROVED,
+        ]);
+        WorkLog::factory()->create([
+            'user_id' => $operator->id,
+            'status' => WorkLog::STATUS_REJECTED,
+        ]);
+
+        $this->actingAs($operator)
+            ->get(route('work-logs.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Aktivitas alat')
+            ->assertSeeText('Shortcut aktivitas')
+            ->assertViewHas('statusCounts', [
+                'all' => 4,
+                'in_progress' => 1,
+                'pending' => 1,
+                'approved' => 1,
+                'rejected' => 1,
+            ]);
+
+        $this->get(route('work-logs.index', ['status' => WorkLog::STATUS_IN_PROGRESS]))
+            ->assertOk()
+            ->assertViewHas('workLogs', fn ($workLogs): bool => $workLogs->total() === 1);
+
+        $this->get(route('work-logs.index', ['status' => 'invalid']))
+            ->assertSessionHasErrors('status');
+    }
+
     public function test_finance_can_filter_expenses_by_search_status_category_unit_and_date_range(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);
@@ -679,6 +743,42 @@ class FinanceWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Pembelian solar shift pagi')
             ->assertSeeText('1 pengeluaran ditemukan');
+    }
+
+    public function test_finance_expense_index_guides_and_filters_by_shortcut(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        Expense::factory()->create(['status' => Expense::STATUS_PENDING]);
+        Expense::factory()->create([
+            'status' => Expense::STATUS_APPROVED,
+            'paid_date' => null,
+        ]);
+        Expense::factory()->create([
+            'status' => Expense::STATUS_APPROVED,
+            'paid_date' => today()->toDateString(),
+        ]);
+        Expense::factory()->create(['status' => Expense::STATUS_REJECTED]);
+
+        $this->actingAs($finance)
+            ->get(route('expenses.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Pengeluaran')
+            ->assertSeeText('Shortcut pengeluaran')
+            ->assertViewHas('shortcutCounts', [
+                'all' => 4,
+                'pending' => 1,
+                'approved' => 2,
+                'rejected' => 1,
+                'unpaid' => 1,
+                'paid' => 1,
+            ]);
+
+        $this->get(route('expenses.index', ['shortcut' => 'unpaid']))
+            ->assertOk()
+            ->assertViewHas('expenses', fn ($expenses): bool => $expenses->total() === 1);
+
+        $this->get(route('expenses.index', ['shortcut' => 'invalid']))
+            ->assertSessionHasErrors('shortcut');
     }
 
     public function test_finance_can_filter_work_logs_by_search_unit_status_and_date_range(): void
@@ -1017,6 +1117,28 @@ class FinanceWorkflowTest extends TestCase
 
         $this->get(route('reports.export'))
             ->assertForbidden();
+    }
+
+    public function test_finance_report_guides_and_provides_section_shortcuts(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->get(route('reports.index', ['month' => today()->format('Y-m')]))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Laporan Keuangan')
+            ->assertSeeText('Shortcut laporan')
+            ->assertSeeText('Ringkasan usaha')
+            ->assertSeeText('Pemasukan')
+            ->assertSeeText('Pengeluaran')
+            ->assertSeeText('Dana Operasional')
+            ->assertSeeText('Rincian transaksi')
+            ->assertSee(route('reports.ledger'))
+            ->assertSee('id="report-summary"', false)
+            ->assertSee('id="report-income"', false)
+            ->assertSee('id="report-expenses"', false)
+            ->assertSee('id="report-fund"', false)
+            ->assertSee('id="report-details"', false);
     }
 
     public function test_finance_report_shows_trip_values_and_customer_payments_for_the_selected_period(): void

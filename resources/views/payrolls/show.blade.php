@@ -12,6 +12,56 @@
                 <a class="button button-primary" href="{{ route('payrolls.edit', $payroll) }}">Ubah rincian</a>
             @endif
         </div>
+
+        <details class="panel finance-feature-guide" open>
+            <summary class="finance-guide-summary">
+                <span>
+                    <strong>Cara membaca rincian penggajian</strong>
+                    <small>Periksa snapshot gaji, komponen, bukti, dan status terkunci.</small>
+                </span>
+                <span aria-hidden="true">⌄</span>
+            </summary>
+            <div class="finance-guide-steps">
+                <div>
+                    <span>1</span>
+                    <p><strong>Periksa snapshot</strong><small>Gaji pokok berasal dari nilai saat penggajian dibuat.</small></p>
+                </div>
+                <div>
+                    <span>2</span>
+                    <p><strong>Cocokkan komponen</strong><small>Pastikan tambahan dan potongan sudah sesuai.</small></p>
+                </div>
+                <div>
+                    <span>3</span>
+                    <p><strong>Catat pembayaran sekali</strong><small>Pilih metode, tanggal, dan bukti, lalu data akan terkunci.</small></p>
+                </div>
+            </div>
+        </details>
+
+        <section class="panel finance-shortcuts" aria-labelledby="payroll-detail-shortcuts-heading">
+            <div class="panel-heading">
+                <div>
+                    <h3 id="payroll-detail-shortcuts-heading">Shortcut rincian payroll</h3>
+                    <p class="muted">Buka daftar atau ringkasan periode terkait.</p>
+                </div>
+            </div>
+            <div class="finance-shortcut-grid">
+                <a class="finance-shortcut" href="{{ route('payrolls.index', ['month' => $payroll->payroll_month->format('Y-m')]) }}">
+                    <span aria-hidden="true">PG</span>
+                    <span><strong>Daftar penggajian</strong><small>Kembali ke periode payroll</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+                <a class="finance-shortcut" href="{{ route('payrolls.summary', ['month' => $payroll->payroll_month->format('Y-m')]) }}">
+                    <span aria-hidden="true">RK</span>
+                    <span><strong>Ringkasan gaji</strong><small>Lihat total tanpa rincian karyawan</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+                <a class="finance-shortcut" href="{{ route('reports.index', ['period' => 'month', 'month' => $payroll->payroll_month->format('Y-m')]) }}">
+                    <span aria-hidden="true">LK</span>
+                    <span><strong>Laporan usaha</strong><small>Cek dampak beban gaji</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+            </div>
+        </section>
     </div>
 
     <section class="stat-grid report-stats" aria-label="Ringkasan penggajian">

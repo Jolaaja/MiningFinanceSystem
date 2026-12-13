@@ -94,6 +94,8 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertSee('B 1234 XYZ')
             ->assertSee('Foto tiket timbang / surat jalan')
             ->assertSee('Foto muatan sebelum berangkat')
+            ->assertSeeText('Cara mencatat muat-bongkar')
+            ->assertSeeText('Shortcut perjalanan')
             ->assertSee('Gunakan kamera langsung')
             ->assertDontSee('Upload foto dari perangkat')
             ->assertDontSee('upload file JPG, PNG, atau WebP maksimal 5 MB');
@@ -131,6 +133,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         ]);
         $this->get(route('deliveries.show', $delivery))
             ->assertOk()
+            ->assertSeeText('Cara membaca bukti perjalanan')
             ->assertSee('Gunakan kamera langsung')
             ->assertDontSee('Upload foto dari perangkat')
             ->assertSee('Lengkapi foto tiba dan serah-terima')
@@ -228,6 +231,84 @@ class DeliveryOrderWorkflowTest extends TestCase
             'auditable_id' => $delivery->id,
             'event' => 'delivery.completed',
         ]);
+    }
+
+    public function test_delivery_order_create_and_detail_guide_users_through_the_flow(): void
+    {
+        $manager = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create([
+            'customer_name' => 'PT Contoh Alur',
+            'deposit_percentage' => 0,
+        ]);
+
+        $this->actingAs($manager)
+            ->get(route('delivery-orders.create'))
+            ->assertOk()
+            ->assertSeeText('Cara membuat pesanan pelanggan')
+            ->assertSeeText('Shortcut pesanan');
+
+        $this->get(route('delivery-orders.show', $order))
+            ->assertOk()
+            ->assertSeeText('Cara membaca rincian pesanan')
+            ->assertSeeText('Shortcut pesanan')
+            ->assertSeeText('Daftar pesanan');
+    }
+
+    public function test_finance_receivable_index_guides_and_filters_orders_by_status(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $depositPending = DeliveryOrder::factory()->create([
+            'customer_name' => 'PT DP Belum',
+            'ordered_quantity' => 10,
+            'unit_price' => 100000,
+            'deposit_percentage' => 50,
+        ]);
+        $outstanding = DeliveryOrder::factory()->create([
+            'customer_name' => 'PT Belum Lunas',
+            'ordered_quantity' => 10,
+            'unit_price' => 100000,
+            'deposit_percentage' => 0,
+        ]);
+        Delivery::factory()->for($outstanding, 'order')->create([
+            'status' => Delivery::STATUS_APPROVED,
+            'billable_quantity' => 10,
+            'revenue_amount' => 1000000,
+        ]);
+        DeliveryOrderPayment::factory()->for($outstanding, 'order')->create([
+            'amount' => 500000,
+            'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
+        ]);
+        $completed = DeliveryOrder::factory()->create([
+            'customer_name' => 'PT Jumlah Terpenuhi',
+            'ordered_quantity' => 10,
+        ]);
+        Delivery::factory()->for($completed, 'order')->create([
+            'status' => Delivery::STATUS_APPROVED,
+            'billable_quantity' => 10,
+            'revenue_amount' => 1500000,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('delivery-orders.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Piutang Customer')
+            ->assertSeeText('Shortcut piutang')
+            ->assertViewHas('statusCounts', [
+                'all' => 3,
+                'deposit_pending' => 1,
+                'outstanding' => 2,
+                'completed' => 2,
+            ]);
+
+        $this->get(route('delivery-orders.index', ['status' => 'outstanding']))
+            ->assertOk()
+            ->assertViewHas('orders', fn ($orders): bool => $orders->total() === 2
+                && $orders->getCollection()->contains(fn ($order): bool => $order->id === $outstanding->id));
+
+        $this->get(route('delivery-orders.index', ['status' => 'invalid']))
+            ->assertSessionHasErrors('status');
+
+        $this->assertModelExists($depositPending);
     }
 
     public function test_finance_must_approve_a_returned_delivery_after_manager_corrections(): void
@@ -834,6 +915,41 @@ class DeliveryOrderWorkflowTest extends TestCase
 
         $this->get(route('deliveries.evidence', ['delivery' => $delivery, 'evidenceType' => 'ticket']))
             ->assertNotFound();
+    }
+
+    public function test_delivery_index_guides_and_filters_by_status_shortcut(): void
+    {
+        $manager = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create();
+        Delivery::factory()->for($order, 'order')->create([
+            'submitted_by' => $manager->id,
+            'status' => Delivery::STATUS_IN_PROGRESS,
+        ]);
+        Delivery::factory()->for($order, 'order')->create([
+            'submitted_by' => $manager->id,
+            'status' => Delivery::STATUS_AWAITING_REVIEW,
+        ]);
+        Delivery::factory()->for($order, 'order')->create([
+            'submitted_by' => $manager->id,
+            'status' => Delivery::STATUS_APPROVED,
+        ]);
+
+        $this->actingAs($manager)
+            ->get(route('deliveries.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Muat & bongkar')
+            ->assertSeeText('Shortcut perjalanan')
+            ->assertViewHas('statusCounts', fn (array $counts): bool => $counts['all'] === 3
+                && $counts['in_progress'] === 1
+                && $counts['awaiting_review'] === 1
+                && $counts['approved'] === 1);
+
+        $this->get(route('deliveries.index', ['status' => Delivery::STATUS_AWAITING_REVIEW]))
+            ->assertOk()
+            ->assertViewHas('deliveries', fn ($deliveries): bool => $deliveries->total() === 1);
+
+        $this->get(route('deliveries.index', ['status' => 'invalid']))
+            ->assertSessionHasErrors('status');
     }
 
     public function test_delivery_cannot_finish_without_both_final_photos_or_finish_twice(): void

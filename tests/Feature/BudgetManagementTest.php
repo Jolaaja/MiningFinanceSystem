@@ -14,6 +14,46 @@ class BudgetManagementTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_budget_index_guides_and_filters_by_status_shortcut(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $category = ExpenseCategory::factory()->create(['name' => 'BBM']);
+        MonthlyBudget::factory()->create([
+            'expense_category_id' => $category->id,
+            'budget_month' => today()->startOfMonth()->toDateString(),
+            'amount' => 100000,
+            'created_by' => $finance->id,
+        ]);
+        Expense::factory()->create([
+            'expense_category_id' => $category->id,
+            'amount' => 80000,
+            'expense_date' => today()->toDateString(),
+            'status' => Expense::STATUS_APPROVED,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('budgets.index', ['month' => today()->format('Y-m')]))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Anggaran')
+            ->assertSeeText('Shortcut anggaran')
+            ->assertViewHas('statusFilter', 'all')
+            ->assertViewHas('allBudgetStatuses', fn ($statuses): bool => $statuses->count() === 1);
+
+        $this->get(route('budgets.index', [
+            'month' => today()->format('Y-m'),
+            'status' => 'warning',
+        ]))
+            ->assertOk()
+            ->assertViewHas('statusFilter', 'warning')
+            ->assertViewHas('budgetStatuses', fn ($statuses): bool => $statuses->count() === 1);
+
+        $this->get(route('budgets.index', [
+            'month' => today()->format('Y-m'),
+            'status' => 'invalid',
+        ]))
+            ->assertSessionHasErrors('status');
+    }
+
     public function test_finance_can_create_and_update_one_budget_per_category_and_month(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);

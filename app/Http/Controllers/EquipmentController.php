@@ -6,6 +6,7 @@ use App\Models\Equipment;
 use App\Models\User;
 use App\Services\AuditTrail;
 use App\Services\EquipmentCsvImportService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -21,11 +22,46 @@ class EquipmentController extends Controller
 {
     public function __construct(private AuditTrail $auditTrail) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(['all', 'active', 'inactive', 'meter'])],
+        ]);
+        $search = trim($filters['q'] ?? '');
+        $status = $filters['status'] ?? 'all';
+
         return view('equipment.index', [
-            'equipment' => Equipment::query()->orderBy('code')->paginate(15),
+            'equipment' => Equipment::query()
+                ->when($search !== '', fn (Builder $query) => $query
+                    ->where(fn (Builder $searchQuery) => $searchQuery
+                        ->where('code', 'like', '%'.$search.'%')
+                        ->orWhere('name', 'like', '%'.$search.'%')
+                        ->orWhere('plate_number', 'like', '%'.$search.'%')))
+                ->when(
+                    $status === 'active',
+                    fn (Builder $query) => $query->where('is_active', true),
+                )
+                ->when(
+                    $status === 'inactive',
+                    fn (Builder $query) => $query->where('is_active', false),
+                )
+                ->when(
+                    $status === 'meter',
+                    fn (Builder $query) => $query->where('uses_hour_meter', true),
+                )
+                ->orderBy('code')
+                ->paginate(15)
+                ->withQueryString(),
             'types' => $this->types(),
+            'filters' => $filters,
+            'statusCounts' => [
+                'all' => Equipment::query()->count(),
+                'active' => Equipment::query()->where('is_active', true)->count(),
+                'inactive' => Equipment::query()->where('is_active', false)->count(),
+                'meter' => Equipment::query()->where('uses_hour_meter', true)->count(),
+            ],
+            'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
         ]);
     }
 

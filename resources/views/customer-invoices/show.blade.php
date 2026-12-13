@@ -13,6 +13,56 @@
     </div>
 
     <div class="invoice-payment-management">
+        <details class="panel finance-feature-guide" open>
+            <summary class="finance-guide-summary">
+                <span>
+                    <strong>Cara mengelola invoice</strong>
+                    <small>Cetak invoice, periksa sisa piutang, lalu alokasikan pembayaran pesanan.</small>
+                </span>
+                <span aria-hidden="true">⌄</span>
+            </summary>
+            <div class="finance-guide-steps">
+                <div>
+                    <span>1</span>
+                    <p><strong>Periksa total dan sisa</strong><small>Cocokkan total invoice dengan alokasi pembayaran yang tersimpan.</small></p>
+                </div>
+                <div>
+                    <span>2</span>
+                    <p><strong>Alokasikan pembayaran</strong><small>Satu pembayaran pesanan dapat dibagi ke beberapa invoice.</small></p>
+                </div>
+                <div>
+                    <span>3</span>
+                    <p><strong>Cetak atau simpan PDF</strong><small>Gunakan tombol cetak browser setelah alokasi sesuai.</small></p>
+                </div>
+            </div>
+        </details>
+
+        <section class="panel finance-shortcuts" aria-labelledby="invoice-detail-shortcuts-heading">
+            <div class="panel-heading">
+                <div>
+                    <h3 id="invoice-detail-shortcuts-heading">Shortcut invoice</h3>
+                    <p class="muted">Buka data pesanan atau pembayaran yang terkait invoice ini.</p>
+                </div>
+            </div>
+            <div class="finance-shortcut-grid">
+                <a class="finance-shortcut" href="{{ route('delivery-orders.show', $invoice->order) }}">
+                    <span aria-hidden="true">PS</span>
+                    <span><strong>Rincian pesanan</strong><small>Lihat DP dan riwayat pembayaran</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+                <a class="finance-shortcut" href="{{ route('customer-invoices.index') }}">
+                    <span aria-hidden="true">INV</span>
+                    <span><strong>Daftar invoice</strong><small>Kembali ke status semua invoice</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+                <a class="finance-shortcut" href="#invoice-payment-allocation">
+                    <span aria-hidden="true">RP</span>
+                    <span><strong>Alokasi pembayaran</strong><small>Loncat ke tabel pembayaran pesanan</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+            </div>
+        </section>
+
         <section class="stat-grid" aria-label="Ringkasan pembayaran invoice">
             <article class="stat-card">
                 <div class="stat-label">Total invoice</div>
@@ -31,7 +81,7 @@
             </article>
         </section>
 
-        <section class="panel invoice-payment-panel">
+        <section class="panel invoice-payment-panel" id="invoice-payment-allocation">
             <div class="panel-heading">
                 <div>
                     <h3>Alokasi pembayaran</h3>

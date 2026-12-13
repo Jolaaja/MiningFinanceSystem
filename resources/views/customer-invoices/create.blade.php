@@ -8,6 +8,56 @@
         <p class="muted">Pilih pesanan, lalu tandai perjalanan yang sudah disetujui Keuangan dan belum pernah ditagihkan. Setiap perjalanan hanya dapat ditagihkan satu kali.</p>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara membuat invoice customer</strong>
+                <small>Pilih pesanan, tandai perjalanan disetujui, cek pratinjau, lalu terbitkan invoice.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Pilih pesanan</strong><small>Invoice hanya dapat dibuat dari perjalanan yang berasal dari pesanan ini.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Pilih perjalanan disetujui</strong><small>Setiap perjalanan hanya dapat ditagihkan satu kali.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Cek pratinjau dan terbitkan</strong><small>Total akan dihitung otomatis dari jumlah dan tarif perjalanan.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="invoice-create-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="invoice-create-shortcuts-heading">Shortcut invoice</h3>
+                <p class="muted">Buka data pendukung sebelum membuat atau mengirim invoice.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            <a class="finance-shortcut" href="{{ route('customer-invoices.index') }}">
+                <span aria-hidden="true">INV</span>
+                <span><strong>Daftar invoice</strong><small>Lihat status pembayaran invoice</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('delivery-orders.index') }}">
+                <span aria-hidden="true">PS</span>
+                <span><strong>Pesanan & DP</strong><small>Periksa pesanan dan penerimaan</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('deliveries.index', ['status' => 'approved']) }}">
+                <span aria-hidden="true">MB</span>
+                <span><strong>Perjalanan disetujui</strong><small>Lihat perjalanan yang dapat ditagihkan</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+        </div>
+    </section>
+
     <section class="panel form-panel">
         <form method="GET" action="{{ route('customer-invoices.create') }}" class="filter-row">
             <div class="field">

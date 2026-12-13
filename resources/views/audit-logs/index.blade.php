@@ -8,6 +8,70 @@
         <p class="muted">Catatan baca-saja untuk membantu menelusuri perubahan penting pada pengeluaran, aktivitas alat, akun, dan unit.</p>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Riwayat Aktivitas</strong>
+                <small>Pilih kategori, cari perubahan, lalu buka rincian setiap catatan.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Pilih kategori</strong><small>Keuangan, akun, data master, atau operasional.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Cari ringkasan</strong><small>Ketik nama pelaku, ringkasan, atau jenis event.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Buka perubahan</strong><small>Periksa nilai lama dan baru pada rincian catatan.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="audit-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="audit-shortcuts-heading">Shortcut riwayat</h3>
+                <p class="muted">Saring catatan berdasarkan area perubahan.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid finance-shortcut-grid-wide">
+            @foreach ([
+                'all' => ['label' => 'Semua', 'hint' => 'Seluruh riwayat', 'icon' => 'ALL'],
+                'finance' => ['label' => 'Keuangan', 'hint' => 'Pengeluaran dan dana', 'icon' => 'RP'],
+                'account' => ['label' => 'Akun', 'hint' => 'Pembuatan dan perubahan akun', 'icon' => 'US'],
+                'master_data' => ['label' => 'Data master', 'hint' => 'Kategori, unit, dan anggaran', 'icon' => 'DM'],
+                'operational' => ['label' => 'Operasional', 'hint' => 'Aktivitas dan bukti', 'icon' => 'OP'],
+            ] as $category => $item)
+                <a class="finance-shortcut {{ ($filters['category'] ?? 'all') === $category ? 'active' : '' }}" href="{{ route('audit-logs.index', ['category' => $category === 'all' ? null : $category, 'q' => $filters['q'] ?? null]) }}">
+                    <span aria-hidden="true">{{ $item['icon'] }}</span>
+                    <span><strong>{{ $item['label'] }}</strong><small>{{ $item['hint'] }}</small></span>
+                    <span class="finance-shortcut-count">{{ number_format($categoryCounts[$category], 0, ',', '.') }}</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+
+    <section class="panel">
+        <form method="GET" action="{{ route('audit-logs.index') }}" class="filter-row" role="search" aria-label="Cari riwayat aktivitas">
+            @if ($filters['category'] ?? null)<input type="hidden" name="category" value="{{ $filters['category'] }}">@endif
+            <div class="field filter-search">
+                <label for="audit-search">Cari riwayat</label>
+                <input id="audit-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Ringkasan, event, atau nama pelaku">
+            </div>
+            <div class="filter-actions">
+                <button class="button button-primary" type="submit">Cari riwayat</button>
+                @if ($hasFilters)
+                    <a class="button button-quiet" href="{{ route('audit-logs.index') }}">Hapus penyaringan</a>
+                @endif
+            </div>
+        </form>
+    </section>
+
     <section aria-labelledby="audit-log-heading">
         <div class="section-heading">
             <div>

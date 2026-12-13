@@ -18,6 +18,30 @@
         <a class="button button-secondary" href="{{ route('deliveries.index') }}">← Semua perjalanan</a>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara membaca bukti perjalanan</strong>
+                <small>Cocokkan urutan foto, jumlah muat-bongkar, dan status verifikasi.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Periksa tahapan foto</strong><small>Tiket, muatan sebelum berangkat, tiba, dan serah-terima.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Cocokkan jumlah</strong><small>Bandingkan muat, bongkar, jumlah ditagihkan, dan satuan pesanan.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Lanjutkan status</strong><small>Selesaikan, perbaiki, atau verifikasi sesuai peran akun.</small></p>
+            </div>
+        </div>
+    </details>
+
     <article
         class="panel delivery-detail-card"
     >

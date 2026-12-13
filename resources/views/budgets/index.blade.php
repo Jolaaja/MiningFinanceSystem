@@ -8,6 +8,59 @@
         <p class="muted">Atur batas per kategori dan bulan. Realisasi hanya menghitung pengeluaran yang sudah disetujui; peringatan tidak menghentikan pengajuan.</p>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Anggaran</strong>
+                <small>Atur batas bulanan, pilih status, lalu pantau realisasi pengeluaran disetujui.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Pilih bulan</strong><small>Tentukan periode yang akan diperbarui atau diperiksa.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Atur batas kategori</strong><small>Satu kategori per bulan akan diperbarui bila anggarannya sudah ada.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Pantau status</strong><small>Warning 80%, batas tercapai 100%, atau terlampaui di atas 100%.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="budget-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="budget-shortcuts-heading">Shortcut anggaran</h3>
+                <p class="muted">Tampilkan kategori berdasarkan status realisasi bulan terpilih.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid finance-shortcut-grid-wide">
+            @foreach ([
+                'all' => ['label' => 'Semua', 'hint' => 'Seluruh anggaran bulan', 'icon' => 'ALL'],
+                'on_track' => ['label' => 'Dalam batas', 'hint' => 'Belum mendekati limit', 'icon' => '✓'],
+                'warning' => ['label' => 'Mendekati batas', 'hint' => 'Sudah mencapai 80%', 'icon' => '80'],
+                'limit_reached' => ['label' => 'Batas tercapai', 'hint' => 'Realisasi mencapai 100%', 'icon' => '100'],
+                'exceeded' => ['label' => 'Terlampaui', 'hint' => 'Realisasi di atas batas', 'icon' => '!'],
+            ] as $status => $item)
+                @php
+                    $count = $status === 'all'
+                        ? $allBudgetStatuses->count()
+                        : $allBudgetStatuses->where('status', $status)->count();
+                @endphp
+                <a class="finance-shortcut {{ $statusFilter === $status ? 'active' : '' }}" href="{{ route('budgets.index', ['month' => $month, 'status' => $status === 'all' ? null : $status]) }}">
+                    <span aria-hidden="true">{{ $item['icon'] }}</span>
+                    <span><strong>{{ $item['label'] }}</strong><small>{{ $item['hint'] }}</small></span>
+                    <span class="finance-shortcut-count">{{ number_format($count, 0, ',', '.') }}</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+
     <section class="panel form-panel compact-panel" aria-labelledby="budget-form-heading">
         <div class="panel-heading">
             <div>
@@ -56,6 +109,7 @@
             <form method="GET" action="{{ route('budgets.index') }}" class="filter-row">
                 <label for="month">Pilih bulan</label>
                 <input id="month" name="month" type="month" value="{{ $month }}" required>
+                @if ($statusFilter !== 'all')<input type="hidden" name="status" value="{{ $statusFilter }}">@endif
                 <button class="button button-secondary button-small" type="submit">Tampilkan</button>
             </form>
         </div>

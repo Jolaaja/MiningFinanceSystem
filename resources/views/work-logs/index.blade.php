@@ -16,6 +16,57 @@
             <a class="button button-primary" href="{{ route('work-logs.create') }}">＋ Mulai aktivitas</a>
         @endcan
     </div>
+
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Aktivitas alat</strong>
+                <small>Pilih status, periksa unit dan jam, lalu lanjutkan tindakan yang tersedia.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Pilih status</strong><small>Gunakan shortcut untuk aktivitas berjalan, menunggu, disetujui, atau ditolak.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Periksa unit dan jam</strong><small>Cocokkan tanggal, durasi, hour meter, Manager Lapangan, dan kegiatan.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Lanjutkan tindakan</strong><small>Selesaikan shift, ubah catatan, ajukan ulang, atau buka bukti foto.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="work-log-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="work-log-shortcuts-heading">Shortcut aktivitas</h3>
+                <p class="muted">Buka aktivitas sesuai status yang perlu ditindaklanjuti.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid finance-shortcut-grid-wide">
+            @foreach ([
+                'all' => ['label' => 'Semua', 'hint' => 'Seluruh aktivitas', 'icon' => 'ALL'],
+                'in_progress' => ['label' => 'Sedang berjalan', 'hint' => 'Shift belum diselesaikan', 'icon' => '◷'],
+                'pending' => ['label' => 'Menunggu', 'hint' => 'Perlu ditinjau atau dikonfirmasi', 'icon' => '…'],
+                'approved' => ['label' => 'Disetujui', 'hint' => 'Aktivitas sudah selesai', 'icon' => '✓'],
+                'rejected' => ['label' => 'Ditolak', 'hint' => 'Perlu diperbaiki', 'icon' => '×'],
+            ] as $status => $item)
+                @if ($status !== 'in_progress' || auth()->user()->role === 'operator')
+                    <a class="finance-shortcut {{ ($filters['status'] ?? null) === $status || ($status === 'all' && ! isset($filters['status'])) ? 'active' : '' }}" href="{{ route('work-logs.index', ['status' => $status === 'all' ? null : $status, 'q' => $filters['q'] ?? null, 'equipment_id' => $filters['equipment_id'] ?? null, 'date_from' => $filters['date_from'] ?? null, 'date_to' => $filters['date_to'] ?? null]) }}">
+                        <span aria-hidden="true">{{ $item['icon'] }}</span>
+                        <span><strong>{{ $item['label'] }}</strong><small>{{ $item['hint'] }}</small></span>
+                        <span class="finance-shortcut-count">{{ number_format($statusCounts[$status], 0, ',', '.') }}</span>
+                    </a>
+                @endif
+            @endforeach
+        </div>
+    </section>
+
     <section class="panel">
         <form method="GET" action="{{ route('work-logs.index') }}" class="filter-row" role="search" aria-label="Cari dan saring aktivitas alat">
             <div class="field filter-search">

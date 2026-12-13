@@ -28,6 +28,96 @@ document.querySelectorAll('[data-invoice-print]').forEach((button) => {
     });
 });
 
+const fundRequestForm = document.querySelector('[data-fund-request-form]');
+const fundRequestPreview = document.querySelector('[data-fund-request-preview]');
+
+if (fundRequestForm instanceof HTMLFormElement && fundRequestPreview instanceof HTMLElement) {
+    const categoryInput = fundRequestForm.querySelector('[name="expense_category_id"]');
+    const equipmentInput = fundRequestForm.querySelector('[name="equipment_id"]');
+    const amountInput = fundRequestForm.querySelector('[name="requested_amount"]');
+    const dateInput = fundRequestForm.querySelector('[name="needed_by"]');
+    const driverInput = fundRequestForm.querySelector('[name="driver_name"]');
+    const vehicleTypeInput = fundRequestForm.querySelector('[name="vehicle_type"]');
+    const vehiclePlateInput = fundRequestForm.querySelector('[name="vehicle_plate"]');
+    const previewCategory = fundRequestPreview.querySelector('[data-fund-category]');
+    const previewAmount = fundRequestPreview.querySelector('[data-fund-amount]');
+    const previewDate = fundRequestPreview.querySelector('[data-fund-date]');
+    const previewVehicle = fundRequestPreview.querySelector('[data-fund-vehicle]');
+
+    if (
+        previewCategory instanceof HTMLElement
+        && previewAmount instanceof HTMLElement
+        && previewDate instanceof HTMLElement
+        && previewVehicle instanceof HTMLElement
+    ) {
+        const currencyFormatter = new Intl.NumberFormat('id-ID');
+
+        const formatNeededDate = (value) => {
+            if (!value) {
+                return 'Belum diisi';
+            }
+
+            const date = new Date(`${value}T00:00:00`);
+            if (Number.isNaN(date.getTime())) {
+                return 'Belum diisi';
+            }
+
+            return new Intl.DateTimeFormat('id-ID', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+            }).format(date);
+        };
+
+        const renderFundRequestPreview = () => {
+            if (categoryInput instanceof HTMLSelectElement) {
+                previewCategory.textContent = categoryInput.selectedOptions[0]?.textContent?.trim() || 'Belum dipilih';
+            }
+
+            if (amountInput instanceof HTMLInputElement) {
+                const amount = Number(amountInput.value);
+                previewAmount.textContent = amount > 0
+                    ? `Rp ${currencyFormatter.format(amount)}`
+                    : 'Rp 0';
+            }
+
+            if (dateInput instanceof HTMLInputElement) {
+                previewDate.textContent = formatNeededDate(dateInput.value);
+            }
+
+            const unitLabel = equipmentInput instanceof HTMLSelectElement
+                ? equipmentInput.selectedOptions[0]?.textContent?.trim()
+                : '';
+            const driverName = driverInput instanceof HTMLInputElement ? driverInput.value.trim() : '';
+            const vehicleType = vehicleTypeInput instanceof HTMLSelectElement
+                ? vehicleTypeInput.selectedOptions[0]?.textContent?.trim()
+                : '';
+            const vehiclePlate = vehiclePlateInput instanceof HTMLInputElement
+                ? vehiclePlateInput.value.trim()
+                : '';
+
+            if (vehicleType && vehicleType !== 'Tidak terkait kendaraan') {
+                const vehicleDetails = [
+                    vehicleType,
+                    vehiclePlate,
+                    driverName,
+                ].filter((detail) => detail !== '');
+                previewVehicle.textContent = vehicleDetails.join(' · ');
+            } else if (unitLabel && unitLabel !== 'Umum / tidak terkait unit') {
+                previewVehicle.textContent = unitLabel;
+            } else {
+                previewVehicle.textContent = 'Umum / tidak terkait unit';
+            }
+        };
+
+        fundRequestForm.querySelectorAll('input, select, textarea').forEach((input) => {
+            input.addEventListener('input', renderFundRequestPreview);
+            input.addEventListener('change', renderFundRequestPreview);
+        });
+        renderFundRequestPreview();
+    }
+}
+
 const invoicePreviewForm = document.querySelector('[data-invoice-preview-form]');
 const invoicePreview = document.querySelector('[data-invoice-preview]');
 

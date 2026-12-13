@@ -60,6 +60,120 @@
         </div>
     </section>
 
+    @if (auth()->user()->role === 'operator')
+        <details class="panel operator-dashboard-guide" open>
+            <summary class="operator-guide-summary">
+                <span>
+                    <strong>Cara memakai dashboard lapangan</strong>
+                    <small>Ikuti urutan singkat ini agar catatan tidak tertinggal.</small>
+                </span>
+                <span aria-hidden="true">⌄</span>
+            </summary>
+            <div class="operator-guide-steps">
+                <div>
+                    <span>1</span>
+                    <p><strong>Periksa pesanan</strong><small>Pastikan pesanan dan DP sudah siap sebelum perjalanan dimulai.</small></p>
+                </div>
+                <div>
+                    <span>2</span>
+                    <p><strong>Catat muat-bongkar</strong><small>Kirim foto mulai, tiba, dan serah-terima sesuai tahap perjalanan.</small></p>
+                </div>
+                <div>
+                    <span>3</span>
+                    <p><strong>Catat aktivitas dan pengeluaran</strong><small>Lengkapi jam alat serta bukti pengeluaran pada hari yang sama.</small></p>
+                </div>
+            </div>
+        </details>
+
+        <section class="panel operator-dashboard-shortcuts" aria-labelledby="operator-shortcuts-heading">
+            <div class="panel-heading">
+                <div>
+                    <h3 id="operator-shortcuts-heading">Shortcut lapangan</h3>
+                    <p class="muted">Buka tugas yang paling sering dilakukan dari satu tempat.</p>
+                </div>
+            </div>
+            <div class="operator-shortcut-grid">
+                <a class="operator-shortcut" href="{{ route('delivery-orders.index') }}">
+                    <span aria-hidden="true">PS</span>
+                    <span><strong>Pesanan pelanggan</strong><small>Periksa pesanan dan status DP</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+                <a class="operator-shortcut" href="{{ route('deliveries.create') }}">
+                    <span aria-hidden="true">MB</span>
+                    <span><strong>Catat muat-bongkar</strong><small>Mulai perjalanan dan kirim foto tahap</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+                <a class="operator-shortcut" href="{{ route('work-logs.create') }}">
+                    <span aria-hidden="true">AA</span>
+                    <span><strong>Aktivitas alat</strong><small>Mulai atau selesaikan shift alat</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+                <a class="operator-shortcut" href="{{ route('expenses.create') }}">
+                    <span aria-hidden="true">PG</span>
+                    <span><strong>Pengeluaran</strong><small>Ajukan biaya dengan bukti foto</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+            </div>
+        </section>
+    @endif
+
+    @if (auth()->user()->role === 'owner')
+        <details class="panel owner-dashboard-guide" open>
+            <summary class="owner-guide-summary">
+                <span>
+                    <strong>Cara memakai dashboard Direktur</strong>
+                    <small>Pantau usaha, ajukan dana, dan kirim LPJ tanpa mengubah transaksi Keuangan.</small>
+                </span>
+                <span aria-hidden="true">⌄</span>
+            </summary>
+            <div class="owner-guide-steps">
+                <div>
+                    <span>1</span>
+                    <p><strong>Pantau laporan</strong><small>Buka laporan usaha untuk melihat pendapatan, pengeluaran, dan Selisih Usaha.</small></p>
+                </div>
+                <div>
+                    <span>2</span>
+                    <p><strong>Ajukan dana operasional</strong><small>Isi tujuan, kategori, jumlah, kebutuhan, dan rekening pencairan.</small></p>
+                </div>
+                <div>
+                    <span>3</span>
+                    <p><strong>Kirim pertanggungjawaban</strong><small>Unggah nota, isi pemakaian, dan kirim LPJ pada nomor pengajuan yang sama.</small></p>
+                </div>
+            </div>
+        </details>
+
+        <section class="panel owner-dashboard-shortcuts" aria-labelledby="owner-shortcuts-heading">
+            <div class="panel-heading">
+                <div>
+                    <h3 id="owner-shortcuts-heading">Shortcut Direktur</h3>
+                    <p class="muted">Akses cepat untuk laporan, pengeluaran, dana, dan LPJ.</p>
+                </div>
+            </div>
+            <div class="owner-shortcut-grid">
+                <a class="owner-shortcut" href="{{ route('reports.index') }}">
+                    <span aria-hidden="true">RP</span>
+                    <span><strong>Laporan usaha</strong><small>Pantau pendapatan dan pengeluaran</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+                <a class="owner-shortcut" href="{{ route('expenses.create') }}">
+                    <span aria-hidden="true">PG</span>
+                    <span><strong>Pengeluaran Direktur</strong><small>Catat biaya operasional Direktur</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+                <a class="owner-shortcut" href="{{ route('fund-requests.create') }}">
+                    <span aria-hidden="true">DA</span>
+                    <span><strong>Ajukan dana</strong><small>Mulai pengajuan dana operasional</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+                <a class="owner-shortcut" href="{{ route('fund-requests.index') }}">
+                    <span aria-hidden="true">LPJ</span>
+                    <span><strong>LPJ saya</strong><small>Periksa status dan kirim pertanggungjawaban</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+            </div>
+        </section>
+    @endif
+
     @if ($canReview)
         <section class="panel finance-period-filter" aria-labelledby="finance-period-heading">
             <div class="finance-period-heading">

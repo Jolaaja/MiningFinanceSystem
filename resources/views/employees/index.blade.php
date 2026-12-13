@@ -8,6 +8,66 @@
         <p class="muted">Kelola data dan gaji pokok karyawan. Data ini terpisah dari akun untuk masuk ke sistem.</p>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Data Karyawan</strong>
+                <small>Kelola master karyawan, lalu susun payroll dari gaji pokok yang tersimpan.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Tambah atau pilih karyawan</strong><small>Isi nama, jabatan, dan gaji pokok bulanan.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Gunakan shortcut status</strong><small>Cari karyawan aktif untuk penggajian atau yang nonaktif untuk riwayat.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Jaga snapshot payroll</strong><small>Perubahan gaji pokok tidak mengubah penggajian yang sudah dibuat.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="employee-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="employee-shortcuts-heading">Shortcut karyawan</h3>
+                <p class="muted">Saring karyawan berdasarkan status aktif.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            @foreach ([
+                'all' => ['label' => 'Semua', 'hint' => 'Seluruh karyawan', 'icon' => 'ALL'],
+                'active' => ['label' => 'Aktif', 'hint' => 'Dapat dipilih payroll', 'icon' => '✓'],
+                'inactive' => ['label' => 'Tidak aktif', 'hint' => 'Tetap tersimpan riwayat', 'icon' => '×'],
+            ] as $status => $item)
+                <a class="finance-shortcut {{ ($filters['status'] ?? 'all') === $status ? 'active' : '' }}" href="{{ route('employees.index', ['status' => $status === 'all' ? null : $status, 'q' => $filters['q'] ?? null]) }}">
+                    <span aria-hidden="true">{{ $item['icon'] }}</span>
+                    <span><strong>{{ $item['label'] }}</strong><small>{{ $item['hint'] }}</small></span>
+                    <span class="finance-shortcut-count">{{ number_format($statusCounts[$status], 0, ',', '.') }}</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+
+    <section class="panel">
+        <form method="GET" action="{{ route('employees.index') }}" class="filter-row" role="search" aria-label="Cari karyawan">
+            @if ($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
+            <div class="field filter-search">
+                <label for="employee-search">Cari karyawan</label>
+                <input id="employee-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Nama atau jabatan">
+            </div>
+            <div class="filter-actions">
+                <button class="button button-primary" type="submit">Cari karyawan</button>
+                @if ($hasFilters)<a class="button button-quiet" href="{{ route('employees.index') }}">Hapus penyaringan</a>@endif
+            </div>
+        </form>
+    </section>
+
     <section class="panel form-panel compact-panel" aria-labelledby="employee-create-heading">
         <div class="panel-heading">
             <div>

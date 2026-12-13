@@ -17,6 +17,101 @@ class PayrollWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_employee_index_guides_and_filters_by_status_and_search(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        Employee::factory()->create(['name' => 'Sari Aktif', 'is_active' => true]);
+        Employee::factory()->create(['name' => 'Budi Nonaktif', 'is_active' => false]);
+
+        $this->actingAs($finance)
+            ->get(route('employees.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Data Karyawan')
+            ->assertSeeText('Shortcut karyawan')
+            ->assertViewHas('statusCounts', [
+                'all' => 2,
+                'active' => 1,
+                'inactive' => 1,
+            ]);
+
+        $this->get(route('employees.index', ['status' => 'inactive']))
+            ->assertOk()
+            ->assertViewHas('employees', fn ($employees): bool => $employees->total() === 1);
+
+        $this->get(route('employees.index', ['q' => 'Sari']))
+            ->assertOk()
+            ->assertViewHas('employees', fn ($employees): bool => $employees->total() === 1);
+
+        $this->get(route('employees.index', ['status' => 'invalid']))
+            ->assertSessionHasErrors('status');
+    }
+
+    public function test_payroll_form_and_detail_guide_finance_through_the_workflow(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        Employee::factory()->create([
+            'name' => 'Sari Payroll',
+            'monthly_salary_amount' => 5000000,
+            'is_active' => true,
+        ]);
+        $payroll = Payroll::factory()->create([
+            'payroll_month' => today()->startOfMonth()->toDateString(),
+            'employee_name' => 'Sari Payroll',
+            'base_salary_amount' => 5000000,
+            'status' => Payroll::STATUS_UNPAID,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('payrolls.create', ['month' => today()->format('Y-m')]))
+            ->assertOk()
+            ->assertSeeText('Cara menyusun penggajian')
+            ->assertSeeText('Shortcut penggajian');
+
+        $this->get(route('payrolls.show', $payroll))
+            ->assertOk()
+            ->assertSeeText('Cara membaca rincian penggajian')
+            ->assertSeeText('Shortcut rincian payroll')
+            ->assertSeeText('Catat pembayaran gaji');
+    }
+
+    public function test_finance_payroll_index_guides_and_filters_by_payment_status(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        Payroll::factory()->create([
+            'payroll_month' => today()->startOfMonth()->toDateString(),
+            'status' => Payroll::STATUS_UNPAID,
+        ]);
+        Payroll::factory()->create([
+            'payroll_month' => today()->startOfMonth()->toDateString(),
+            'status' => Payroll::STATUS_PAID,
+            'paid_date' => today()->toDateString(),
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('payrolls.index', ['month' => today()->format('Y-m')]))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Penggajian')
+            ->assertSeeText('Shortcut penggajian')
+            ->assertViewHas('statusCounts', [
+                'all' => 2,
+                'unpaid' => 1,
+                'paid' => 1,
+            ]);
+
+        $this->get(route('payrolls.index', [
+            'month' => today()->format('Y-m'),
+            'status' => Payroll::STATUS_UNPAID,
+        ]))
+            ->assertOk()
+            ->assertViewHas('payrolls', fn ($payrolls): bool => $payrolls->total() === 1);
+
+        $this->get(route('payrolls.index', [
+            'month' => today()->format('Y-m'),
+            'status' => 'invalid',
+        ]))
+            ->assertSessionHasErrors('status');
+    }
+
     public function test_finance_can_create_employee_and_monthly_payroll_with_snapshot_and_manual_items(): void
     {
         $this->freezeTime();
@@ -231,6 +326,26 @@ class PayrollWorkflowTest extends TestCase
             ->assertSeeText('Rp 4.000.000')
             ->assertDontSee('Nama Rahasia Karyawan')
             ->assertDontSee('Nama Karyawan Lain');
+    }
+
+    public function test_director_payroll_summary_guides_and_provides_shortcuts(): void
+    {
+        $owner = User::factory()->create(['role' => 'owner']);
+        Payroll::factory()->create([
+            'payroll_month' => today()->startOfMonth()->toDateString(),
+            'employee_name' => 'Nama Rahasia',
+            'base_salary_amount' => 5000000,
+            'status' => Payroll::STATUS_PAID,
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('payrolls.summary', ['month' => today()->format('Y-m')]))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Ringkasan Penggajian')
+            ->assertSeeText('Shortcut ringkasan')
+            ->assertSeeText('Bulan terpilih')
+            ->assertSeeText('Laporan usaha')
+            ->assertDontSeeText('Nama Rahasia');
     }
 
     public function test_monthly_report_subtracts_gross_payroll_and_weekly_report_excludes_it(): void

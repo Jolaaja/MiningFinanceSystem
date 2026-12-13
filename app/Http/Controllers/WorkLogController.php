@@ -47,6 +47,12 @@ class WorkLogController extends Controller
         ]);
         $search = trim($filters['q'] ?? '');
         $status = $filters['status'] ?? null;
+        $statusCountQuery = WorkLog::query()
+            ->when(! $canViewAll, fn (Builder $query) => $query->where('user_id', $user->id))
+            ->when(
+                $canViewAll,
+                fn (Builder $query) => $query->where('status', '!=', WorkLog::STATUS_IN_PROGRESS),
+            );
         $workLogs = WorkLog::query()
             ->with(['equipment', 'operator', 'photoEvidences.lastUploader'])
             ->withCount('resubmissions')
@@ -102,6 +108,15 @@ class WorkLogController extends Controller
             ] + ($user->role === 'operator'
                 ? [WorkLog::STATUS_IN_PROGRESS => 'Sedang berjalan']
                 : []),
+            'statusCounts' => [
+                'all' => (clone $statusCountQuery)->count(),
+                WorkLog::STATUS_IN_PROGRESS => $user->role === 'operator'
+                    ? (clone $statusCountQuery)->where('status', WorkLog::STATUS_IN_PROGRESS)->count()
+                    : 0,
+                WorkLog::STATUS_PENDING => (clone $statusCountQuery)->where('status', WorkLog::STATUS_PENDING)->count(),
+                WorkLog::STATUS_APPROVED => (clone $statusCountQuery)->where('status', WorkLog::STATUS_APPROVED)->count(),
+                WorkLog::STATUS_REJECTED => (clone $statusCountQuery)->where('status', WorkLog::STATUS_REJECTED)->count(),
+            ],
         ]);
     }
 

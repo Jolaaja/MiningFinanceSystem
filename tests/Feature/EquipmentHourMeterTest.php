@@ -15,6 +15,33 @@ class EquipmentHourMeterTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_work_log_create_and_finish_guides_operator_through_the_shift_flow(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $equipment = Equipment::factory()->create([
+            'code' => 'DT-GUIDE',
+            'uses_hour_meter' => true,
+            'current_hour_meter' => 100,
+        ]);
+        $workLog = WorkLog::factory()->create([
+            'equipment_id' => $equipment->id,
+            'user_id' => $operator->id,
+            'status' => WorkLog::STATUS_IN_PROGRESS,
+            'meter_start' => 100,
+        ]);
+
+        $this->actingAs($operator)
+            ->get(route('work-logs.create'))
+            ->assertOk()
+            ->assertSeeText('Cara mencatat aktivitas alat')
+            ->assertSeeText('Shortcut aktivitas');
+
+        $this->get(route('work-logs.finish', $workLog))
+            ->assertOk()
+            ->assertSeeText('Cara menyelesaikan shift')
+            ->assertSeeText('Hour meter selesai');
+    }
+
     public function test_hour_meter_unit_can_be_created_without_a_service_interval(): void
     {
         $manager = User::factory()->create(['role' => 'operator']);

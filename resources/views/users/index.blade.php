@@ -8,6 +8,79 @@
         <p class="muted">Keuangan dapat membuat akun dan mengatur aksesnya. Nama/email hanya dapat diubah jika akun belum memiliki riwayat; untuk personel pengganti, nonaktifkan akun lama lalu buat akun baru agar riwayat tetap akurat. Akun dengan riwayat tidak dapat dihapus.</p>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Pengaturan</strong>
+                <small>Kelola akun, peran, status aktif, dan kata sandi tanpa menghapus riwayat.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Periksa akun</strong><small>Gunakan shortcut aktif, nonaktif, atau peran untuk menemukan akun.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Perbarui akses</strong><small>Ubah peran/status hanya bila benar-benar diperlukan.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Nonaktifkan, jangan hapus</strong><small>Untuk personel pengganti, nonaktifkan akun lama agar riwayat tetap tersimpan.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="user-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="user-shortcuts-heading">Shortcut pengguna</h3>
+                <p class="muted">Temukan akun berdasarkan status atau peran.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid finance-shortcut-grid-wide">
+            @foreach ([
+                'all' => ['label' => 'Semua akun', 'hint' => 'Seluruh pengguna', 'icon' => 'ALL', 'query' => []],
+                'active' => ['label' => 'Aktif', 'hint' => 'Akun dapat masuk', 'icon' => '✓', 'query' => ['status' => 'active']],
+                'inactive' => ['label' => 'Nonaktif', 'hint' => 'Akun tidak dapat masuk', 'icon' => '×', 'query' => ['status' => 'inactive']],
+                'finance' => ['label' => 'Keuangan', 'hint' => 'Peran Keuangan', 'icon' => 'K', 'query' => ['role' => 'finance']],
+                'owner' => ['label' => 'Direktur', 'hint' => 'Peran Direktur', 'icon' => 'D', 'query' => ['role' => 'owner']],
+                'operator' => ['label' => 'Manager Lapangan', 'hint' => 'Peran lapangan', 'icon' => 'M', 'query' => ['role' => 'operator']],
+            ] as $shortcut => $item)
+                @php
+                    $isActive = $shortcut === 'all'
+                        ? ! isset($filters['status']) && ! isset($filters['role'])
+                        : ($shortcut === 'active' ? ($filters['status'] ?? null) === 'active'
+                            : ($shortcut === 'inactive' ? ($filters['status'] ?? null) === 'inactive'
+                                : ($filters['role'] ?? null) === $shortcut));
+                @endphp
+                <a class="finance-shortcut {{ $isActive ? 'active' : '' }}" href="{{ route('users.index', [...$item['query'], 'q' => $filters['q'] ?? null]) }}">
+                    <span aria-hidden="true">{{ $item['icon'] }}</span>
+                    <span><strong>{{ $item['label'] }}</strong><small>{{ $item['hint'] }}</small></span>
+                    <span class="finance-shortcut-count">{{ number_format($userCounts[$shortcut], 0, ',', '.') }}</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+
+    <section class="panel">
+        <form method="GET" action="{{ route('users.index') }}" class="filter-row" role="search" aria-label="Cari pengguna">
+            @if ($filters['role'] ?? null)<input type="hidden" name="role" value="{{ $filters['role'] }}">@endif
+            @if ($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
+            <div class="field filter-search">
+                <label for="user-search">Cari pengguna</label>
+                <input id="user-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Nama atau email">
+            </div>
+            <div class="filter-actions">
+                <button class="button button-primary" type="submit">Cari akun</button>
+                @if ($hasFilters)
+                    <a class="button button-quiet" href="{{ route('users.index') }}">Hapus penyaringan</a>
+                @endif
+            </div>
+        </form>
+    </section>
+
     <section class="panel form-panel account-create-panel" aria-labelledby="create-user-heading">
         <div class="panel-heading">
             <div>

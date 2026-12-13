@@ -26,10 +26,19 @@ class BudgetController extends Controller
             'month' => ['nullable', 'date_format:Y-m'],
         ]);
         $month = $validated['month'] ?? now()->format('Y-m');
+        $budgetStatuses = $this->budgetMonitor->forMonth(CarbonImmutable::parse($month.'-01'));
+        $statusFilter = $request->validate([
+            'status' => ['nullable', Rule::in(['all', 'on_track', 'warning', 'limit_reached', 'exceeded'])],
+        ])['status'] ?? 'all';
+        $filteredStatuses = $statusFilter === 'all'
+            ? $budgetStatuses
+            : $budgetStatuses->filter(fn (array $status): bool => $status['status'] === $statusFilter);
 
         return view('budgets.index', [
             'month' => $month,
-            'budgetStatuses' => $this->budgetMonitor->forMonth(CarbonImmutable::parse($month.'-01')),
+            'budgetStatuses' => $filteredStatuses,
+            'allBudgetStatuses' => $budgetStatuses,
+            'statusFilter' => $statusFilter,
             'categories' => ExpenseCategory::query()->where('is_active', true)->orderBy('name')->get(),
         ]);
     }

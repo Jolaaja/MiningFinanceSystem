@@ -41,9 +41,11 @@ class ExpenseController extends Controller
             'equipment_id' => ['nullable', 'integer', Rule::exists('equipment', 'id')],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
+            'shortcut' => ['nullable', Rule::in(['pending', 'approved', 'rejected', 'unpaid', 'paid'])],
         ]);
         $search = trim($filters['q'] ?? '');
         $status = $filters['status'] ?? null;
+        $shortcut = $filters['shortcut'] ?? null;
         $expenses = Expense::query()
             ->with(['category', 'equipment', 'submitter', 'payer', 'photoEvidences.lastUploader'])
             ->withCount('resubmissions')
@@ -57,6 +59,30 @@ class ExpenseController extends Controller
                 fn (Builder $query) => $query->where('expense_type', $filters['expense_type']),
             )
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
+            ->when(
+                $shortcut === 'pending',
+                fn (Builder $query) => $query->where('status', Expense::STATUS_PENDING),
+            )
+            ->when(
+                $shortcut === 'approved',
+                fn (Builder $query) => $query->where('status', Expense::STATUS_APPROVED),
+            )
+            ->when(
+                $shortcut === 'rejected',
+                fn (Builder $query) => $query->where('status', Expense::STATUS_REJECTED),
+            )
+            ->when(
+                $shortcut === 'unpaid',
+                fn (Builder $query) => $query
+                    ->where('status', Expense::STATUS_APPROVED)
+                    ->whereNull('paid_date'),
+            )
+            ->when(
+                $shortcut === 'paid',
+                fn (Builder $query) => $query
+                    ->where('status', Expense::STATUS_APPROVED)
+                    ->whereNotNull('paid_date'),
+            )
             ->when(
                 ($filters['category_id'] ?? null) !== null,
                 fn (Builder $query) => $query->where('expense_category_id', $filters['category_id']),
@@ -107,6 +133,20 @@ class ExpenseController extends Controller
             'equipmentOptions' => Equipment::query()->orderBy('code')->get(),
             'filters' => $filters,
             'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
+            'shortcutCounts' => [
+                'all' => Expense::query()->count(),
+                'pending' => Expense::query()->where('status', Expense::STATUS_PENDING)->count(),
+                'approved' => Expense::query()->where('status', Expense::STATUS_APPROVED)->count(),
+                'rejected' => Expense::query()->where('status', Expense::STATUS_REJECTED)->count(),
+                'unpaid' => Expense::query()
+                    ->where('status', Expense::STATUS_APPROVED)
+                    ->whereNull('paid_date')
+                    ->count(),
+                'paid' => Expense::query()
+                    ->where('status', Expense::STATUS_APPROVED)
+                    ->whereNotNull('paid_date')
+                    ->count(),
+            ],
         ]);
     }
 

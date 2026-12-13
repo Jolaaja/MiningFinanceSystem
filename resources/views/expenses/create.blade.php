@@ -19,6 +19,58 @@
             @endif
         </p>
     </div>
+
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara mengisi pengeluaran</strong>
+                <small>Pilih kategori, isi jumlah dan bukti, lalu kirim untuk ditinjau Keuangan.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Pilih kategori</strong><small>Pilih kategori aktif dan unit bila pengeluaran terkait alat tertentu.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Isi transaksi</strong><small>Cocokkan jumlah, tanggal, dan keterangan dengan bukti nyata.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Unggah nota</strong><small>Foto bukti wajib dan tidak boleh diganti sembarang setelah masa penggantian.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="expense-create-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="expense-create-shortcuts-heading">Shortcut pengeluaran</h3>
+                <p class="muted">Buka halaman pendukung atau kembali ke daftar status.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            <a class="finance-shortcut" href="{{ route('expenses.index') }}">
+                <span aria-hidden="true">ALL</span>
+                <span><strong>Daftar pengeluaran</strong><small>Lihat status pengajuan dan pembayaran</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            @if ($isFieldManager)
+                <a class="finance-shortcut" href="{{ route('expenses.index', ['shortcut' => 'pending']) }}">
+                    <span aria-hidden="true">◷</span>
+                    <span><strong>Menunggu tinjauan</strong><small>Cek pengajuan yang belum diputuskan</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+            @endif
+            <a class="finance-shortcut" href="{{ route('equipment.index') }}">
+                <span aria-hidden="true">UN</span>
+                <span><strong>Data unit</strong><small>Pilih unit yang terdaftar dengan benar</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+        </div>
+    </section>
     @if ($resubmission)
         <div class="alert alert-info" role="status">
             <strong>Alasan penolakan sebelumnya</strong>

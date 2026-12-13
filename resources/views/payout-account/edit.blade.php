@@ -9,6 +9,56 @@
         <a class="button button-secondary" href="{{ route('fund-requests.index') }}">Kembali</a>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Rekening Pencairan</strong>
+                <small>Pastikan rekening milik pemohon sudah benar sebelum pengajuan dana dicairkan.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Isi nama bank</strong><small>Gunakan nama bank yang digunakan untuk menerima transfer.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Isi pemilik dan nomor</strong><small>Nomor rekening hanya boleh angka, dengan 6–34 digit.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Periksa sebelum simpan</strong><small>Keuangan memakai data ini saat pencairan dana operasional.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="payout-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="payout-shortcuts-heading">Shortcut pencairan</h3>
+                <p class="muted">Lanjutkan ke pengajuan atau LPJ setelah rekening tersimpan.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            <a class="finance-shortcut" href="{{ route('fund-requests.create') }}">
+                <span aria-hidden="true">DA</span>
+                <span><strong>Ajukan dana</strong><small>Buat pengajuan dana operasional</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('fund-requests.index') }}">
+                <span aria-hidden="true">LPJ</span>
+                <span><strong>Pengajuan & LPJ</strong><small>Cek status pencairan dan LPJ</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('dashboard') }}">
+                <span aria-hidden="true">RS</span>
+                <span><strong>Ringkasan</strong><small>Kembali ke dashboard peran</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+        </div>
+    </section>
+
     <section class="panel form-panel" aria-labelledby="payout-account-heading">
         <div class="panel-heading">
             <div>

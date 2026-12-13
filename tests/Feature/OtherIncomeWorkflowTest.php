@@ -16,6 +16,56 @@ class OtherIncomeWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_other_income_index_guides_and_filters_by_status_shortcut(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        OtherIncome::factory()->create([
+            'submitted_by' => $operator->id,
+            'status' => OtherIncome::STATUS_PENDING,
+        ]);
+        OtherIncome::factory()->create([
+            'submitted_by' => $operator->id,
+            'status' => OtherIncome::STATUS_APPROVED,
+        ]);
+        OtherIncome::factory()->create([
+            'submitted_by' => $operator->id,
+            'status' => OtherIncome::STATUS_REJECTED,
+        ]);
+
+        $this->actingAs($operator)
+            ->get(route('other-incomes.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Pemasukan lainnya')
+            ->assertSeeText('Shortcut pemasukan lainnya')
+            ->assertViewHas('statusCounts', [
+                'all' => 3,
+                'pending' => 1,
+                'approved' => 1,
+                'rejected' => 1,
+            ]);
+
+        $this->get(route('other-incomes.index', ['status' => OtherIncome::STATUS_APPROVED]))
+            ->assertOk()
+            ->assertViewHas('incomes', fn ($incomes): bool => $incomes->total() === 1);
+
+        $this->get(route('other-incomes.index', ['status' => 'invalid']))
+            ->assertSessionHasErrors('status');
+    }
+
+    public function test_other_income_create_guides_and_links_to_statuses(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($operator)
+            ->get(route('other-incomes.create'))
+            ->assertOk()
+            ->assertSeeText('Cara mencatat pemasukan lain')
+            ->assertSeeText('Shortcut pemasukan lainnya')
+            ->assertSeeText('Menunggu tinjauan')
+            ->assertSeeText('Yang ditolak')
+            ->assertSee(route('other-incomes.index'));
+    }
+
     public function test_manager_submits_other_income_with_photo_and_notifies_active_finance(): void
     {
         $this->freezeTime();

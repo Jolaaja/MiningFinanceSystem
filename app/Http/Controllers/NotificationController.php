@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class NotificationController extends Controller
@@ -21,11 +22,26 @@ class NotificationController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+        $filters = $request->validate([
+            'filter' => ['nullable', Rule::in(['all', 'unread', 'review', 'decision'])],
+        ]);
+        $filter = $filters['filter'] ?? 'all';
         $notifications = $this->visibleNotifications($user);
+        $notificationQuery = $this->applyFilter($notifications, $filter);
+        $visibleNotifications = $this->visibleNotifications($user);
+        $reviewCount = $this->reviewNotifications(clone $visibleNotifications)->count();
+        $decisionCount = $this->decisionNotifications(clone $visibleNotifications)->count();
 
         return view('notifications.index', [
-            'notifications' => $notifications->latest()->paginate(20),
+            'notifications' => $notificationQuery->latest()->paginate(20)->withQueryString(),
             'unreadNotificationCount' => $this->visibleNotifications($user)->whereNull('read_at')->count(),
+            'filter' => $filter,
+            'notificationCounts' => [
+                'all' => $visibleNotifications->count(),
+                'unread' => (clone $visibleNotifications)->whereNull('read_at')->count(),
+                'review' => $reviewCount,
+                'decision' => $decisionCount,
+            ],
         ]);
     }
 
@@ -85,6 +101,55 @@ class NotificationController extends Controller
         $this->visibleNotifications($user)->whereNull('read_at')->update(['read_at' => now()]);
 
         return redirect()->route('notifications.index')->with('success', 'Semua notifikasi ditandai sudah dibaca.');
+    }
+
+    private function applyFilter(MorphMany $notifications, string $filter): MorphMany
+    {
+        return match ($filter) {
+            'unread' => $notifications->whereNull('read_at'),
+            'review' => $this->reviewNotifications($notifications),
+            'decision' => $this->decisionNotifications($notifications),
+            default => $notifications,
+        };
+    }
+
+    private function reviewNotifications(MorphMany $notifications): MorphMany
+    {
+        return $notifications->where(function (Builder $query): void {
+            $query
+                ->where(function (Builder $pendingQuery): void {
+                    $pendingQuery
+                        ->whereJsonContains('data->status', 'pending')
+                        ->where(function (Builder $subjectQuery): void {
+                            $subjectQuery
+                                ->whereJsonContains('data->subject', 'expense')
+                                ->orWhereJsonContains('data->subject', 'fund_request')
+                                ->orWhereJsonContains('data->subject', 'other_income');
+                        });
+                })
+                ->orWhere(function (Builder $deliveryQuery): void {
+                    $deliveryQuery
+                        ->whereJsonContains('data->subject', 'delivery')
+                        ->whereJsonContains('data->status', Delivery::STATUS_AWAITING_REVIEW);
+                })
+                ->orWhereJsonContains('data->status', FundRequest::STATUS_SETTLEMENT_SUBMITTED);
+        });
+    }
+
+    private function decisionNotifications(MorphMany $notifications): MorphMany
+    {
+        return $notifications->where(function (Builder $query): void {
+            $query
+                ->whereJsonContains('data->status', Expense::STATUS_APPROVED)
+                ->orWhereJsonContains('data->status', Expense::STATUS_REJECTED)
+                ->orWhereJsonContains('data->status', FundRequest::STATUS_SETTLED)
+                ->orWhereJsonContains('data->status', WorkLog::STATUS_APPROVED)
+                ->orWhereJsonContains('data->status', WorkLog::STATUS_REJECTED)
+                ->orWhereJsonContains('data->status', Delivery::STATUS_APPROVED)
+                ->orWhereJsonContains('data->status', Delivery::STATUS_REJECTED)
+                ->orWhereJsonContains('data->status', OtherIncome::STATUS_APPROVED)
+                ->orWhereJsonContains('data->status', OtherIncome::STATUS_REJECTED);
+        });
     }
 
     private function visibleNotifications(User $user): MorphMany

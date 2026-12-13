@@ -37,7 +37,9 @@ class SubmissionResubmissionTest extends TestCase
             ->get(route('expenses.resubmit', $expense))
             ->assertOk()
             ->assertSee('Mohon jelaskan rincian pembelian.')
-            ->assertSee('Kirim pengajuan ulang');
+            ->assertSee('Kirim pengajuan ulang')
+            ->assertSeeText('Cara mengisi pengeluaran')
+            ->assertSeeText('Shortcut pengeluaran');
 
         $this->post(route('expenses.resubmit.store', $expense), [
             'expense_category_id' => $category->id,

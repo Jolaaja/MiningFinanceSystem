@@ -14,6 +14,53 @@
         @endif
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Notifikasi</strong>
+                <small>Pilih tipe notifikasi, buka rincian, lalu tandai sudah dibaca.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Pilih filter</strong><small>Semua, belum dibaca, perlu ditinjau, atau keputusan.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Buka rincian</strong><small>Tombol aksi membawa Anda ke halaman transaksi yang terkait.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Tandai dibaca</strong><small>Gunakan “Tandai semua dibaca” setelah memeriksa notifikasi.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="notification-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="notification-shortcuts-heading">Shortcut notifikasi</h3>
+                <p class="muted">Pilih tipe notifikasi yang perlu diperiksa.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            @foreach ([
+                'all' => ['label' => 'Semua', 'hint' => 'Seluruh notifikasi', 'icon' => 'ALL'],
+                'unread' => ['label' => 'Belum dibaca', 'hint' => 'Belum dibuka', 'icon' => '•'],
+                'review' => ['label' => 'Perlu ditinjau', 'hint' => 'Menunggu tindakan', 'icon' => '◷'],
+                'decision' => ['label' => 'Keputusan', 'hint' => 'Disetujui atau ditolak', 'icon' => '✓'],
+            ] as $value => $item)
+                <a class="finance-shortcut {{ $filter === $value ? 'active' : '' }}" href="{{ route('notifications.index', ['filter' => $value === 'all' ? null : $value]) }}">
+                    <span aria-hidden="true">{{ $item['icon'] }}</span>
+                    <span><strong>{{ $item['label'] }}</strong><small>{{ $item['hint'] }}</small></span>
+                    <span class="finance-shortcut-count">{{ number_format($notificationCounts[$value], 0, ',', '.') }}</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+
     <section class="notification-list" aria-label="Daftar notifikasi">
         @forelse ($notifications as $notification)
             @php

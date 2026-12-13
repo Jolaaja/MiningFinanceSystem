@@ -14,6 +14,55 @@
         </div>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara memakai Pengajuan Dana & LPJ</strong>
+                <small>Ikuti status dari pengajuan, pencairan, sampai pertanggungjawaban.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Periksa pengajuan</strong><small>Pastikan tujuan, jumlah, kategori, dan rekening pencairan sudah lengkap.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Cairkan dana</strong><small>Setelah disetujui, catat tanggal, metode, referensi, dan bukti pencairan.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Verifikasi LPJ</strong><small>Cocokkan nota, pemakaian, sisa dana, dan bukti pengembalian sebelum menutup.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="fund-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="fund-shortcuts-heading">Shortcut pengajuan dana</h3>
+                <p class="muted">Buka status yang paling perlu ditindaklanjuti.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid finance-shortcut-grid-wide">
+            @foreach ([
+                'all' => ['label' => 'Semua', 'hint' => 'Seluruh pengajuan dana', 'icon' => 'ALL'],
+                'pending' => ['label' => 'Menunggu persetujuan', 'hint' => 'Belum ditinjau Keuangan', 'icon' => '◷'],
+                'approved' => ['label' => 'Siap dicairkan', 'hint' => 'Disetujui, belum dicairkan', 'icon' => '✓'],
+                'disbursed' => ['label' => 'Menunggu LPJ', 'hint' => 'Dana sudah dicairkan', 'icon' => 'RP'],
+                'settlement_submitted' => ['label' => 'Menunggu verifikasi', 'hint' => 'LPJ sudah dikirim', 'icon' => 'LPJ'],
+                'settled' => ['label' => 'Selesai', 'hint' => 'LPJ sudah diverifikasi', 'icon' => '✓$'],
+            ] as $shortcut => $item)
+                <a class="finance-shortcut {{ ($filters['shortcut'] ?? null) === $shortcut || ($shortcut === 'all' && ! isset($filters['shortcut'])) ? 'active' : '' }}" href="{{ route('fund-requests.index', ['shortcut' => $shortcut === 'all' ? null : $shortcut, 'q' => $filters['q'] ?? null, 'lpj_month' => $filters['lpj_month'] ?? null]) }}">
+                    <span aria-hidden="true">{{ $item['icon'] }}</span>
+                    <span><strong>{{ $item['label'] }}</strong><small>{{ $item['hint'] }}</small></span>
+                    <span class="finance-shortcut-count">{{ number_format($shortcutCounts[$shortcut], 0, ',', '.') }}</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+
     <section class="panel">
         <form method="GET" action="{{ route('fund-requests.index') }}" class="filter-row" role="search" aria-label="Cari dan saring pengajuan pengeluaran">
             <div class="field filter-search">
@@ -22,6 +71,9 @@
             </div>
             @if (($filters['lpj_month'] ?? '') !== '')
                 <input type="hidden" name="lpj_month" value="{{ $filters['lpj_month'] }}">
+            @endif
+            @if (($filters['shortcut'] ?? '') !== '')
+                <input type="hidden" name="shortcut" value="{{ $filters['shortcut'] }}">
             @endif
             <div class="field">
                 <label for="fund-request-status">Status</label>

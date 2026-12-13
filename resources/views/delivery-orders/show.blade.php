@@ -10,6 +10,68 @@
             <h2>{{ $order->customer_name }}</h2>
             <p class="muted">{{ $order->material_name }} · {{ $order->order_date->translatedFormat('d M Y') }}@if ($order->destination) · {{ $order->destination }}@endif</p>
         </div>
+
+        <details class="panel finance-feature-guide" open>
+            <summary class="finance-guide-summary">
+                <span>
+                    <strong>Cara membaca rincian pesanan</strong>
+                    <small>Pisahkan jumlah pesanan, pendapatan disetujui, uang diterima, dan sisa piutang.</small>
+                </span>
+                <span aria-hidden="true">⌄</span>
+            </summary>
+            <div class="finance-guide-steps">
+                <div>
+                    <span>1</span>
+                    <p><strong>Periksa DP dan jumlah</strong><small>Bandingkan target DP, uang diterima, dan sisa pesanan.</small></p>
+                </div>
+                <div>
+                    <span>2</span>
+                    <p><strong>Periksa perjalanan</strong><small>Cocokkan muat, bongkar, status, dan pendapatan terverifikasi.</small></p>
+                </div>
+                <div>
+                    <span>3</span>
+                    <p><strong>Lanjutkan tindakan</strong><small>Catat perjalanan atau pembayaran sesuai peran dan status pesanan.</small></p>
+                </div>
+            </div>
+        </details>
+
+        <section class="panel finance-shortcuts" aria-labelledby="order-detail-shortcuts-heading">
+            <div class="panel-heading">
+                <div>
+                    <h3 id="order-detail-shortcuts-heading">Shortcut pesanan</h3>
+                    <p class="muted">Loncat ke tindakan yang relevan pada pesanan ini.</p>
+                </div>
+            </div>
+            <div class="finance-shortcut-grid">
+                @if ($remainingQuantity > 0 && $canStartDelivery)
+                    @can('submit-deliveries')
+                        <a class="finance-shortcut" href="{{ route('deliveries.create', ['delivery_order_id' => $order->id]) }}">
+                            <span aria-hidden="true">MB</span>
+                            <span><strong>Catat perjalanan</strong><small>Mulai muat-bongkar untuk pesanan ini</small></span>
+                            <span aria-hidden="true">›</span>
+                        </a>
+                    @endcan
+                @endif
+                @if ($canRecordPayments && $outstandingAmount > 0)
+                    <div id="payment-entry"></div>
+                    <a class="finance-shortcut" href="#payment-entry">
+                        <span aria-hidden="true">RP</span>
+                        <span><strong>Catat pembayaran</strong><small>Masuk ke form penerimaan uang</small></span>
+                        <span aria-hidden="true">›</span>
+                    </a>
+                @endif
+                <a class="finance-shortcut" href="{{ route('deliveries.index', ['q' => $order->customer_name]) }}">
+                    <span aria-hidden="true">MJ</span>
+                    <span><strong>Lihat perjalanan</strong><small>Cari catatan pelanggan ini</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+                <a class="finance-shortcut" href="{{ route('delivery-orders.index') }}">
+                    <span aria-hidden="true">PS</span>
+                    <span><strong>Daftar pesanan</strong><small>Kembali ke semua pesanan</small></span>
+                    <span aria-hidden="true">›</span>
+                </a>
+            </div>
+        </section>
         <div class="action-row">
             <a class="button button-secondary" href="{{ route('delivery-orders.index') }}">← Semua pesanan</a>
             @if ($remainingQuantity > 0 && $canStartDelivery)

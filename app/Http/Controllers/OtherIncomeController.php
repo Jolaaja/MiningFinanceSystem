@@ -45,6 +45,11 @@ class OtherIncomeController extends Controller
         ]);
         $search = trim($filters['q'] ?? '');
         $filters['q'] = $search;
+        $baseQuery = OtherIncome::query()
+            ->when(
+                $user->role !== 'finance',
+                fn (Builder $query) => $query->where('submitted_by', $user->id),
+            );
 
         $incomes = OtherIncome::query()
             ->when(
@@ -96,6 +101,12 @@ class OtherIncomeController extends Controller
             'canReview' => $user->role === 'finance',
             'canSubmit' => $user->role === 'operator',
             'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
+            'statusCounts' => [
+                'all' => (clone $baseQuery)->count(),
+                'pending' => (clone $baseQuery)->where('status', OtherIncome::STATUS_PENDING)->count(),
+                'approved' => (clone $baseQuery)->where('status', OtherIncome::STATUS_APPROVED)->count(),
+                'rejected' => (clone $baseQuery)->where('status', OtherIncome::STATUS_REJECTED)->count(),
+            ],
         ]);
     }
 

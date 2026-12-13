@@ -4,23 +4,52 @@ namespace App\Http\Controllers;
 
 use App\Models\Employee;
 use App\Services\AuditTrail;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class EmployeeController extends Controller
 {
     public function __construct(private AuditTrail $auditTrail) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(['all', 'active', 'inactive'])],
+        ]);
+        $search = trim($filters['q'] ?? '');
+        $status = $filters['status'] ?? 'all';
+
         return view('employees.index', [
             'employees' => Employee::query()
                 ->withCount('payrolls')
+                ->when($search !== '', fn (Builder $query) => $query
+                    ->where(fn (Builder $searchQuery) => $searchQuery
+                        ->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('position', 'like', '%'.$search.'%')))
+                ->when(
+                    $status === 'active',
+                    fn (Builder $query) => $query->where('is_active', true),
+                )
+                ->when(
+                    $status === 'inactive',
+                    fn (Builder $query) => $query->where('is_active', false),
+                )
                 ->orderByDesc('is_active')
                 ->orderBy('name')
-                ->paginate(30),
+                ->paginate(30)
+                ->withQueryString(),
+            'filters' => $filters,
+            'statusCounts' => [
+                'all' => Employee::query()->count(),
+                'active' => Employee::query()->where('is_active', true)->count(),
+                'inactive' => Employee::query()->where('is_active', false)->count(),
+            ],
+            'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
         ]);
     }
 

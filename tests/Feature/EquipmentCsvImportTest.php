@@ -30,6 +30,8 @@ class EquipmentCsvImportTest extends TestCase
 
         $previewResponse->assertOk()
             ->assertSee('Dump Truck, Unit 1')
+            ->assertSeeText('Cara memeriksa pratinjau import')
+            ->assertSeeText('Shortcut import unit')
             ->assertSee('Siap diimpor');
         $previewResponse->assertSessionHas('equipment_import_preview');
         $this->assertDatabaseCount('equipment', 0);

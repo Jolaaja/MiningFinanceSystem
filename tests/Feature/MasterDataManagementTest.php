@@ -73,6 +73,74 @@ class MasterDataManagementTest extends TestCase
         $this->assertFalse($logs[1]->changes['is_active']['new']);
     }
 
+    public function test_manager_vehicle_and_equipment_indexes_guide_and_filter_by_status(): void
+    {
+        $manager = User::factory()->create(['role' => 'operator']);
+        Vehicle::factory()->create(['is_active' => true, 'plate_number' => 'KT 1111 AA']);
+        Vehicle::factory()->create(['is_active' => false, 'plate_number' => 'KT 2222 BB']);
+        Equipment::factory()->create(['is_active' => true, 'uses_hour_meter' => true, 'code' => 'DT-11']);
+        Equipment::factory()->create(['is_active' => false, 'uses_hour_meter' => false, 'code' => 'EX-22']);
+
+        $this->actingAs($manager)
+            ->get(route('vehicles.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Master Kendaraan')
+            ->assertSeeText('Shortcut kendaraan')
+            ->assertViewHas('statusCounts', [
+                'all' => 2,
+                'active' => 1,
+                'inactive' => 1,
+            ]);
+
+        $this->get(route('vehicles.index', ['status' => 'inactive']))
+            ->assertOk()
+            ->assertViewHas('vehicles', fn ($vehicles): bool => $vehicles->total() === 1);
+
+        $this->actingAs($manager)
+            ->get(route('equipment.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Master Unit')
+            ->assertSeeText('Shortcut unit')
+            ->assertViewHas('statusCounts', [
+                'all' => 2,
+                'active' => 1,
+                'inactive' => 1,
+                'meter' => 1,
+            ]);
+
+        $this->get(route('equipment.index', ['status' => 'meter']))
+            ->assertOk()
+            ->assertViewHas('equipment', fn ($equipment): bool => $equipment->total() === 1);
+
+        $this->get(route('equipment.index', ['status' => 'invalid']))
+            ->assertSessionHasErrors('status');
+    }
+
+    public function test_category_index_guides_and_filters_by_status(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        ExpenseCategory::factory()->create(['name' => 'BBM Aktif', 'is_active' => true]);
+        ExpenseCategory::factory()->create(['name' => 'Sewa Nonaktif', 'is_active' => false]);
+
+        $this->actingAs($finance)
+            ->get(route('expense-categories.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Kategori Biaya')
+            ->assertSeeText('Shortcut kategori')
+            ->assertViewHas('statusCounts', [
+                'all' => 4,
+                'active' => 3,
+                'inactive' => 1,
+            ]);
+
+        $this->get(route('expense-categories.index', ['status' => 'inactive']))
+            ->assertOk()
+            ->assertViewHas('categories', fn ($categories): bool => $categories->total() === 1);
+
+        $this->get(route('expense-categories.index', ['status' => 'invalid']))
+            ->assertSessionHasErrors('status');
+    }
+
     public function test_manager_can_update_and_deactivate_equipment_without_losing_history(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);

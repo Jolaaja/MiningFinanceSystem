@@ -8,6 +8,56 @@
         <p class="muted">Masukkan jumlah, tarif, dan persentase DP sesuai kesepakatan pelanggan. DP harus tercatat sebelum perjalanan pertama dimulai.</p>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara membuat pesanan pelanggan</strong>
+                <small>Lengkapi kesepakatan, DP, satuan, dan dasar penghitungan pendapatan.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Isi pelanggan dan material</strong><small>Tentukan nama pelanggan, jenis material, tujuan, dan tanggal pesanan.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Tetapkan jumlah dan tarif</strong><small>Pilih ton, meter kubik, atau ritase sesuai kesepakatan.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Tentukan DP dan dasar tagihan</strong><small>Keuangan mencatat penerimaan; pendapatan diperbarui setelah verifikasi.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="order-create-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="order-create-shortcuts-heading">Shortcut pesanan</h3>
+                <p class="muted">Buka data pendukung sebelum menyimpan pesanan.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            <a class="finance-shortcut" href="{{ route('delivery-orders.index') }}">
+                <span aria-hidden="true">PS</span>
+                <span><strong>Daftar pesanan</strong><small>Lihat pesanan dan status DP</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('vehicles.index') }}">
+                <span aria-hidden="true">KD</span>
+                <span><strong>Data kendaraan</strong><small>Periksa kendaraan yang tersedia</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('deliveries.index') }}">
+                <span aria-hidden="true">MB</span>
+                <span><strong>Daftar perjalanan</strong><small>Lihat perjalanan yang sudah berjalan</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+        </div>
+    </section>
+
     <section class="panel form-panel">
         <form method="POST" action="{{ route('delivery-orders.store') }}" class="form-stack">
             @csrf

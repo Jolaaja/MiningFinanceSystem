@@ -19,6 +19,56 @@
             @endif
         </p>
     </div>
+
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara mencatat aktivitas alat</strong>
+                <small>Pilih unit, catat jam meter bila diminta, lalu jelaskan kegiatan.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Pilih unit aktif</strong><small>Pastikan unit dan hour meter sesuai kondisi alat.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Mulai shift</strong><small>Tanggal dan jam mulai dicatat otomatis oleh server.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Selesaikan dan unggah bukti</strong><small>Catat jam selesai, hour meter akhir, dan foto dokumentasi.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="worklog-create-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="worklog-create-shortcuts-heading">Shortcut aktivitas</h3>
+                <p class="muted">Buka data pendukung atau lanjutkan aktivitas yang sedang berjalan.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            <a class="finance-shortcut" href="{{ route('equipment.index') }}">
+                <span aria-hidden="true">UN</span>
+                <span><strong>Data unit</strong><small>Periksa unit dan hour meter</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('work-logs.index', ['status' => 'in_progress']) }}">
+                <span aria-hidden="true">⏱</span>
+                <span><strong>Shift berjalan</strong><small>Lanjutkan aktivitas yang belum selesai</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('work-logs.index') }}">
+                <span aria-hidden="true">AA</span>
+                <span><strong>Riwayat aktivitas</strong><small>Lihat semua catatan alat</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+        </div>
+    </section>
     @if ($resubmission)
         <div class="alert alert-info" role="status">
             <strong>Alasan penolakan sebelumnya</strong>

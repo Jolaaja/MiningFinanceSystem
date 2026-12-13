@@ -8,6 +8,56 @@
         <p class="muted">Catat pesanan, kendaraan terdaftar, sopir, dan bukti keberangkatan. Setelah muatan diterima, unggah foto tiba dan serah-terima sekaligus dari satu formulir.</p>
     </div>
 
+    <details class="panel finance-feature-guide" open>
+        <summary class="finance-guide-summary">
+            <span>
+                <strong>Cara mencatat muat-bongkar</strong>
+                <small>Ikuti tiga tahap agar foto dan jumlah perjalanan tersimpan lengkap.</small>
+            </span>
+            <span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="finance-guide-steps">
+            <div>
+                <span>1</span>
+                <p><strong>Pilih pesanan dan kendaraan</strong><small>Pastikan DP pesanan sudah terpenuhi sebelum perjalanan dimulai.</small></p>
+            </div>
+            <div>
+                <span>2</span>
+                <p><strong>Ambil foto berangkat</strong><small>Kirim foto tiket/surat jalan dan muatan langsung dari kamera.</small></p>
+            </div>
+            <div>
+                <span>3</span>
+                <p><strong>Lengkapi saat tiba</strong><small>Setelah bongkar, kirim foto tiba dan serah-terima untuk verifikasi.</small></p>
+            </div>
+        </div>
+    </details>
+
+    <section class="panel finance-shortcuts" aria-labelledby="delivery-create-shortcuts-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="delivery-create-shortcuts-heading">Shortcut perjalanan</h3>
+                <p class="muted">Buka data pendukung sebelum atau sesudah mencatat perjalanan.</p>
+            </div>
+        </div>
+        <div class="finance-shortcut-grid">
+            <a class="finance-shortcut" href="{{ route('delivery-orders.index') }}">
+                <span aria-hidden="true">PS</span>
+                <span><strong>Pesanan customer</strong><small>Periksa DP dan sisa pesanan</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('vehicles.index') }}">
+                <span aria-hidden="true">KD</span>
+                <span><strong>Data kendaraan</strong><small>Pastikan kendaraan aktif terdaftar</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+            <a class="finance-shortcut" href="{{ route('deliveries.index') }}">
+                <span aria-hidden="true">MB</span>
+                <span><strong>Daftar perjalanan</strong><small>Lihat status dan catatan sebelumnya</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
+        </div>
+    </section>
+
     @if ($orders->isEmpty())
         <div class="panel empty-state">
             <span>▤</span>
