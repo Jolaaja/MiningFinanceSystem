@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CustomerInvoicePayment;
 use App\Models\DeliveryOrderPayment;
 use App\Models\Expense;
 use App\Models\FundRequest;
@@ -82,6 +83,7 @@ class LedgerController extends Controller
         $validated = $request->validate([
             'transaction_type' => ['required', Rule::in([
                 LedgerEntryService::TYPE_CUSTOMER_PAYMENT,
+                LedgerEntryService::TYPE_MANUAL_INVOICE_PAYMENT,
                 LedgerEntryService::TYPE_OTHER_INCOME,
                 LedgerEntryService::TYPE_FUND_RETURN,
                 LedgerEntryService::TYPE_EXPENSE_PAYMENT,
@@ -184,6 +186,7 @@ class LedgerController extends Controller
     {
         return match ($transactionType) {
             LedgerEntryService::TYPE_CUSTOMER_PAYMENT => DeliveryOrderPayment::query()->find($transactionId),
+            LedgerEntryService::TYPE_MANUAL_INVOICE_PAYMENT => CustomerInvoicePayment::query()->find($transactionId),
             LedgerEntryService::TYPE_OTHER_INCOME => OtherIncome::query()
                 ->where('status', OtherIncome::STATUS_APPROVED)
                 ->find($transactionId),

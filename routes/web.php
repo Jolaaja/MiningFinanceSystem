@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\CustomerInvoiceController;
 use App\Http\Controllers\CustomerInvoicePaymentAllocationController;
+use App\Http\Controllers\CustomerInvoicePaymentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\DeliveryOrderController;
@@ -74,6 +75,10 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         Route::get('/invoice-pelanggan', [CustomerInvoiceController::class, 'index'])->name('customer-invoices.index');
         Route::get('/invoice-pelanggan/baru', [CustomerInvoiceController::class, 'create'])->name('customer-invoices.create');
         Route::post('/invoice-pelanggan', [CustomerInvoiceController::class, 'store'])->name('customer-invoices.store');
+        Route::post('/invoice-pelanggan/{customerInvoice}/pembayaran', [CustomerInvoicePaymentController::class, 'store'])
+            ->name('customer-invoices.payments.store');
+        Route::get('/invoice-pelanggan/{customerInvoice}/pembayaran/{payment}/bukti', [CustomerInvoicePaymentController::class, 'evidence'])
+            ->name('customer-invoices.payments.evidence');
         Route::put('/invoice-pelanggan/{customerInvoice}/alokasi-pembayaran/{payment}', [CustomerInvoicePaymentAllocationController::class, 'update'])
             ->name('customer-invoices.allocations.update');
         Route::get('/invoice-pelanggan/{customerInvoice}', [CustomerInvoiceController::class, 'show'])

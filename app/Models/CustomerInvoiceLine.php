@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'customer_invoice_id',
     'delivery_id',
+    'description',
     'delivery_date',
     'vehicle_plate',
     'driver_name',

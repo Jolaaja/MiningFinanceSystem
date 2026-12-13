@@ -3,12 +3,17 @@
 namespace Tests\Feature;
 
 use App\Models\CustomerInvoice;
+use App\Models\CustomerInvoicePayment;
 use App\Models\CustomerInvoicePaymentAllocation;
 use App\Models\Delivery;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderPayment;
 use App\Models\User;
+use App\Services\LedgerEntryService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CustomerInvoiceWorkflowTest extends TestCase
@@ -119,11 +124,16 @@ class CustomerInvoiceWorkflowTest extends TestCase
             ->assertSee('data-invoice-preview', false)
             ->assertSee('data-invoice-preview-lines', false)
             ->assertSee('data-delivery-amount="2500000"', false)
-            ->assertSee('data-delivery-amount="1000000"', false);
+            ->assertSee('data-delivery-amount="1000000"', false)
+            ->assertSee('name="paper_size"', false)
+            ->assertSee('name="recipient_label"', false)
+            ->assertSee('data-invoice-preview-recipient-label', false);
 
         $this->post(route('customer-invoices.store'), [
             'delivery_order_id' => $order->id,
             'invoice_date' => today()->toDateString(),
+            'paper_size' => 'letter',
+            'recipient_label' => 'bill_to',
             'delivery_ids' => [$firstDelivery->id, $secondDelivery->id],
         ])->assertRedirect();
 
@@ -131,6 +141,8 @@ class CustomerInvoiceWorkflowTest extends TestCase
         $this->assertDatabaseHas('customer_invoices', [
             'id' => $invoice->id,
             'delivery_order_id' => $order->id,
+            'paper_size' => 'letter',
+            'recipient_label' => 'bill_to',
             'created_by' => $finance->id,
         ]);
         $this->assertDatabaseCount('customer_invoice_lines', 2);
@@ -157,7 +169,309 @@ class CustomerInvoiceWorkflowTest extends TestCase
             ->assertSeeText('12,50 ton')
             ->assertSeeText('SJ-INV-001')
             ->assertSeeText('Rp 3.500.000')
+            ->assertSeeText('Bill To')
+            ->assertSeeText('Ukuran cetak: Letter')
+            ->assertSee('size: Letter portrait', false)
+            ->assertSee('data-paper-size="letter"', false)
             ->assertSee('data-invoice-print', false);
+    }
+
+    public function test_finance_can_create_a_manual_invoice_without_a_delivery_order(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $response = $this->actingAs($finance)
+            ->get(route('customer-invoices.create', ['source' => 'manual']))
+            ->assertOk();
+
+        $response
+            ->assertSeeText('Manual / lainnya')
+            ->assertSee('data-manual-invoice-form', false)
+            ->assertSee('data-manual-invoice-row-template', false)
+            ->assertSee('manual-invoice-editor-layout', false)
+            ->assertSeeText('LIVE PREVIEW')
+            ->assertSee('data-manual-preview-lines', false)
+            ->assertSee('data-manual-invoice-paper', false)
+            ->assertSee('data-invoice-print', false)
+            ->assertSeeText('Cetak / Simpan PDF')
+            ->assertSee('A5 · 148', false)
+            ->assertSee('name="recipient_label"', false)
+            ->assertSee('data-manual-preview-recipient-label', false)
+            ->assertSee('value="tagihan_untuk" selected', false)
+            ->assertSee('name="customer_email"', false)
+            ->assertSee('name="customer_phone"', false)
+            ->assertSee('name="customer_reference"', false)
+            ->assertSee('name="payment_terms"', false)
+            ->assertSee('name="notes"', false);
+
+        $document = new \DOMDocument;
+        $previousLibxmlErrorSetting = libxml_use_internal_errors(true);
+        $document->loadHTML($response->getContent());
+        libxml_clear_errors();
+        libxml_use_internal_errors($previousLibxmlErrorSetting);
+        $xpath = new \DOMXPath($document);
+
+        $this->assertSame(1, $xpath->query(
+            '//*[@data-manual-invoice-form]//*[contains(concat(" ", normalize-space(@class), " "), " manual-invoice-editor-fields ") and .//*[contains(concat(" ", normalize-space(@class), " "), " manual-invoice-items ")] and .//*[contains(concat(" ", normalize-space(@class), " "), " manual-invoice-notes ")]]'
+        )->length);
+
+        $this->post(route('customer-invoices.store'), [
+            'source' => 'manual',
+            'invoice_date' => today()->toDateString(),
+            'due_date' => today()->addDays(14)->toDateString(),
+            'paper_size' => 'a5',
+            'recipient_label' => 'kepada_yth',
+            'customer_name' => 'PT Jasa Tambang',
+            'customer_address' => 'Jalan Tambang 12',
+            'customer_email' => 'tagihan@jasatambang.test',
+            'customer_phone' => '+62 812 3456 7890',
+            'customer_reference' => 'PO-INV-2026-01',
+            'payment_terms' => 'Pembayaran 14 hari setelah invoice diterbitkan.',
+            'notes' => 'Mohon cantumkan nomor invoice saat transfer.',
+            'items' => [
+                [
+                    'description' => 'Sewa excavator',
+                    'quantity' => '2.50',
+                    'unit' => 'jam',
+                    'unit_price' => 1500000,
+                ],
+                [
+                    'description' => 'Mobilisasi alat',
+                    'quantity' => '1',
+                    'unit' => 'kali',
+                    'unit_price' => 2500000,
+                ],
+            ],
+        ])->assertRedirect();
+
+        $invoice = CustomerInvoice::query()->sole();
+        $this->assertDatabaseHas('customer_invoices', [
+            'id' => $invoice->id,
+            'delivery_order_id' => null,
+            'customer_name' => 'PT Jasa Tambang',
+            'customer_address' => 'Jalan Tambang 12',
+            'customer_email' => 'tagihan@jasatambang.test',
+            'customer_phone' => '+62 812 3456 7890',
+            'customer_reference' => 'PO-INV-2026-01',
+            'payment_terms' => 'Pembayaran 14 hari setelah invoice diterbitkan.',
+            'notes' => 'Mohon cantumkan nomor invoice saat transfer.',
+            'paper_size' => 'a5',
+            'recipient_label' => 'kepada_yth',
+            'created_by' => $finance->id,
+        ]);
+        $this->assertSame(today()->addDays(14)->toDateString(), $invoice->fresh()->due_date->toDateString());
+        $this->get(route('customer-invoices.show', $invoice))
+            ->assertOk()
+            ->assertSeeText('Kepada Yth.');
+        $this->assertDatabaseHas('customer_invoice_lines', [
+            'customer_invoice_id' => $invoice->id,
+            'delivery_id' => null,
+            'description' => 'Sewa excavator',
+            'billable_quantity' => '2.50',
+            'quantity_unit' => 'jam',
+            'unit_price' => 1500000,
+            'amount' => 3750000,
+        ]);
+        $this->assertDatabaseHas('customer_invoice_lines', [
+            'customer_invoice_id' => $invoice->id,
+            'description' => 'Mobilisasi alat',
+            'amount' => 2500000,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'customer_invoice.created',
+            'auditable_type' => CustomerInvoice::class,
+            'auditable_id' => $invoice->id,
+        ]);
+
+        $this->get(route('customer-invoices.show', $invoice))
+            ->assertOk()
+            ->assertSeeText('PT Jasa Tambang')
+            ->assertSeeText('Manual / lainnya')
+            ->assertSeeText('Sewa excavator')
+            ->assertSeeText('Mobilisasi alat')
+            ->assertSeeText('Rp 6.250.000')
+            ->assertSeeText('Jatuh tempo')
+            ->assertSeeText('tagihan@jasatambang.test')
+            ->assertSeeText('+62 812 3456 7890')
+            ->assertSeeText('PO-INV-2026-01')
+            ->assertSeeText('Pembayaran 14 hari setelah invoice diterbitkan.')
+            ->assertSeeText('Mohon cantumkan nomor invoice saat transfer.')
+            ->assertSeeText('Ukuran cetak: A5')
+            ->assertSee('size: A5 portrait', false)
+            ->assertSee('data-paper-size="a5"', false);
+
+        $this->get(route('customer-invoices.index', ['q' => 'PT Jasa Tambang']))
+            ->assertOk()
+            ->assertSeeText('PT Jasa Tambang')
+            ->assertSeeText('Invoice manual')
+            ->assertSeeText('Rp 6.250.000');
+    }
+
+    public function test_manual_invoice_requires_a_customer_and_at_least_one_line_item(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->from(route('customer-invoices.create', ['source' => 'manual']))
+            ->post(route('customer-invoices.store'), [
+                'source' => 'manual',
+                'invoice_date' => today()->toDateString(),
+                'items' => [],
+            ])
+            ->assertRedirect(route('customer-invoices.create', ['source' => 'manual']))
+            ->assertSessionHasErrors([
+                'customer_name' => 'Nama pelanggan wajib diisi.',
+                'items' => 'Tambahkan setidaknya satu rincian barang atau jasa.',
+            ]);
+
+        $this->assertDatabaseCount('customer_invoices', 0);
+    }
+
+    public function test_manual_invoice_rejects_an_unsupported_paper_size(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->from(route('customer-invoices.create', ['source' => 'manual']))
+            ->post(route('customer-invoices.store'), [
+                'source' => 'manual',
+                'invoice_date' => today()->toDateString(),
+                'paper_size' => 'thermal',
+                'customer_name' => 'PT Ukuran Salah',
+                'items' => [
+                    [
+                        'description' => 'Sewa alat',
+                        'quantity' => '1',
+                        'unit_price' => 100000,
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('customer-invoices.create', ['source' => 'manual']))
+            ->assertSessionHasErrors('paper_size');
+
+        $this->assertDatabaseCount('customer_invoices', 0);
+    }
+
+    public function test_manual_invoice_rejects_an_unsupported_recipient_label(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->post(route('customer-invoices.store'), [
+                'source' => 'manual',
+                'invoice_date' => today()->toDateString(),
+                'recipient_label' => 'arbitrary text',
+                'customer_name' => 'PT Label Tidak Valid',
+                'items' => [
+                    [
+                        'description' => 'Jasa angkut',
+                        'quantity' => '1',
+                        'unit_price' => 100000,
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('recipient_label');
+
+        $this->assertDatabaseCount('customer_invoices', 0);
+    }
+
+    public function test_finance_can_record_manual_invoice_payment_and_it_is_counted_in_the_ledger(): void
+    {
+        Storage::fake('local');
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $invoice = $this->createManualInvoice($finance, [
+            'customer_name' => 'PT Pembayar Manual',
+        ]);
+
+        $this->actingAs($finance)
+            ->post(route('customer-invoices.payments.store', $invoice), [
+                'payment_date' => today()->toDateString(),
+                'amount' => 500000,
+                'payment_method' => 'transfer',
+                'payment_reference' => 'TRF-INV-01',
+                'payment_evidence' => UploadedFile::fake()->image('bukti-invoice.jpg'),
+            ])
+            ->assertRedirect(route('customer-invoices.show', $invoice))
+            ->assertSessionHas('success', 'Pembayaran invoice berhasil dicatat.');
+
+        $payment = CustomerInvoicePayment::query()->sole();
+        $this->assertDatabaseHas('customer_invoice_payments', [
+            'id' => $payment->id,
+            'customer_invoice_id' => $invoice->id,
+            'amount' => 500000,
+            'payment_method' => 'transfer',
+            'payment_reference' => 'TRF-INV-01',
+            'recorded_by' => $finance->id,
+        ]);
+        $this->assertTrue(Storage::disk('local')->exists($payment->payment_evidence_path));
+        $this->assertSame(500000, $invoice->fresh()->amountPaid());
+        $this->assertSame('Dibayar sebagian', $invoice->fresh()->paymentStatus());
+
+        $ledgerEntry = app(LedgerEntryService::class)
+            ->entriesForPeriod(
+                CarbonImmutable::parse(today()->toDateString()),
+                CarbonImmutable::parse(today()->toDateString()),
+            )
+            ->sole();
+        $this->assertSame(LedgerEntryService::TYPE_MANUAL_INVOICE_PAYMENT, $ledgerEntry['transaction_type']);
+        $this->assertSame(500000, $ledgerEntry['amount']);
+        $this->assertSame('PT Pembayar Manual', $ledgerEntry['party']);
+
+        $this->post(route('reports.ledger.reconcile'), [
+            'transaction_type' => LedgerEntryService::TYPE_MANUAL_INVOICE_PAYMENT,
+            'transaction_id' => $payment->id,
+            'note' => 'Cocok dengan rekening koran',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('ledger_reconciliations', [
+            'transaction_type' => LedgerEntryService::TYPE_MANUAL_INVOICE_PAYMENT,
+            'transaction_id' => $payment->id,
+            'note' => 'Cocok dengan rekening koran',
+            'reconciled_by' => $finance->id,
+        ]);
+
+        $this->get(route('customer-invoices.show', $invoice))
+            ->assertOk()
+            ->assertSeeText('Catat pembayaran invoice')
+            ->assertSeeText('PT Pembayar Manual')
+            ->assertSeeText('Rp 500.000')
+            ->assertSeeText('TRF-INV-01')
+            ->assertSee(route('customer-invoices.payments.evidence', [$invoice, $payment]));
+
+        $this->get(route('customer-invoices.payments.evidence', [$invoice, $payment]))
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $otherInvoice = $this->createManualInvoice($finance);
+        $this->get(route('customer-invoices.payments.evidence', [$otherInvoice, $payment]))
+            ->assertNotFound();
+
+        $this->get(route('customer-invoices.index', ['status' => 'partial']))
+            ->assertOk()
+            ->assertSeeText('PT Pembayar Manual');
+    }
+
+    public function test_manual_invoice_payment_cannot_exceed_the_outstanding_balance(): void
+    {
+        Storage::fake('local');
+        $finance = User::factory()->create(['role' => 'finance']);
+        $invoice = $this->createManualInvoice($finance);
+
+        $this->actingAs($finance)
+            ->from(route('customer-invoices.show', $invoice))
+            ->post(route('customer-invoices.payments.store', $invoice), [
+                'payment_date' => today()->toDateString(),
+                'amount' => 1500001,
+                'payment_method' => 'cash',
+                'payment_evidence' => UploadedFile::fake()->image('bukti-lebih.jpg'),
+            ])
+            ->assertRedirect(route('customer-invoices.show', $invoice))
+            ->assertSessionHasErrors([
+                'amount' => 'Pembayaran melebihi sisa piutang invoice.',
+            ]);
+
+        $this->assertDatabaseCount('customer_invoice_payments', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles('customer-invoice-payments/'.$invoice->id));
     }
 
     public function test_a_completed_delivery_cannot_be_invoiced_twice(): void
@@ -245,6 +559,7 @@ class CustomerInvoiceWorkflowTest extends TestCase
     {
         $manager = User::factory()->create(['role' => 'operator']);
         $director = User::factory()->create(['role' => 'owner']);
+        $invoice = CustomerInvoice::factory()->create();
 
         foreach ([$manager, $director] as $user) {
             $this->actingAs($user)
@@ -252,6 +567,9 @@ class CustomerInvoiceWorkflowTest extends TestCase
                 ->assertForbidden();
 
             $this->get(route('customer-invoices.create'))
+                ->assertForbidden();
+
+            $this->post(route('customer-invoices.payments.store', $invoice))
                 ->assertForbidden();
         }
     }
@@ -488,6 +806,32 @@ class CustomerInvoiceWorkflowTest extends TestCase
             'unit_price' => $delivery->unit_price,
             'amount' => $delivery->revenue_amount,
             'ticket_reference' => $delivery->ticket_reference,
+        ]);
+
+        return $invoice;
+    }
+
+    private function createManualInvoice(User $creator, array $attributes = []): CustomerInvoice
+    {
+        $invoice = CustomerInvoice::factory()->create([
+            'delivery_order_id' => null,
+            'invoice_date' => today()->toDateString(),
+            'customer_name' => 'PT Invoice Manual',
+            'created_by' => $creator->id,
+            ...$attributes,
+        ]);
+
+        $invoice->lines()->create([
+            'delivery_id' => null,
+            'description' => 'Jasa perbaikan unit',
+            'delivery_date' => null,
+            'vehicle_plate' => null,
+            'driver_name' => null,
+            'billable_quantity' => '1.00',
+            'quantity_unit' => 'paket',
+            'unit_price' => 1500000,
+            'amount' => 1500000,
+            'ticket_reference' => null,
         ]);
 
         return $invoice;

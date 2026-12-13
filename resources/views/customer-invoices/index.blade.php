@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Terbitkan invoice dari satu atau beberapa perjalanan yang disetujui Keuangan dan belum pernah ditagihkan.</p>
+        <p class="muted">Terbitkan invoice dari perjalanan pesanan atau buat invoice manual untuk tagihan lainnya.</p>
         <a class="button button-primary" href="{{ route('customer-invoices.create') }}">＋ Buat invoice</a>
     </div>
 
@@ -13,18 +13,18 @@
         <summary class="finance-guide-summary">
             <span>
                 <strong>Cara memakai Pemasukan</strong>
-                <small>Ikuti tiga langkah untuk membuat invoice dan memeriksa pembayaran.</small>
+                <small>Buat invoice dari pesanan atau masukkan rincian tagihan lainnya secara manual.</small>
             </span>
             <span aria-hidden="true">⌄</span>
         </summary>
         <div class="finance-guide-steps">
             <div>
                 <span>1</span>
-                <p><strong>Pilih perjalanan disetujui</strong><small>Buka “Buat invoice” dan pilih pesanan yang memiliki perjalanan sudah diverifikasi.</small></p>
+                <p><strong>Pilih sumber invoice</strong><small>Gunakan pesanan untuk perjalanan, atau mode manual untuk tagihan lain.</small></p>
             </div>
             <div>
                 <span>2</span>
-                <p><strong>Pilih perjalanan belum ditagihkan</strong><small>Centang satu atau beberapa perjalanan yang belum pernah masuk invoice.</small></p>
+                <p><strong>Rinci barang / jasa</strong><small>Invoice manual menghitung total otomatis dari jumlah dan harga satuan.</small></p>
             </div>
             <div>
                 <span>3</span>
@@ -85,7 +85,7 @@
             <div class="empty-state">
                 <span>▤</span>
                 <strong>Belum ada invoice customer</strong>
-                <p>Invoice dapat dibuat setelah nilai pendapatan perjalanan pesanan disetujui Keuangan.</p>
+                <p>Buat invoice dari perjalanan yang disetujui Keuangan atau terbitkan invoice manual untuk tagihan lain.</p>
                 <a class="button button-primary" href="{{ route('customer-invoices.create') }}">Buat invoice pertama</a>
             </div>
         @else
@@ -94,8 +94,8 @@
                     <thead>
                         <tr>
                             <th>Nomor · tanggal</th>
-                            <th>Pelanggan · pesanan</th>
-                            <th>Jumlah perjalanan</th>
+                            <th>Pelanggan · sumber</th>
+                            <th>Jumlah rincian</th>
                             <th>Total invoice</th>
                             <th>Terbayar</th>
                             <th>Sisa piutang</th>
@@ -111,8 +111,12 @@
                                     <small>{{ $invoice->invoice_date->translatedFormat('d M Y') }}</small>
                                 </td>
                                 <td>
-                                    <strong>{{ $invoice->order->customer_name }}</strong>
-                                    <small>{{ $invoice->order->orderNumber() }}</small>
+                                    <strong>{{ $invoice->customer_name ?? $invoice->order?->customer_name ?? 'Pelanggan' }}</strong>
+                                    @if ($invoice->order)
+                                        <small>{{ $invoice->order->orderNumber() }}</small>
+                                    @else
+                                        <small>Invoice manual</small>
+                                    @endif
                                 </td>
                                 <td>{{ number_format($invoice->lines_count ?? 0, 0, ',', '.') }}</td>
                                 <td class="amount">Rp {{ number_format($invoice->totalAmount(), 0, ',', '.') }}</td>

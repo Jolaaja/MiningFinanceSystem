@@ -103,6 +103,7 @@ class DashboardController extends Controller
             ? CustomerInvoice::query()
                 ->withSum('lines', 'amount')
                 ->withSum('paymentAllocations', 'amount')
+                ->withSum('manualPayments', 'amount')
                 ->get()
                 ->filter(fn (CustomerInvoice $invoice): bool => $invoice->remainingAmount() > 0)
                 ->count()

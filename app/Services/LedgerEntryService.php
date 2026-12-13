@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\CustomerInvoicePayment;
 use App\Models\DeliveryOrderPayment;
 use App\Models\Expense;
 use App\Models\FundRequest;
@@ -14,6 +15,8 @@ use Illuminate\Support\Collection;
 class LedgerEntryService
 {
     public const TYPE_CUSTOMER_PAYMENT = 'customer_payment';
+
+    public const TYPE_MANUAL_INVOICE_PAYMENT = 'manual_invoice_payment';
 
     public const TYPE_OTHER_INCOME = 'other_income';
 
@@ -47,6 +50,28 @@ class LedgerEntryService
                     $payment->payment_method,
                     'Pembayaran pelanggan '.$payment->order->orderNumber(),
                     $payment->order->customer_name,
+                    $payment->payment_evidence_path,
+                    $payment->recorder?->name,
+                    $reconciliations,
+                ));
+            });
+
+        CustomerInvoicePayment::query()
+            ->whereDate('payment_date', '>=', $start->toDateString())
+            ->whereDate('payment_date', '<=', $end->toDateString())
+            ->with(['invoice.order', 'recorder'])
+            ->get()
+            ->each(function (CustomerInvoicePayment $payment) use ($entries, $reconciliations): void {
+                $invoice = $payment->invoice;
+                $entries->push($this->entry(
+                    self::TYPE_MANUAL_INVOICE_PAYMENT,
+                    $payment->id,
+                    $payment->payment_date,
+                    'incoming',
+                    (int) $payment->amount,
+                    $payment->payment_method,
+                    'Pembayaran invoice '.$invoice->invoiceNumber(),
+                    $invoice->customer_name ?? $invoice->order?->customer_name ?? 'Pelanggan',
                     $payment->payment_evidence_path,
                     $payment->recorder?->name,
                     $reconciliations,
@@ -169,6 +194,7 @@ class LedgerEntryService
     public function openingBalance(CarbonImmutable $start): int
     {
         $incoming = DeliveryOrderPayment::query()->where('payment_date', '<', $start->toDateString())->sum('amount')
+            + CustomerInvoicePayment::query()->where('payment_date', '<', $start->toDateString())->sum('amount')
             + OtherIncome::query()
                 ->where('status', OtherIncome::STATUS_APPROVED)
                 ->where('income_date', '<', $start->toDateString())

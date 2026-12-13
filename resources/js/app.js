@@ -118,6 +118,278 @@ if (fundRequestForm instanceof HTMLFormElement && fundRequestPreview instanceof 
     }
 }
 
+const manualInvoiceForm = document.querySelector('[data-manual-invoice-form]');
+
+if (manualInvoiceForm instanceof HTMLFormElement) {
+    const itemList = manualInvoiceForm.querySelector('[data-manual-invoice-items]');
+    const rowTemplate = manualInvoiceForm.querySelector('[data-manual-invoice-row-template]');
+    const preview = manualInvoiceForm.querySelector('[data-manual-invoice-preview]');
+
+    if (
+        itemList instanceof HTMLElement
+        && rowTemplate instanceof HTMLTemplateElement
+        && preview instanceof HTMLElement
+    ) {
+        const currencyFormatter = new Intl.NumberFormat('id-ID');
+        const quantityFormatter = new Intl.NumberFormat('id-ID', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2,
+        });
+        const previewCustomer = preview.querySelector('[data-manual-preview-customer]');
+        const previewAddress = preview.querySelector('[data-manual-preview-address]');
+        const previewAddressRow = preview.querySelector('[data-manual-preview-address-row]');
+        const previewEmailRow = preview.querySelector('[data-manual-preview-email-row]');
+        const previewEmail = preview.querySelector('[data-manual-preview-email]');
+        const previewPhoneRow = preview.querySelector('[data-manual-preview-phone-row]');
+        const previewPhone = preview.querySelector('[data-manual-preview-phone]');
+        const previewReferenceRow = preview.querySelector('[data-manual-preview-reference-row]');
+        const previewReference = preview.querySelector('[data-manual-preview-reference]');
+        const previewTermsRow = preview.querySelector('[data-manual-preview-terms-row]');
+        const previewTerms = preview.querySelector('[data-manual-preview-terms]');
+        const previewNotesRow = preview.querySelector('[data-manual-preview-notes-row]');
+        const previewNotes = preview.querySelector('[data-manual-preview-notes]');
+        const previewPaperSizeLabel = preview.querySelector('[data-manual-preview-paper-size-label]');
+        const previewRecipientLabel = preview.querySelector('[data-manual-preview-recipient-label]');
+        const previewInvoiceDate = preview.querySelector('[data-manual-preview-invoice-date]');
+        const previewDueDate = preview.querySelector('[data-manual-preview-due-date]');
+        const previewLines = preview.querySelector('[data-manual-preview-lines]');
+        const previewTotal = preview.querySelector('[data-manual-preview-total]');
+        const customerInput = manualInvoiceForm.querySelector('[name="customer_name"]');
+        const addressInput = manualInvoiceForm.querySelector('[name="customer_address"]');
+        const emailInput = manualInvoiceForm.querySelector('[name="customer_email"]');
+        const phoneInput = manualInvoiceForm.querySelector('[name="customer_phone"]');
+        const referenceInput = manualInvoiceForm.querySelector('[name="customer_reference"]');
+        const termsInput = manualInvoiceForm.querySelector('[name="payment_terms"]');
+        const notesInput = manualInvoiceForm.querySelector('[name="notes"]');
+        const invoiceDateInput = manualInvoiceForm.querySelector('[name="invoice_date"]');
+        const dueDateInput = manualInvoiceForm.querySelector('[name="due_date"]');
+        const paperSizeInput = manualInvoiceForm.querySelector('[name="paper_size"]');
+        const recipientLabelInput = manualInvoiceForm.querySelector('[name="recipient_label"]');
+        const previewPaper = preview.querySelector('[data-manual-invoice-paper]');
+
+        if (
+            previewCustomer instanceof HTMLElement
+            && previewAddress instanceof HTMLElement
+            && previewAddressRow instanceof HTMLElement
+            && previewEmailRow instanceof HTMLElement
+            && previewEmail instanceof HTMLElement
+            && previewPhoneRow instanceof HTMLElement
+            && previewPhone instanceof HTMLElement
+            && previewReferenceRow instanceof HTMLElement
+            && previewReference instanceof HTMLElement
+            && previewTermsRow instanceof HTMLElement
+            && previewTerms instanceof HTMLElement
+            && previewNotesRow instanceof HTMLElement
+            && previewNotes instanceof HTMLElement
+            && previewPaperSizeLabel instanceof HTMLElement
+            && previewRecipientLabel instanceof HTMLElement
+            && previewInvoiceDate instanceof HTMLElement
+            && previewDueDate instanceof HTMLElement
+            && previewLines instanceof HTMLTableSectionElement
+            && previewTotal instanceof HTMLElement
+            && paperSizeInput instanceof HTMLSelectElement
+            && recipientLabelInput instanceof HTMLSelectElement
+            && previewPaper instanceof HTMLElement
+        ) {
+            const printPageStyle = document.createElement('style');
+            const printPageSizes = {
+                a4: 'A4',
+                a5: 'A5',
+                letter: 'Letter',
+            };
+            printPageStyle.dataset.manualInvoicePageStyle = '';
+            document.head.append(printPageStyle);
+
+            const formatDate = (value) => {
+                if (!value) {
+                    return '';
+                }
+
+                const date = new Date(`${value}T00:00:00`);
+                if (Number.isNaN(date.getTime())) {
+                    return '';
+                }
+
+                return new Intl.DateTimeFormat('id-ID', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                }).format(date);
+            };
+
+            const createCell = (value, className = '') => {
+                const cell = document.createElement('td');
+                cell.textContent = value;
+                if (className) {
+                    cell.className = className;
+                }
+
+                return cell;
+            };
+
+            const updateManualInvoiceRows = () => {
+                const rows = Array.from(itemList.querySelectorAll('[data-manual-invoice-row]'));
+
+                rows.forEach((row, index) => {
+                    const number = row.querySelector('[data-manual-invoice-row-number]');
+                    const removeButton = row.querySelector('[data-remove-manual-invoice-row]');
+
+                    if (number instanceof HTMLElement) {
+                        number.textContent = String(index + 1);
+                    }
+                    if (removeButton instanceof HTMLButtonElement) {
+                        removeButton.disabled = rows.length === 1;
+                    }
+                });
+            };
+
+            const renderManualInvoicePreview = () => {
+                previewPaper.dataset.paperSize = paperSizeInput.value;
+                const printPageSize = printPageSizes[paperSizeInput.value] || printPageSizes.a4;
+                previewPaperSizeLabel.textContent = printPageSize;
+                printPageStyle.textContent = `@page { size: ${printPageSize} portrait; margin: 0; }`;
+                previewRecipientLabel.textContent = recipientLabelInput.selectedOptions[0]?.textContent?.trim() || 'Tagihan untuk';
+
+                if (customerInput instanceof HTMLInputElement) {
+                    previewCustomer.textContent = customerInput.value.trim() || 'Nama pelanggan';
+                }
+                if (addressInput instanceof HTMLTextAreaElement) {
+                    const address = addressInput.value.trim();
+                    previewAddress.textContent = address;
+                    previewAddressRow.hidden = !address;
+                }
+                if (emailInput instanceof HTMLInputElement) {
+                    const email = emailInput.value.trim();
+                    previewEmail.textContent = email ? `Email: ${email}` : '';
+                    previewEmailRow.hidden = !email;
+                }
+                if (phoneInput instanceof HTMLInputElement) {
+                    const phone = phoneInput.value.trim();
+                    previewPhone.textContent = phone ? `Telepon: ${phone}` : '';
+                    previewPhoneRow.hidden = !phone;
+                }
+                if (referenceInput instanceof HTMLInputElement) {
+                    const reference = referenceInput.value.trim();
+                    previewReference.textContent = reference;
+                    previewReferenceRow.hidden = !reference;
+                }
+                if (termsInput instanceof HTMLTextAreaElement) {
+                    const terms = termsInput.value.trim();
+                    previewTerms.textContent = terms;
+                    previewTermsRow.hidden = !terms;
+                }
+                if (notesInput instanceof HTMLTextAreaElement) {
+                    const notes = notesInput.value.trim();
+                    previewNotes.textContent = notes;
+                    previewNotesRow.hidden = !notes;
+                }
+                if (
+                    invoiceDateInput instanceof HTMLInputElement
+                    && dueDateInput instanceof HTMLInputElement
+                ) {
+                    const invoiceDate = formatDate(invoiceDateInput.value);
+                    const dueDate = formatDate(dueDateInput.value);
+                    previewInvoiceDate.textContent = invoiceDate || '—';
+                    previewDueDate.textContent = dueDate || '—';
+                    dueDateInput.min = invoiceDateInput.value;
+                }
+
+                const rows = Array.from(itemList.querySelectorAll('[data-manual-invoice-row]'));
+                let totalAmount = 0n;
+                previewLines.replaceChildren();
+
+                rows.forEach((row) => {
+                    const descriptionInput = row.querySelector('[data-manual-item-description]');
+                    const quantityInput = row.querySelector('[data-manual-item-quantity]');
+                    const unitInput = row.querySelector('[data-manual-item-unit]');
+                    const priceInput = row.querySelector('[data-manual-item-price]');
+
+                    if (
+                        !(descriptionInput instanceof HTMLInputElement)
+                        || !(quantityInput instanceof HTMLInputElement)
+                        || !(unitInput instanceof HTMLInputElement)
+                        || !(priceInput instanceof HTMLInputElement)
+                    ) {
+                        return;
+                    }
+
+                    const quantityMatch = quantityInput.value.match(/^(\d+)(?:\.(\d{0,2}))?$/);
+                    const priceMatch = priceInput.value.match(/^\d+$/);
+                    let lineAmount = null;
+                    if (quantityMatch && priceMatch) {
+                        const quantityHundredths = BigInt(quantityMatch[1]) * 100n
+                            + BigInt((quantityMatch[2] || '').padEnd(2, '0') || '0');
+                        const unitPrice = BigInt(priceMatch[0]);
+                        lineAmount = (quantityHundredths * unitPrice + 50n) / 100n;
+                        totalAmount += lineAmount;
+                    }
+
+                    const rowElement = document.createElement('tr');
+                    const unit = unitInput.value.trim() || 'unit';
+                    rowElement.append(
+                        createCell(descriptionInput.value.trim() || '—'),
+                        createCell(quantityMatch
+                            ? `${quantityFormatter.format(Number(quantityInput.value))} ${unit}`
+                            : '—'),
+                        createCell(priceMatch ? `Rp ${currencyFormatter.format(BigInt(priceMatch[0]))}` : '—'),
+                        createCell(lineAmount === null ? '—' : `Rp ${currencyFormatter.format(lineAmount)}`, 'amount'),
+                    );
+                    previewLines.append(rowElement);
+                });
+
+                if (rows.length === 0) {
+                    const emptyRow = document.createElement('tr');
+                    const emptyCell = createCell('Tambahkan rincian untuk melihat pratinjau.');
+                    emptyCell.colSpan = 4;
+                    emptyCell.className = 'invoice-preview-empty';
+                    emptyRow.append(emptyCell);
+                    previewLines.append(emptyRow);
+                }
+
+                previewTotal.textContent = `Rp ${currencyFormatter.format(totalAmount)}`;
+                updateManualInvoiceRows();
+            };
+
+            manualInvoiceForm.addEventListener('input', renderManualInvoicePreview);
+            manualInvoiceForm.addEventListener('change', renderManualInvoicePreview);
+            manualInvoiceForm.addEventListener('click', (event) => {
+                if (!(event.target instanceof Element)) {
+                    return;
+                }
+
+                if (event.target.closest('[data-add-manual-invoice-row]')) {
+                    const rowIndex = Number(itemList.dataset.nextIndex || '0');
+                    const row = rowTemplate.content.cloneNode(true);
+
+                    row.querySelectorAll('[id], [name], label[for]').forEach((element) => {
+                        if (element instanceof HTMLElement) {
+                            ['id', 'name', 'for'].forEach((attribute) => {
+                                const value = element.getAttribute(attribute);
+                                if (value) {
+                                    element.setAttribute(attribute, value.replaceAll('__INDEX__', String(rowIndex)));
+                                }
+                            });
+                        }
+                    });
+                    itemList.append(row);
+                    itemList.dataset.nextIndex = String(rowIndex + 1);
+                    renderManualInvoicePreview();
+                }
+
+                const removeButton = event.target.closest('[data-remove-manual-invoice-row]');
+                if (removeButton instanceof HTMLButtonElement) {
+                    const row = removeButton.closest('[data-manual-invoice-row]');
+                    if (row && itemList.querySelectorAll('[data-manual-invoice-row]').length > 1) {
+                        row.remove();
+                        renderManualInvoicePreview();
+                    }
+                }
+            });
+            renderManualInvoicePreview();
+        }
+    }
+}
+
 const invoicePreviewForm = document.querySelector('[data-invoice-preview-form]');
 const invoicePreview = document.querySelector('[data-invoice-preview]');
 
@@ -126,13 +398,18 @@ if (invoicePreviewForm instanceof HTMLFormElement && invoicePreview instanceof H
     const previewDate = invoicePreview.querySelector('[data-invoice-preview-date]');
     const previewCount = invoicePreview.querySelector('[data-invoice-preview-count]');
     const previewTotal = invoicePreview.querySelector('[data-invoice-preview-total]');
+    const previewRecipientLabel = invoicePreview.querySelector('[data-invoice-preview-recipient-label]');
     const invoiceDateInput = invoicePreviewForm.querySelector('input[name="invoice_date"]');
+    const paperSizeInput = invoicePreviewForm.querySelector('select[name="paper_size"]');
+    const recipientLabelInput = invoicePreviewForm.querySelector('select[name="recipient_label"]');
 
     if (
         previewLines instanceof HTMLTableSectionElement
         && previewDate instanceof HTMLElement
         && previewCount instanceof HTMLElement
         && previewTotal instanceof HTMLElement
+        && previewRecipientLabel instanceof HTMLElement
+        && recipientLabelInput instanceof HTMLSelectElement
     ) {
         const currencyFormatter = new Intl.NumberFormat('id-ID');
         const quantityFormatter = new Intl.NumberFormat('id-ID', {
@@ -148,6 +425,12 @@ if (invoicePreviewForm instanceof HTMLFormElement && invoicePreview instanceof H
         };
 
         const renderInvoicePreview = () => {
+            previewRecipientLabel.textContent = recipientLabelInput.selectedOptions[0]?.textContent?.trim() || 'Tagihan untuk';
+
+            if (paperSizeInput instanceof HTMLSelectElement) {
+                invoicePreview.dataset.paperSize = paperSizeInput.value;
+            }
+
             const selectedDeliveries = Array.from(
                 invoicePreviewForm.querySelectorAll('input[data-invoice-delivery]:checked'),
             ).filter((input) => input instanceof HTMLInputElement);
