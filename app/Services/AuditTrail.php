@@ -4,10 +4,42 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Notifications\FinanceActivityNotification;
 use Illuminate\Database\Eloquent\Model;
 
 class AuditTrail
 {
+    private const FINANCE_EVENT_PREFIXES = [
+        'customer_invoice.',
+        'delivery.',
+        'delivery_order.',
+        'employee.',
+        'expense.',
+        'expense_category.',
+        'fund_request.',
+        'monthly_budget.',
+        'other_income.',
+        'payroll.',
+        'photo_evidence.',
+        'payout_account.',
+    ];
+
+    private const EVENTS_WITH_EXISTING_FINANCE_NOTIFICATIONS = [
+        'delivery.completed',
+        'delivery.resubmitted',
+        'expense.resubmitted',
+        'expense.submitted',
+        'expense.updated',
+        'fund_request.settlement_submitted',
+        'fund_request.submitted',
+        'other_income.submitted',
+    ];
+
+    private const EVENTS_WITHOUT_FINANCE_ACTIVITY_NOTIFICATION = [
+        'delivery.arrived',
+        'delivery.started',
+    ];
+
     /**
      * @param  array<string, mixed>  $changes
      */
@@ -18,7 +50,7 @@ class AuditTrail
         string $summary,
         array $changes = [],
     ): AuditLog {
-        return AuditLog::query()->create([
+        $auditLog = AuditLog::query()->create([
             'actor_id' => $actor->id,
             'event' => $event,
             'auditable_type' => $auditable->getMorphClass(),
@@ -26,6 +58,35 @@ class AuditTrail
             'summary' => $summary,
             'changes' => $this->withoutSensitiveFields($changes),
         ]);
+
+        if ($this->shouldNotifyFinance($event)) {
+            User::query()
+                ->where('role', 'finance')
+                ->where('is_active', true)
+                ->whereKeyNot($actor->getKey())
+                ->get()
+                ->each(fn (User $financeUser) => $financeUser->notify(
+                    new FinanceActivityNotification($auditLog, $actor->name),
+                ));
+        }
+
+        return $auditLog;
+    }
+
+    private function shouldNotifyFinance(string $event): bool
+    {
+        if (in_array($event, self::EVENTS_WITH_EXISTING_FINANCE_NOTIFICATIONS, true)
+            || in_array($event, self::EVENTS_WITHOUT_FINANCE_ACTIVITY_NOTIFICATION, true)) {
+            return false;
+        }
+
+        foreach (self::FINANCE_EVENT_PREFIXES as $prefix) {
+            if (str_starts_with($event, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

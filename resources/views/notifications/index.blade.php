@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro page-intro-between">
-        <p class="muted">Pemberitahuan pengajuan baru dan keputusan tim keuangan.</p>
+        <p class="muted">Pemberitahuan pengajuan, perubahan transaksi keuangan, dan keputusan tim.</p>
         @if ($unreadNotificationCount > 0)
             <form method="POST" action="{{ route('notifications.read-all') }}">
                 @csrf
@@ -69,6 +69,7 @@
                     'fund_request' => 'Buka permintaan dana',
                     'work_log' => 'Buka aktivitas alat',
                     'delivery' => 'Buka perjalanan',
+                    'audit_activity' => 'Lihat riwayat Keuangan',
                     default => 'Lihat rincian',
                 };
             @endphp

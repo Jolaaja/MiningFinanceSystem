@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class DeliveryOrderController extends Controller
@@ -129,46 +130,29 @@ class DeliveryOrderController extends Controller
     public function create(): View
     {
         return view('delivery-orders.create', [
-            'quantityUnits' => [
-                DeliveryOrder::UNIT_TON => 'Ton',
-                DeliveryOrder::UNIT_CUBIC_METER => 'Meter kubik (m³)',
-                DeliveryOrder::UNIT_TRIP => 'Ritase / perjalanan',
-            ],
-            'revenueTriggers' => [
-                DeliveryOrder::BILLING_ACCEPTED_UNLOAD => 'Setelah bongkar diterima',
-                DeliveryOrder::BILLING_LOADED_DISPATCH => 'Saat muatan keluar',
-                DeliveryOrder::BILLING_MANUAL => 'Dikonfirmasi manual oleh Manager Lapangan',
-            ],
+            ...$this->orderFormOptions(),
+            'order' => null,
+            'isEditing' => false,
+        ]);
+    }
+
+    public function edit(DeliveryOrder $deliveryOrder): View|RedirectResponse
+    {
+        if ($this->hasLinkedActivity($deliveryOrder)) {
+            return redirect()->route('delivery-orders.show', $deliveryOrder)
+                ->withErrors(['order' => $this->lockedOrderMessage()]);
+        }
+
+        return view('delivery-orders.create', [
+            ...$this->orderFormOptions(),
+            'order' => $deliveryOrder,
+            'isEditing' => true,
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'customer_name' => ['required', 'string', 'max:255'],
-            'material_name' => ['required', 'string', 'max:255'],
-            'destination' => ['nullable', 'string', 'max:255'],
-            'order_date' => ['required', 'date'],
-            'ordered_quantity' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
-            'quantity_unit' => [
-                'required',
-                Rule::in([
-                    DeliveryOrder::UNIT_TON,
-                    DeliveryOrder::UNIT_CUBIC_METER,
-                    DeliveryOrder::UNIT_TRIP,
-                ]),
-            ],
-            'unit_price' => ['required', 'integer', 'min:1', 'max:999999999'],
-            'deposit_percentage' => ['required', 'integer', 'between:0,100'],
-            'revenue_trigger' => [
-                'required',
-                Rule::in([
-                    DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
-                    DeliveryOrder::BILLING_LOADED_DISPATCH,
-                    DeliveryOrder::BILLING_MANUAL,
-                ]),
-            ],
-        ]);
+        $validated = $this->validateOrder($request);
 
         /** @var User $user */
         $user = $request->user();
@@ -186,6 +170,8 @@ class DeliveryOrderController extends Controller
                 [
                     'customer_name' => ['old' => null, 'new' => $order->customer_name],
                     'material_name' => ['old' => null, 'new' => $order->material_name],
+                    'destination' => ['old' => null, 'new' => $order->destination],
+                    'order_date' => ['old' => null, 'new' => $order->order_date->toDateString()],
                     'ordered_quantity' => ['old' => null, 'new' => $order->ordered_quantity],
                     'quantity_unit' => ['old' => null, 'new' => $order->quantity_unit],
                     'unit_price' => ['old' => null, 'new' => $order->unit_price],
@@ -199,6 +185,89 @@ class DeliveryOrderController extends Controller
 
         return redirect()->route('delivery-orders.show', $order)
             ->with('success', 'Pesanan berhasil dicatat. Catat setiap perjalanan pada menu Muat & bongkar.');
+    }
+
+    public function update(Request $request, DeliveryOrder $deliveryOrder): RedirectResponse
+    {
+        $validated = $this->validateOrder($request);
+
+        /** @var User $user */
+        $user = $request->user();
+        $updated = DB::transaction(function () use ($deliveryOrder, $validated, $user): bool {
+            $lockedOrder = DeliveryOrder::query()
+                ->lockForUpdate()
+                ->findOrFail($deliveryOrder->id);
+
+            $this->ensureOrderHasNoLinkedActivity($lockedOrder);
+
+            $previousValues = $this->orderAuditValues($lockedOrder);
+            $lockedOrder->update($validated);
+            $currentValues = $this->orderAuditValues($lockedOrder);
+            $changes = [];
+
+            foreach ($previousValues as $field => $previousValue) {
+                if ($previousValue !== $currentValues[$field]) {
+                    $changes[$field] = [
+                        'old' => $previousValue,
+                        'new' => $currentValues[$field],
+                    ];
+                }
+            }
+
+            if ($changes === []) {
+                return false;
+            }
+
+            $this->auditTrail->record(
+                $user,
+                'delivery_order.updated',
+                $lockedOrder,
+                'Pesanan muatan pasir diperbarui',
+                $changes,
+            );
+
+            return true;
+        });
+
+        return redirect()->route('delivery-orders.show', $deliveryOrder)
+            ->with('success', $updated
+                ? 'Perubahan pesanan berhasil disimpan.'
+                : 'Tidak ada perubahan baru pada pesanan.');
+    }
+
+    public function destroy(Request $request, DeliveryOrder $deliveryOrder): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        DB::transaction(function () use ($deliveryOrder, $user): void {
+            $lockedOrder = DeliveryOrder::query()
+                ->lockForUpdate()
+                ->findOrFail($deliveryOrder->id);
+
+            $this->ensureOrderHasNoLinkedActivity($lockedOrder);
+            $changes = [];
+
+            foreach ($this->orderAuditValues($lockedOrder) as $field => $value) {
+                $changes[$field] = [
+                    'old' => $value,
+                    'new' => null,
+                ];
+            }
+
+            $this->auditTrail->record(
+                $user,
+                'delivery_order.deleted',
+                $lockedOrder,
+                'Pesanan muatan pasir dihapus',
+                $changes,
+            );
+
+            $lockedOrder->delete();
+        });
+
+        return redirect()->route('delivery-orders.index')
+            ->with('success', 'Pesanan berhasil dihapus.');
     }
 
     public function show(DeliveryOrder $deliveryOrder, Request $request): View
@@ -226,6 +295,8 @@ class DeliveryOrderController extends Controller
         $collectionDueAmount = $canViewFinancials
             ? $deliveryOrder->remainingCollectionAmount($approvedRevenue, $receivedAmount)
             : null;
+        $canManageOrder = $user->can('manage-delivery-orders');
+        $orderHasLinkedActivity = $this->hasLinkedActivity($deliveryOrder);
 
         return view('delivery-orders.show', [
             'order' => $deliveryOrder->load('creator'),
@@ -258,9 +329,102 @@ class DeliveryOrderController extends Controller
             'outstandingAmount' => $collectionDueAmount,
             'canViewFinancials' => $canViewFinancials,
             'canViewOrderTerms' => $canViewOrderTerms,
+            'canManageOrder' => $canManageOrder,
+            'canEditOrder' => $canManageOrder && ! $orderHasLinkedActivity,
+            'orderHasLinkedActivity' => $orderHasLinkedActivity,
             'canRecordPayments' => $user->can('manage-customer-payments'),
             'canStartDelivery' => $user->can('submit-deliveries')
                 && $totalReceivedAmount >= $depositTargetAmount,
         ]);
+    }
+
+    /**
+     * @return array{quantityUnits: array<string, string>, revenueTriggers: array<string, string>}
+     */
+    private function orderFormOptions(): array
+    {
+        return [
+            'quantityUnits' => [
+                DeliveryOrder::UNIT_TON => 'Ton',
+                DeliveryOrder::UNIT_CUBIC_METER => 'Meter kubik (m³)',
+                DeliveryOrder::UNIT_TRIP => 'Ritase / perjalanan',
+            ],
+            'revenueTriggers' => [
+                DeliveryOrder::BILLING_ACCEPTED_UNLOAD => 'Setelah bongkar diterima',
+                DeliveryOrder::BILLING_LOADED_DISPATCH => 'Saat muatan keluar',
+                DeliveryOrder::BILLING_MANUAL => 'Dikonfirmasi manual oleh Manager Lapangan',
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateOrder(Request $request): array
+    {
+        return $request->validate([
+            'customer_name' => ['required', 'string', 'max:255'],
+            'material_name' => ['required', 'string', 'max:255'],
+            'destination' => ['nullable', 'string', 'max:255'],
+            'order_date' => ['required', 'date'],
+            'ordered_quantity' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
+            'quantity_unit' => [
+                'required',
+                Rule::in([
+                    DeliveryOrder::UNIT_TON,
+                    DeliveryOrder::UNIT_CUBIC_METER,
+                    DeliveryOrder::UNIT_TRIP,
+                ]),
+            ],
+            'unit_price' => ['required', 'integer', 'min:1', 'max:999999999'],
+            'deposit_percentage' => ['required', 'integer', 'between:0,100'],
+            'revenue_trigger' => [
+                'required',
+                Rule::in([
+                    DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
+                    DeliveryOrder::BILLING_LOADED_DISPATCH,
+                    DeliveryOrder::BILLING_MANUAL,
+                ]),
+            ],
+        ]);
+    }
+
+    private function hasLinkedActivity(DeliveryOrder $deliveryOrder): bool
+    {
+        return $deliveryOrder->deliveries()->exists()
+            || $deliveryOrder->payments()->exists()
+            || $deliveryOrder->customerInvoices()->exists();
+    }
+
+    private function ensureOrderHasNoLinkedActivity(DeliveryOrder $deliveryOrder): void
+    {
+        if ($this->hasLinkedActivity($deliveryOrder)) {
+            throw ValidationException::withMessages([
+                'order' => $this->lockedOrderMessage(),
+            ]);
+        }
+    }
+
+    private function lockedOrderMessage(): string
+    {
+        return 'Pesanan tidak dapat diubah atau dihapus setelah memiliki perjalanan, pembayaran, atau invoice.';
+    }
+
+    /**
+     * @return array<string, int|string|null>
+     */
+    private function orderAuditValues(DeliveryOrder $deliveryOrder): array
+    {
+        return [
+            'customer_name' => $deliveryOrder->customer_name,
+            'material_name' => $deliveryOrder->material_name,
+            'destination' => $deliveryOrder->destination,
+            'order_date' => $deliveryOrder->order_date->toDateString(),
+            'ordered_quantity' => (string) $deliveryOrder->ordered_quantity,
+            'quantity_unit' => $deliveryOrder->quantity_unit,
+            'unit_price' => (int) $deliveryOrder->unit_price,
+            'deposit_percentage' => (int) $deliveryOrder->deposit_percentage,
+            'revenue_trigger' => $deliveryOrder->revenue_trigger,
+        ];
     }
 }

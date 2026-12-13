@@ -64,6 +64,15 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         Route::post('/pesanan', [DeliveryOrderController::class, 'store'])
             ->middleware('can:manage-delivery-orders')
             ->name('delivery-orders.store');
+        Route::get('/pesanan/{deliveryOrder}/edit', [DeliveryOrderController::class, 'edit'])
+            ->middleware('can:manage-delivery-orders')
+            ->name('delivery-orders.edit');
+        Route::put('/pesanan/{deliveryOrder}', [DeliveryOrderController::class, 'update'])
+            ->middleware('can:manage-delivery-orders')
+            ->name('delivery-orders.update');
+        Route::delete('/pesanan/{deliveryOrder}', [DeliveryOrderController::class, 'destroy'])
+            ->middleware('can:manage-delivery-orders')
+            ->name('delivery-orders.destroy');
         Route::get('/pesanan/{deliveryOrder}', [DeliveryOrderController::class, 'show'])->name('delivery-orders.show');
         Route::post('/pesanan/{deliveryOrder}/pembayaran', [DeliveryOrderPaymentController::class, 'store'])
             ->middleware('can:manage-customer-payments')

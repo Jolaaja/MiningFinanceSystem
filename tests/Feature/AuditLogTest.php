@@ -103,7 +103,7 @@ class AuditLogTest extends TestCase
         $this->get(route('audit-logs.index'))->assertRedirect(route('login'));
     }
 
-    public function test_finance_audit_history_does_not_expose_delivery_or_order_details(): void
+    public function test_finance_audit_history_includes_order_delivery_and_payment_changes(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);
         AuditLog::query()->create([
@@ -134,9 +134,16 @@ class AuditLogTest extends TestCase
         $this->actingAs($finance)
             ->get(route('audit-logs.index'))
             ->assertOk()
-            ->assertDontSee('Pelanggan Rahasia')
-            ->assertDontSee('B 1234 XYZ')
-            ->assertDontSee('TRF-SECRET');
+            ->assertSee('Pelanggan Rahasia')
+            ->assertSee('B 1234 XYZ')
+            ->assertSee('TRF-SECRET')
+            ->assertViewHas('categoryCounts', fn (array $counts): bool => $counts['finance'] === 3);
+
+        $this->get(route('audit-logs.index', ['category' => 'finance']))
+            ->assertOk()
+            ->assertSee('Pelanggan Rahasia')
+            ->assertSee('B 1234 XYZ')
+            ->assertSee('TRF-SECRET');
     }
 
     public function test_expense_submission_and_review_are_audited_and_rendered_safely(): void

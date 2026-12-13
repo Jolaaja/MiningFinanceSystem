@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\CustomerInvoice;
 use App\Models\Delivery;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderPayment;
@@ -13,6 +14,7 @@ use App\Models\WorkLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class DeliveryOrderWorkflowTest extends TestCase
@@ -254,6 +256,192 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertSeeText('Daftar pesanan');
     }
 
+    public function test_manager_can_update_an_unstarted_order_and_finance_receives_a_history_notification(): void
+    {
+        $manager = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $order = DeliveryOrder::factory()->create([
+            'customer_name' => 'Pelanggan Lama',
+            'material_name' => 'Pasir',
+            'unit_price' => 150000,
+            'created_by' => $manager->id,
+        ]);
+
+        $this->actingAs($manager)
+            ->get(route('delivery-orders.edit', $order))
+            ->assertOk()
+            ->assertSee('value="Pelanggan Lama"', false)
+            ->assertSee('value="150000"', false)
+            ->assertSee('Simpan perubahan pesanan');
+
+        $this->put(route('delivery-orders.update', $order), [
+            'customer_name' => 'Pelanggan Baru',
+            'material_name' => 'Pasir urug',
+            'destination' => 'Proyek Selatan',
+            'order_date' => '2026-02-10',
+            'ordered_quantity' => 125.5,
+            'quantity_unit' => DeliveryOrder::UNIT_CUBIC_METER,
+            'unit_price' => 180000,
+            'deposit_percentage' => 20,
+            'revenue_trigger' => DeliveryOrder::BILLING_LOADED_DISPATCH,
+        ])->assertRedirect(route('delivery-orders.show', $order));
+
+        $this->assertDatabaseHas('delivery_orders', [
+            'id' => $order->id,
+            'customer_name' => 'Pelanggan Baru',
+            'unit_price' => 180000,
+            'created_by' => $manager->id,
+        ]);
+
+        $auditLog = AuditLog::query()->where('event', 'delivery_order.updated')->sole();
+        $this->assertSame(
+            ['old' => 'Pelanggan Lama', 'new' => 'Pelanggan Baru'],
+            $auditLog->changes['customer_name'],
+        );
+        $this->assertSame(
+            ['old' => 150000, 'new' => 180000],
+            $auditLog->changes['unit_price'],
+        );
+
+        $notification = $finance->notifications()->sole();
+        $this->assertSame('audit_activity', $notification->data['subject']);
+        $this->assertSame($auditLog->id, $notification->data['subject_id']);
+        $this->assertSame('Pesanan muatan pasir diperbarui', $notification->data['title']);
+
+        $this->actingAs($finance)
+            ->post(route('notifications.open', $notification->id))
+            ->assertRedirect(route('audit-logs.index', ['category' => 'finance']).'#audit-log-'.$auditLog->id);
+
+        $this->get(route('audit-logs.index', ['category' => 'finance']))
+            ->assertOk()
+            ->assertSee('Pelanggan Lama')
+            ->assertSee('Pelanggan Baru');
+    }
+
+    public function test_manager_can_delete_an_unstarted_order_and_keeps_its_audit_record(): void
+    {
+        $manager = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $order = DeliveryOrder::factory()->create([
+            'customer_name' => 'Pesanan untuk dihapus',
+            'created_by' => $manager->id,
+        ]);
+
+        $this->actingAs($manager)
+            ->delete(route('delivery-orders.destroy', $order))
+            ->assertRedirect(route('delivery-orders.index'));
+
+        $this->assertModelMissing($order);
+        $auditLog = AuditLog::query()->where('event', 'delivery_order.deleted')->sole();
+        $this->assertSame(
+            ['old' => 'Pesanan untuk dihapus', 'new' => null],
+            $auditLog->changes['customer_name'],
+        );
+        $this->assertSame($manager->id, $auditLog->actor_id);
+        $this->assertSame($auditLog->id, $finance->notifications()->sole()->data['subject_id']);
+    }
+
+    #[DataProvider('linkedOrderActivityTypes')]
+    public function test_manager_cannot_update_an_order_with_linked_activity(string $activityType): void
+    {
+        $manager = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create([
+            'customer_name' => 'Pesanan terkunci',
+            'created_by' => $manager->id,
+        ]);
+        $this->createLinkedOrderActivity($order, $activityType);
+
+        $this->actingAs($manager)
+            ->from(route('delivery-orders.show', $order))
+            ->put(route('delivery-orders.update', $order), $this->validOrderPayload([
+                'customer_name' => 'Perubahan tidak boleh disimpan',
+            ]))
+            ->assertRedirectBackWithErrors(['order'])
+            ->assertSessionHasErrors([
+                'order' => 'Pesanan tidak dapat diubah atau dihapus setelah memiliki perjalanan, pembayaran, atau invoice.',
+            ]);
+
+        $this->assertSame('Pesanan terkunci', $order->fresh()->customer_name);
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertDatabaseCount('notifications', 0);
+    }
+
+    #[DataProvider('linkedOrderActivityTypes')]
+    public function test_manager_cannot_delete_an_order_with_linked_activity(string $activityType): void
+    {
+        $manager = User::factory()->create(['role' => 'operator']);
+        $order = DeliveryOrder::factory()->create(['created_by' => $manager->id]);
+        $this->createLinkedOrderActivity($order, $activityType);
+
+        $this->actingAs($manager)
+            ->from(route('delivery-orders.show', $order))
+            ->delete(route('delivery-orders.destroy', $order))
+            ->assertRedirectBackWithErrors(['order']);
+
+        $this->assertModelExists($order->fresh());
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertDatabaseCount('notifications', 0);
+    }
+
+    public function test_finance_cannot_edit_or_delete_a_delivery_order(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $order = DeliveryOrder::factory()->create();
+
+        $this->actingAs($finance)
+            ->get(route('delivery-orders.edit', $order))
+            ->assertForbidden();
+
+        $this->put(route('delivery-orders.update', $order), $this->validOrderPayload())
+            ->assertForbidden();
+
+        $this->delete(route('delivery-orders.destroy', $order))
+            ->assertForbidden();
+
+        $this->assertModelExists($order->fresh());
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertDatabaseCount('notifications', 0);
+    }
+
+    public static function linkedOrderActivityTypes(): array
+    {
+        return [
+            'delivery' => ['delivery'],
+            'payment' => ['payment'],
+            'invoice' => ['invoice'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function validOrderPayload(array $overrides = []): array
+    {
+        return [
+            'customer_name' => 'Pelanggan Baru',
+            'material_name' => 'Pasir',
+            'destination' => 'Proyek Utara',
+            'order_date' => today()->toDateString(),
+            'ordered_quantity' => 80,
+            'quantity_unit' => DeliveryOrder::UNIT_TON,
+            'unit_price' => 175000,
+            'deposit_percentage' => 20,
+            'revenue_trigger' => DeliveryOrder::BILLING_ACCEPTED_UNLOAD,
+            ...$overrides,
+        ];
+    }
+
+    private function createLinkedOrderActivity(DeliveryOrder $order, string $activityType): void
+    {
+        match ($activityType) {
+            'delivery' => Delivery::factory()->for($order, 'order')->create(),
+            'payment' => DeliveryOrderPayment::factory()->for($order, 'order')->create(),
+            'invoice' => CustomerInvoice::factory()->for($order, 'order')->create(),
+            default => throw new \InvalidArgumentException('Unsupported delivery order activity.'),
+        };
+    }
+
     public function test_finance_receivable_index_guides_and_filters_orders_by_status(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);
@@ -370,7 +558,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->assertSame('9.00', $delivery->unloaded_quantity);
         $this->assertSame('9.00', $delivery->billable_quantity);
         $this->assertSame(1350000, $delivery->revenue_amount);
-        $this->assertSame(2, $finance->notifications()->count());
+        $this->assertSame(3, $finance->notifications()->count());
         $this->assertDatabaseHas('audit_logs', [
             'auditable_type' => Delivery::class,
             'auditable_id' => $delivery->id,
@@ -657,7 +845,11 @@ class DeliveryOrderWorkflowTest extends TestCase
         $this->assertSame('ticket', $auditLog->changes['evidence_type']['new']);
         $this->assertSame($previousUpload->toIso8601String(), $auditLog->changes['previous_uploaded_at']['old']);
         $this->assertSame(now()->toIso8601String(), $auditLog->changes['uploaded_at']['new']);
-        $this->assertSame(0, $finance->notifications()->count());
+        $financeNotification = $finance->notifications()->sole();
+        $this->assertSame('audit_activity', $financeNotification->data['subject']);
+        $this->assertSame($auditLog->id, $financeNotification->data['subject_id']);
+        $this->assertSame('Foto bukti perjalanan diperbarui', $financeNotification->data['title']);
+        $this->assertStringNotContainsString('B 1234', $financeNotification->data['message']);
 
         $firstReplacementPath = $delivery->ticket_evidence_path;
         $this->put(route('deliveries.evidence.update', [
@@ -671,6 +863,7 @@ class DeliveryOrderWorkflowTest extends TestCase
         $latestAuditLog = AuditLog::query()->where('event', 'delivery.evidence_updated')->latest('id')->firstOrFail();
         $this->assertNotSame($firstReplacementPath, $delivery->ticket_evidence_path);
         $this->assertGreaterThan($auditLog->id, $latestAuditLog->id);
+        $this->assertSame(2, $finance->notifications()->count());
         Storage::disk('local')->assertMissing($firstReplacementPath);
         Storage::disk('local')->assertExists($delivery->ticket_evidence_path);
 

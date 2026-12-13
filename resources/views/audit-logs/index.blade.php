@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="page-intro">
-        <p class="muted">Catatan baca-saja untuk membantu menelusuri perubahan penting pada pengeluaran, aktivitas alat, akun, dan unit.</p>
+        <p class="muted">Catatan baca-saja untuk menelusuri perubahan keuangan, transaksi, pesanan, operasional, akun, dan data master.</p>
     </div>
 
     <details class="panel finance-feature-guide" open>
@@ -81,7 +81,7 @@
         </div>
 
         @forelse ($logs as $log)
-            <article class="panel" aria-label="Catatan {{ $log->eventLabel() }}">
+            <article class="panel" id="audit-log-{{ $log->id }}" aria-label="Catatan {{ $log->eventLabel() }}">
                 <div class="panel-heading">
                     <div>
                         <h3>{{ $log->summary }}</h3>

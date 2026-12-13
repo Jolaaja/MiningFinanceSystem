@@ -1,17 +1,23 @@
 @extends('layouts.app')
 
-@section('title', 'Catat pesanan pasir')
-@section('heading', 'Catat pesanan pasir')
+@section('title', $isEditing ? 'Ubah pesanan pelanggan' : 'Catat pesanan pasir')
+@section('heading', $isEditing ? 'Ubah pesanan pelanggan' : 'Catat pesanan pasir')
 
 @section('content')
     <div class="page-intro">
-        <p class="muted">Masukkan jumlah, tarif, dan persentase DP sesuai kesepakatan pelanggan. DP harus tercatat sebelum perjalanan pertama dimulai.</p>
+        <p class="muted">
+            @if ($isEditing)
+                Perbaiki rincian pesanan sesuai kesepakatan. Pesanan hanya dapat diubah sebelum perjalanan, pembayaran, atau invoice tercatat.
+            @else
+                Masukkan jumlah, tarif, dan persentase DP sesuai kesepakatan pelanggan. DP harus tercatat sebelum perjalanan pertama dimulai.
+            @endif
+        </p>
     </div>
 
     <details class="panel finance-feature-guide" open>
         <summary class="finance-guide-summary">
             <span>
-                <strong>Cara membuat pesanan pelanggan</strong>
+                <strong>{{ $isEditing ? 'Cara memperbaiki pesanan pelanggan' : 'Cara membuat pesanan pelanggan' }}</strong>
                 <small>Lengkapi kesepakatan, DP, satuan, dan dasar penghitungan pendapatan.</small>
             </span>
             <span aria-hidden="true">⌄</span>
@@ -59,32 +65,35 @@
     </section>
 
     <section class="panel form-panel">
-        <form method="POST" action="{{ route('delivery-orders.store') }}" class="form-stack">
+        <form method="POST" action="{{ $isEditing ? route('delivery-orders.update', $order) : route('delivery-orders.store') }}" class="form-stack">
             @csrf
+            @if ($isEditing)
+                @method('PUT')
+            @endif
             <div class="form-grid">
                 <div class="field">
                     <label for="customer_name">Nama pelanggan <span class="required">*</span></label>
-                    <input id="customer_name" name="customer_name" value="{{ old('customer_name') }}" maxlength="255" autocomplete="organization" required>
+                    <input id="customer_name" name="customer_name" value="{{ old('customer_name', $order?->customer_name ?? '') }}" maxlength="255" autocomplete="organization" required>
                     @error('customer_name')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
                     <label for="material_name">Jenis material <span class="required">*</span></label>
-                    <input id="material_name" name="material_name" value="{{ old('material_name', 'Pasir') }}" maxlength="255" placeholder="Contoh: pasir urug" required>
+                    <input id="material_name" name="material_name" value="{{ old('material_name', $order?->material_name ?? 'Pasir') }}" maxlength="255" placeholder="Contoh: pasir urug" required>
                     @error('material_name')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
                     <label for="destination">Tujuan pengiriman <span class="optional">(opsional)</span></label>
-                    <input id="destination" name="destination" value="{{ old('destination') }}" maxlength="255" placeholder="Nama proyek atau lokasi">
+                    <input id="destination" name="destination" value="{{ old('destination', $order?->destination ?? '') }}" maxlength="255" placeholder="Nama proyek atau lokasi">
                     @error('destination')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
                     <label for="order_date">Tanggal pesanan <span class="required">*</span></label>
-                    <input id="order_date" name="order_date" type="date" value="{{ old('order_date', today()->toDateString()) }}" required>
+                    <input id="order_date" name="order_date" type="date" value="{{ old('order_date', $order?->order_date?->toDateString() ?? today()->toDateString()) }}" required>
                     @error('order_date')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
                     <label for="ordered_quantity">Jumlah pesanan <span class="required">*</span></label>
-                    <input id="ordered_quantity" name="ordered_quantity" type="number" min="0.01" max="999999.99" step="0.01" value="{{ old('ordered_quantity') }}" placeholder="Contoh: 120" required>
+                    <input id="ordered_quantity" name="ordered_quantity" type="number" min="0.01" max="999999.99" step="0.01" value="{{ old('ordered_quantity', $order?->ordered_quantity ?? '') }}" placeholder="Contoh: 120" required>
                     @error('ordered_quantity')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
@@ -92,7 +101,7 @@
                     <select id="quantity_unit" name="quantity_unit" required>
                         <option value="">Pilih satuan</option>
                         @foreach ($quantityUnits as $value => $label)
-                            <option value="{{ $value }}" @selected(old('quantity_unit') === $value)>{{ $label }}</option>
+                            <option value="{{ $value }}" @selected(old('quantity_unit', $order?->quantity_unit) === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
                     <small class="form-hint">Pilih satuan yang dipakai dalam kesepakatan pesanan ini.</small>
@@ -100,12 +109,12 @@
                 </div>
                 <div class="field">
                     <label for="unit_price">Tarif per satuan (Rp) <span class="required">*</span></label>
-                    <input id="unit_price" name="unit_price" type="number" min="1" max="999999999" step="1" value="{{ old('unit_price') }}" placeholder="Contoh: 150000" required>
+                    <input id="unit_price" name="unit_price" type="number" min="1" max="999999999" step="1" value="{{ old('unit_price', $order?->unit_price ?? '') }}" placeholder="Contoh: 150000" required>
                     @error('unit_price')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
                     <label for="deposit_percentage">DP sebelum pengiriman (%) <span class="required">*</span></label>
-                    <input id="deposit_percentage" name="deposit_percentage" type="number" min="0" max="100" step="1" value="{{ old('deposit_percentage') }}" placeholder="Contoh: 30" required>
+                    <input id="deposit_percentage" name="deposit_percentage" type="number" min="0" max="100" step="1" value="{{ old('deposit_percentage', $order?->deposit_percentage ?? '') }}" placeholder="Contoh: 30" required>
                     <small class="form-hint">0% berarti bayar sesuai pendapatan perjalanan yang disetujui Keuangan; 1–99% perlu dicatat sebelum perjalanan pertama; 100% berarti lunas sebelum pengiriman.</small>
                     @error('deposit_percentage')<small class="field-error">{{ $message }}</small>@enderror
                 </div>
@@ -113,7 +122,7 @@
                     <label for="revenue_trigger">Pemasukan dihitung saat <span class="required">*</span></label>
                     <select id="revenue_trigger" name="revenue_trigger" required>
                         @foreach ($revenueTriggers as $value => $label)
-                            <option value="{{ $value }}" @selected(old('revenue_trigger', 'accepted_unload') === $value)>{{ $label }}</option>
+                            <option value="{{ $value }}" @selected(old('revenue_trigger', $order?->revenue_trigger ?? 'accepted_unload') === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
                     <small class="form-hint">Ikuti kesepakatan dengan pelanggan. Pilihan ini tidak mengubah jumlah uang yang benar-benar sudah diterima.</small>
@@ -121,8 +130,8 @@
                 </div>
             </div>
             <div class="form-actions">
-                <a class="button button-quiet" href="{{ route('delivery-orders.index') }}">Batal</a>
-                <button class="button button-primary" type="submit">Simpan pesanan <span>→</span></button>
+                <a class="button button-quiet" href="{{ $isEditing ? route('delivery-orders.show', $order) : route('delivery-orders.index') }}">Batal</a>
+                <button class="button button-primary" type="submit">{{ $isEditing ? 'Simpan perubahan pesanan' : 'Simpan pesanan' }} <span>→</span></button>
             </div>
         </form>
     </section>

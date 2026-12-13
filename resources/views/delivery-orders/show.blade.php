@@ -74,6 +74,18 @@
         </section>
         <div class="action-row">
             <a class="button button-secondary" href="{{ route('delivery-orders.index') }}">← Semua pesanan</a>
+            @if ($canManageOrder)
+                @if ($canEditOrder)
+                    <a class="button button-secondary" href="{{ route('delivery-orders.edit', $order) }}">Ubah pesanan</a>
+                    <form method="POST" action="{{ route('delivery-orders.destroy', $order) }}" onsubmit="return confirm('Hapus pesanan ini? Tindakan ini tidak dapat dibatalkan.')">
+                        @csrf
+                        @method('DELETE')
+                        <button class="button button-danger" type="submit">Hapus pesanan</button>
+                    </form>
+                @elseif ($orderHasLinkedActivity)
+                    <p class="form-hint">Pesanan terkunci karena sudah memiliki perjalanan, pembayaran, atau invoice. Hubungi Keuangan untuk koreksi agar riwayat tetap utuh.</p>
+                @endif
+            @endif
             @if ($remainingQuantity > 0 && $canStartDelivery)
                 @can('submit-deliveries')
                     <a class="button button-primary" href="{{ route('deliveries.create', ['delivery_order_id' => $order->id]) }}">＋ Catat perjalanan</a>
