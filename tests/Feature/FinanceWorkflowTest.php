@@ -9,9 +9,11 @@ use App\Models\Equipment;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\FundRequest;
+use App\Models\OtherIncome;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\WorkLog;
+use App\Services\LedgerEntryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -178,6 +180,174 @@ class FinanceWorkflowTest extends TestCase
 
         $this->get(route('dashboard', ['period' => 'invalid']))
             ->assertSessionHasErrors('period');
+    }
+
+    public function test_finance_ledger_shortcuts_filter_mutations_and_explain_the_workflow(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $owner = User::factory()->create(['role' => 'owner']);
+        $todayCash = DeliveryOrderPayment::factory()->create([
+            'payment_date' => today()->toDateString(),
+            'payment_method' => DeliveryOrderPayment::METHOD_CASH,
+            'payment_evidence_path' => 'delivery-order-payments/today-cash.jpg',
+            'amount' => 100000,
+        ]);
+        $todayBank = DeliveryOrderPayment::factory()->create([
+            'payment_date' => today()->toDateString(),
+            'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
+            'payment_evidence_path' => null,
+            'amount' => 200000,
+        ]);
+        DeliveryOrderPayment::factory()->create([
+            'payment_date' => today()->subDay()->toDateString(),
+            'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
+            'payment_evidence_path' => 'delivery-order-payments/yesterday-bank.jpg',
+            'amount' => 300000,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('reports.ledger'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Buku Kas')
+            ->assertSeeText('Shortcut cepat')
+            ->assertSeeText('Hari ini')
+            ->assertSeeText('Butuh bukti')
+            ->assertViewHas('ledgerView', null)
+            ->assertViewHas('ledgerShortcuts', fn (array $shortcuts): bool => $shortcuts['today']['count'] === 2
+                && $shortcuts['cash']['count'] === 1
+                && $shortcuts['bank']['count'] === 2
+                && $shortcuts['unreconciled']['count'] === 3
+                && $shortcuts['missing_evidence']['count'] === 1);
+
+        $this->get(route('reports.ledger', [
+            'ledger_view' => 'today',
+        ]))
+            ->assertOk()
+            ->assertViewHas('ledgerView', 'today')
+            ->assertViewHas('ledgerEntries', fn ($entries): bool => $entries->total() === 2
+                && collect($entries->getCollection())->contains(fn (array $entry): bool => $entry['transaction_id'] === $todayCash->id)
+                && collect($entries->getCollection())->contains(fn (array $entry): bool => $entry['transaction_id'] === $todayBank->id));
+
+        $this->get(route('reports.ledger', [
+            'ledger_view' => 'missing_evidence',
+            'period' => 'month',
+            'month' => today()->format('Y-m'),
+        ]))
+            ->assertOk()
+            ->assertViewHas('ledgerView', 'missing_evidence')
+            ->assertViewHas('ledgerEntries', fn ($entries): bool => $entries->total() === 1
+                && collect($entries->getCollection())->contains(fn (array $entry): bool => $entry['transaction_id'] === $todayBank->id));
+
+        $this->get(route('reports.ledger', [
+            'ledger_view' => 'invalid',
+        ]))
+            ->assertSessionHasErrors('ledger_view');
+
+        $this->actingAs($owner)
+            ->get(route('reports.ledger'))
+            ->assertForbidden();
+    }
+
+    public function test_finance_can_reconcile_a_ledger_transaction_once(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $payment = DeliveryOrderPayment::factory()->create([
+            'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
+        ]);
+
+        $this->actingAs($finance)
+            ->from(route('reports.ledger'))
+            ->post(route('reports.ledger.reconcile'), [
+                'transaction_type' => LedgerEntryService::TYPE_CUSTOMER_PAYMENT,
+                'transaction_id' => $payment->id,
+                'note' => 'Cocok dengan mutasi bank',
+            ])
+            ->assertRedirect(route('reports.ledger'));
+
+        $this->assertDatabaseHas('ledger_reconciliations', [
+            'transaction_type' => LedgerEntryService::TYPE_CUSTOMER_PAYMENT,
+            'transaction_id' => $payment->id,
+            'reconciled_by' => $finance->id,
+            'note' => 'Cocok dengan mutasi bank',
+        ]);
+
+        $this->actingAs($finance)
+            ->from(route('reports.ledger'))
+            ->post(route('reports.ledger.reconcile'), [
+                'transaction_type' => LedgerEntryService::TYPE_CUSTOMER_PAYMENT,
+                'transaction_id' => $payment->id,
+                'note' => 'Diperiksa kembali',
+            ])
+            ->assertRedirect(route('reports.ledger'));
+
+        $this->assertDatabaseCount('ledger_reconciliations', 1);
+        $this->assertDatabaseHas('ledger_reconciliations', [
+            'transaction_type' => LedgerEntryService::TYPE_CUSTOMER_PAYMENT,
+            'transaction_id' => $payment->id,
+            'note' => 'Diperiksa kembali',
+        ]);
+    }
+
+    public function test_finance_ledger_balance_and_csv_follow_the_selected_period_and_shortcut(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        DeliveryOrderPayment::factory()->create([
+            'payment_date' => today()->subMonth()->toDateString(),
+            'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
+            'amount' => 100000,
+        ]);
+        DeliveryOrderPayment::factory()->create([
+            'payment_date' => today()->toDateString(),
+            'payment_method' => DeliveryOrderPayment::METHOD_CASH,
+            'amount' => 200000,
+        ]);
+        DeliveryOrderPayment::factory()->create([
+            'payment_date' => today()->toDateString(),
+            'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
+            'amount' => 300000,
+        ]);
+        Expense::factory()->create([
+            'status' => Expense::STATUS_APPROVED,
+            'paid_date' => today()->toDateString(),
+            'amount' => 50000,
+        ]);
+        OtherIncome::factory()->create([
+            'status' => OtherIncome::STATUS_APPROVED,
+            'income_date' => today()->toDateString(),
+            'amount' => 30000,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('reports.ledger', [
+                'period' => 'month',
+                'month' => today()->format('Y-m'),
+            ]))
+            ->assertOk()
+            ->assertViewHas('openingBalance', 100000)
+            ->assertViewHas('periodIncoming', 530000)
+            ->assertViewHas('periodOutgoing', 50000)
+            ->assertViewHas('closingBalance', 580000);
+
+        $cashResponse = $this->get(route('reports.ledger.export', [
+            'period' => 'month',
+            'month' => today()->format('Y-m'),
+            'ledger_view' => 'cash',
+        ]))->assertDownload('buku-kas-month-'.today()->format('Y-m-01').'.csv');
+        $cashCsv = $cashResponse->streamedContent();
+        $this->assertStringContainsString('Pembayaran pelanggan', $cashCsv);
+        $this->assertStringContainsString('200000', $cashCsv);
+        $this->assertStringNotContainsString('300000', $cashCsv);
+
+        $bankResponse = $this->get(route('reports.ledger.export', [
+            'period' => 'month',
+            'month' => today()->format('Y-m'),
+            'ledger_view' => 'bank',
+        ]))->assertDownload('buku-kas-month-'.today()->format('Y-m-01').'.csv');
+        $bankCsv = $bankResponse->streamedContent();
+        $this->assertStringContainsString('300000', $bankCsv);
+        $this->assertStringNotContainsString('200000', $bankCsv);
     }
 
     public function test_operator_dashboard_keeps_secondary_actions_and_recent_data_in_disclosures(): void

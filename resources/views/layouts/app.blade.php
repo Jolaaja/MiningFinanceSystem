@@ -58,7 +58,7 @@
                         <span class="finance-nav-copy"><strong>LPJ</strong><small>Pertanggungjawaban dana</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
-                    <a class="finance-nav-item {{ request()->routeIs('reports.*') && request('section') === 'ledger' ? 'active' : '' }}" aria-current="{{ request()->routeIs('reports.*') && request('section') === 'ledger' ? 'page' : 'false' }}" href="{{ route('reports.index', ['section' => 'ledger']) }}">
+                    <a class="finance-nav-item {{ request()->routeIs('reports.ledger') ? 'active' : '' }}" aria-current="{{ request()->routeIs('reports.ledger') ? 'page' : 'false' }}" href="{{ route('reports.ledger') }}">
                         <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></span>
                         <span class="finance-nav-copy"><strong>Buku Kas</strong><small>Mutasi rekening dan kas tunai</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>

@@ -15,6 +15,7 @@ use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FinanceMasterController;
 use App\Http\Controllers\FundRequestController;
+use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperatorHistoryController;
 use App\Http\Controllers\OtherIncomeController;
@@ -180,6 +181,15 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::get('/laporan', ReportController::class)
         ->middleware('can:view-business-reports')
         ->name('reports.index');
+    Route::get('/laporan/buku-kas', [LedgerController::class, 'index'])
+        ->middleware('can:review-finance')
+        ->name('reports.ledger');
+    Route::post('/laporan/buku-kas/rekonsiliasi', [LedgerController::class, 'reconcile'])
+        ->middleware('can:review-finance')
+        ->name('reports.ledger.reconcile');
+    Route::get('/laporan/buku-kas/unduh', [LedgerController::class, 'export'])
+        ->middleware('can:review-finance')
+        ->name('reports.ledger.export');
     Route::get('/laporan/unduh', [ReportController::class, 'export'])
         ->middleware('can:view-business-reports')
         ->name('reports.export');

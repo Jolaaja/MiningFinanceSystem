@@ -12,6 +12,7 @@ use App\Models\PayrollItem;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -20,10 +21,17 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request): View|RedirectResponse
     {
+        if ($request->query('section') === 'ledger') {
+            return redirect()->route('reports.ledger', $request->query());
+        }
+
         [$period, $month, $weekStart, $startDate, $endDate] = $this->periodRange($request);
-        $section = $request->query('section') === 'ledger' ? 'ledger' : 'report';
+        $section = 'report';
+        /** @var User $user */
+        $user = $request->user();
+
         $periodStart = CarbonImmutable::parse($startDate)->startOfDay();
         $periodEnd = CarbonImmutable::parse($endDate)->endOfDay();
         $approvedExpenses = $this->expensesForPeriod($startDate, $endDate)
@@ -37,8 +45,6 @@ class ReportController extends Controller
         $approvedOtherIncomes = OtherIncome::query()
             ->where('status', OtherIncome::STATUS_APPROVED)
             ->whereBetween('income_date', [$startDate, $endDate]);
-        /** @var User $user */
-        $user = $request->user();
         $canReviewFinance = $user->canReviewFinance();
         $deliveryRevenueDetails = $canReviewFinance
             ? (clone $approvedDeliveries)
