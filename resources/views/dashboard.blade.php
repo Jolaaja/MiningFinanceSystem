@@ -27,7 +27,7 @@
             @can('submit-deliveries')
                 <a class="button button-primary dashboard-primary-action" href="{{ route('deliveries.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg>Catat muat-bongkar</a>
             @elseif ($canReview)
-                <a class="button button-primary dashboard-primary-action" href="{{ route('deliveries.index') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h8M8 17h4"/></svg>Tinjau pendapatan</a>
+                <a class="button button-primary dashboard-primary-action" href="{{ route('customer-invoices.create', ['source' => 'vehicle']) }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m5-14.5c0-1.4-2-2.5-5-2.5s-5 1.1-5 2.5 2 2.5 5 2.5 5 1.1 5 2.5-2 2.5-5 2.5-5 1.1-5 2.5 2 2.5 5 2.5 5-1.1 5-2.5"/></svg>Buat invoice DT/CD</a>
             @else
                 <a class="button button-primary dashboard-primary-action" href="{{ route('expenses.create') }}"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6"/></svg>{{ auth()->user()->role === 'owner' ? 'Catat pengeluaran Direktur' : 'Catat pengeluaran' }}</a>
             @endcan
@@ -390,12 +390,12 @@
         </summary>
         <section class="stat-grid" aria-label="Statistik ringkasan">
         @if ($canReview)
-            <a class="stat-card stat-card-link" href="{{ route('reports.index') }}">
+            <a class="stat-card stat-card-link" href="{{ route('vehicle-revenue.index') }}">
                 <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m5-14.5c0-1.4-2-2.5-5-2.5s-5 1.1-5 2.5 2 2.5 5 2.5 5 1.1 5 2.5-2 2.5-5 2.5-5 1.1-5 2.5 2 2.5 5 2.5 5-1.1 5-2.5"/></svg></div>
-                <div class="stat-label">Pendapatan perjalanan disetujui · {{ $periodShortLabel }}</div>
-                <div class="stat-value">Rp {{ number_format($approvedRevenueTotal, 0, ',', '.') }}</div>
-                <div class="stat-note">Nilai perjalanan yang sudah diverifikasi Keuangan</div>
-                <span class="stat-link-hint">Lihat rincian <span aria-hidden="true">→</span></span>
+                <div class="stat-label">Pemasukan DT/CD · {{ $periodShortLabel }}</div>
+                <div class="stat-value">Rp {{ number_format($periodVehicleRevenue, 0, ',', '.') }}</div>
+                <div class="stat-note">{{ number_format($todayVehicleCompletedCount, 0, ',', '.') }} kendaraan selesai hari ini · {{ number_format($todayVehicleOpenCount, 0, ',', '.') }} belum keluar</div>
+                <span class="stat-link-hint">Buka data operasional <span aria-hidden="true">→</span></span>
             </a>
             <a class="stat-card stat-card-link" href="{{ route('reports.index') }}">
                 <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6m-6 4h3"/></svg></div>
@@ -404,19 +404,19 @@
                 <div class="stat-note">Biaya operasional yang telah disetujui</div>
                 <span class="stat-link-hint">Lihat rincian <span aria-hidden="true">→</span></span>
             </a>
-            <a class="stat-card stat-card-link" href="{{ route('delivery-orders.index', ['status' => 'outstanding']) }}">
+            <a class="stat-card stat-card-link" href="{{ route('customer-invoices.index', ['status' => 'unpaid']) }}">
                 <div class="stat-icon icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/><path d="M8 9h8M8 13h5"/></svg></div>
-                <div class="stat-label">Total piutang customer</div>
-                <div class="stat-value">Rp {{ number_format($outstandingReceivableTotal, 0, ',', '.') }}</div>
-                <div class="stat-note">Nilai tagihan belum tertutup dari pesanan aktif</div>
-                <span class="stat-link-hint">Lihat pesanan <span aria-hidden="true">→</span></span>
+                <div class="stat-label">Invoice belum lunas</div>
+                <div class="stat-value">{{ number_format($unpaidInvoiceCount, 0, ',', '.') }} <span class="stat-unit">invoice</span></div>
+                <div class="stat-note">Riwayat, rincian, cetak, dan pembayaran</div>
+                <span class="stat-link-hint">Buka daftar invoice <span aria-hidden="true">→</span></span>
             </a>
-            <a class="stat-card stat-card-link" href="{{ $canReview ? route('reports.ledger') : route('reports.index') }}">
+            <a class="stat-card stat-card-link" href="{{ route('customer-payments.index') }}">
                 <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12v12"/><path d="m19 7-9 9-4-4-4 4"/><path d="M3 20h18"/></svg></div>
-                <div class="stat-label">Saldo kas &amp; bank · {{ $periodShortLabel }}</div>
+                <div class="stat-label">Pembayaran pelanggan · {{ $periodShortLabel }}</div>
                 <div class="stat-value">Rp {{ number_format($cashReceivedTotal, 0, ',', '.') }}</div>
-                <div class="stat-note">Pembayaran pelanggan, pemasukan lain, dan pengembalian sisa LPJ</div>
-                <span class="stat-link-hint">Lihat rincian <span aria-hidden="true">→</span></span>
+                <div class="stat-note">Catatan pembayaran transfer dan tunai</div>
+                <span class="stat-link-hint">Buka riwayat pembayaran <span aria-hidden="true">→</span></span>
             </a>
         @elseif ($canViewBusinessReports)
             <a class="stat-card stat-card-link" href="{{ route('reports.index') }}">

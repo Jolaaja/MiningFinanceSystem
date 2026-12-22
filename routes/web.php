@@ -56,8 +56,10 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::middleware('can:review-finance')->group(function (): void {
         Route::get('/riwayat-pesanan-unit', [VehicleRevenueController::class, 'index'])->name('vehicle-revenue.index');
         Route::post('/riwayat-pesanan-unit/tarif', [VehicleRevenueController::class, 'storeRate'])->name('vehicle-revenue.rates.store');
+        Route::post('/riwayat-pesanan-unit/tarif/salin', [VehicleRevenueController::class, 'copyRate'])->name('vehicle-revenue.rates.copy');
         Route::post('/riwayat-pesanan-unit/kunci-rekap', [VehicleRevenueController::class, 'lockRecap'])->name('vehicle-revenue.lock');
         Route::get('/riwayat-pesanan-unit/{vehicleVisit}/foto/{side}', [VehicleRevenueController::class, 'photo'])->name('vehicle-revenue.photo');
+        Route::get('/riwayat-pesanan-unit/{vehicleVisit}/rincian', [VehicleRevenueController::class, 'show'])->name('vehicle-revenue.show');
     });
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::get('/panduan', UserGuideController::class)->name('user-guide.index');
@@ -110,6 +112,12 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
             ->name('customer-invoices.allocations.update');
         Route::get('/invoice-pelanggan/{customerInvoice}', [CustomerInvoiceController::class, 'show'])
             ->name('customer-invoices.show');
+    });
+    Route::middleware('can:manage-customer-invoices')->group(function (): void {
+        Route::get('/pembayaran-pelanggan', [CustomerInvoicePaymentController::class, 'index'])->name('customer-payments.index');
+        Route::get('/pembayaran-pelanggan/catat', [CustomerInvoicePaymentController::class, 'create'])->name('customer-payments.create');
+        Route::post('/pembayaran-pelanggan', [CustomerInvoicePaymentController::class, 'storeGeneral'])->name('customer-payments.store');
+        Route::get('/pembayaran-pelanggan/{payment}', [CustomerInvoicePaymentController::class, 'show'])->name('customer-payments.show');
     });
     Route::get('/bukti-foto/{photoEvidence}/status', [PhotoEvidenceController::class, 'status'])
         ->name('photo-evidences.status');

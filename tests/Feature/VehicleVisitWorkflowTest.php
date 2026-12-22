@@ -141,4 +141,78 @@ class VehicleVisitWorkflowTest extends TestCase
         $this->assertSame(300000, $recap->refresh()->lines()->sole()->unit_rate);
         $this->post(route('vehicle-revenue.lock'), ['recap_date' => today()->toDateString()])->assertConflict();
     }
+
+    public function test_finance_can_set_copy_and_edit_global_daily_vehicle_rates(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->post(route('vehicle-revenue.rates.store'), [
+                'effective_from' => today()->subDay()->toDateString(),
+                'dt_rate' => 1200000,
+                'cd_rate' => 300000,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseCount('vehicle_rates', 2);
+        $this->assertTrue(
+            VehicleRate::query()
+                ->where('customer_name', '*')
+                ->where('vehicle_type', VehicleVisit::VEHICLE_DUMP_TRUCK)
+                ->whereDate('effective_from', today()->subDay())
+                ->where('rate', 1200000)
+                ->exists(),
+        );
+
+        $this->post(route('vehicle-revenue.rates.copy'), [
+            'source_date' => today()->subDay()->toDateString(),
+            'target_date' => today()->toDateString(),
+            'date' => today()->toDateString(),
+        ])->assertRedirect();
+
+        $this->assertTrue(
+            VehicleRate::query()
+                ->where('customer_name', '*')
+                ->where('vehicle_type', VehicleVisit::VEHICLE_COLT_DIESEL)
+                ->whereDate('effective_from', today())
+                ->where('rate', 300000)
+                ->exists(),
+        );
+
+        $this->get(route('vehicle-revenue.index', ['date' => today()->toDateString()]))
+            ->assertOk()
+            ->assertSeeText('Pengaturan Tarif')
+            ->assertSeeText('Pemasukan Harian')
+            ->assertSeeText('Lihat rincian kendaraan');
+    }
+
+    public function test_finance_can_open_vehicle_operational_detail(): void
+    {
+        $this->freezeTime();
+        Storage::fake('local');
+        $finance = User::factory()->create(['role' => 'finance']);
+        $manager = User::factory()->create(['role' => 'operator']);
+        $visit = VehicleVisit::query()->create([
+            'visit_number' => 'PU-'.today()->format('Ymd').'-000001',
+            'customer_name' => 'PT Contoh',
+            'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+            'plate_number' => 'A 1682 DX',
+            'arrived_at' => now()->setTime(8, 11),
+            'arrival_photo_path' => 'vehicle-visits/arrival/detail.jpg',
+            'departed_at' => now()->setTime(10, 0),
+            'departure_photo_path' => 'vehicle-visits/departure/detail.jpg',
+            'recorded_by' => $manager->id,
+        ]);
+        Storage::disk('local')->put($visit->arrival_photo_path, 'arrival');
+        Storage::disk('local')->put($visit->departure_photo_path, 'departure');
+
+        $this->actingAs($finance)
+            ->get(route('vehicle-revenue.show', $visit))
+            ->assertOk()
+            ->assertSeeText('PT Contoh')
+            ->assertSeeText('A 1682 DX')
+            ->assertSeeText('08:11')
+            ->assertSeeText('10:00');
+    }
 }

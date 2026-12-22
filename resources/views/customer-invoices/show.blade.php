@@ -14,7 +14,7 @@
         <p class="muted">Ukuran cetak: {{ $invoice->paperSizeLabel() }}. Invoice siap dicetak atau disimpan sebagai PDF melalui dialog cetak peramban.</p>
         <div class="action-row">
             <a class="button button-secondary" href="{{ route('customer-invoices.index') }}">← Semua invoice</a>
-            <button class="button button-primary" type="button" data-invoice-print>Cetak / Simpan PDF</button>
+        <button class="button button-primary" type="button" data-invoice-print>Download PDF / Cetak</button>
         </div>
     </div>
 
@@ -285,7 +285,7 @@
                     <div><dt>Nomor pesanan</dt><dd>{{ $invoice->order->orderNumber() }}</dd></div>
                     <div><dt>Material</dt><dd>{{ $invoice->order->material_name }}</dd></div>
                 @else
-                    <div><dt>Sumber invoice</dt><dd>Manual / lainnya</dd></div>
+                    <div><dt>Sumber invoice</dt><dd>{{ $vehicleLineGroups->isNotEmpty() ? 'DT/CD operasional' : 'Manual / lainnya' }}</dd></div>
                     @if ($invoice->customer_reference)
                         <div><dt>Referensi</dt><dd>{{ $invoice->customer_reference }}</dd></div>
                     @endif
@@ -305,22 +305,37 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach ($invoice->lines as $line)
-                        <tr>
-                            <td>{{ $line->delivery_date?->translatedFormat('d M Y') ?? '—' }}</td>
-                            <td>
-                                <strong>{{ $line->description ?? $line->vehicle_plate }}</strong>
-                                @if ($line->description && $line->vehicle_plate)
-                                    <small>{{ $line->vehicle_plate }}</small>
-                                @endif
-                                @if ($line->driver_name)<small>{{ $line->driver_name }}</small>@endif
-                                @if ($line->ticket_reference)<small>Tiket {{ $line->ticket_reference }}</small>@endif
-                            </td>
-                            <td>{{ number_format((float) $line->billable_quantity, 2, ',', '.') }} {{ $line->quantity_unit }}</td>
-                            <td>Rp {{ number_format($line->unit_price, 0, ',', '.') }} / {{ $line->quantity_unit }}</td>
-                            <td class="amount">Rp {{ number_format($line->amount, 0, ',', '.') }}</td>
-                        </tr>
-                    @endforeach
+                    @if ($vehicleLineGroups->isNotEmpty())
+                        @foreach ($vehicleLineGroups as $vehicleGroup)
+                            <tr>
+                                <td>{{ $vehicleGroup['date']?->translatedFormat('d M Y') ?? '—' }}</td>
+                                <td>
+                                    <strong>{{ $vehicleGroup['label'] }}</strong>
+                                    @if ($vehicleGroup['vehicle_plates'])<small>{{ $vehicleGroup['vehicle_plates'] }}</small>@endif
+                                </td>
+                                <td>{{ $vehicleGroup['quantity'] }} unit</td>
+                                <td>Rp {{ number_format($vehicleGroup['unit_price'], 0, ',', '.') }} / unit</td>
+                                <td class="amount">Rp {{ number_format($vehicleGroup['amount'], 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                    @else
+                        @foreach ($invoice->lines as $line)
+                            <tr>
+                                <td>{{ $line->delivery_date?->translatedFormat('d M Y') ?? '—' }}</td>
+                                <td>
+                                    <strong>{{ $line->description ?? $line->vehicle_plate }}</strong>
+                                    @if ($line->description && $line->vehicle_plate)
+                                        <small>{{ $line->vehicle_plate }}</small>
+                                    @endif
+                                    @if ($line->driver_name)<small>{{ $line->driver_name }}</small>@endif
+                                    @if ($line->ticket_reference)<small>Tiket {{ $line->ticket_reference }}</small>@endif
+                                </td>
+                                <td>{{ number_format((float) $line->billable_quantity, 2, ',', '.') }} {{ $line->quantity_unit }}</td>
+                                <td>Rp {{ number_format($line->unit_price, 0, ',', '.') }} / {{ $line->quantity_unit }}</td>
+                                <td class="amount">Rp {{ number_format($line->amount, 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                    @endif
                 </tbody>
             </table>
         </div>

@@ -9,6 +9,8 @@ use App\Models\Delivery;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderPayment;
 use App\Models\User;
+use App\Models\VehicleRate;
+use App\Models\VehicleVisit;
 use App\Services\LedgerEntryService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -67,6 +69,17 @@ class CustomerInvoiceWorkflowTest extends TestCase
             ->assertSessionHasErrors('status');
 
         $this->assertModelExists($unpaid);
+
+        $this->get(route('customer-invoices.index', [
+            'customer' => 'PT Belum Dibayar',
+            'date_from' => today()->subDays(7)->toDateString(),
+            'date_to' => today()->toDateString(),
+            'status' => 'unpaid',
+            'sort' => 'oldest',
+        ]))
+            ->assertOk()
+            ->assertSeeText('PT Belum Dibayar')
+            ->assertSeeText('Belum lunas');
     }
 
     public function test_invoice_create_and_detail_guide_users_through_invoice_flow(): void
@@ -86,7 +99,7 @@ class CustomerInvoiceWorkflowTest extends TestCase
             ->assertOk()
             ->assertSeeText('Cara mengelola invoice')
             ->assertSeeText('Alokasi pembayaran')
-            ->assertSeeText('Cetak / Simpan PDF');
+            ->assertSeeText('Download PDF / Cetak');
     }
 
     public function test_finance_can_issue_and_print_an_invoice_for_selected_completed_deliveries(): void
@@ -308,6 +321,83 @@ class CustomerInvoiceWorkflowTest extends TestCase
             ->assertSeeText('Rp 6.250.000');
     }
 
+    public function test_finance_can_create_vehicle_invoice_from_completed_dt_and_cd_visits(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        VehicleRate::query()->create([
+            'customer_name' => '*',
+            'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+            'effective_from' => today()->subDay(),
+            'rate' => 1200000,
+            'updated_by' => $finance->id,
+        ]);
+        VehicleRate::query()->create([
+            'customer_name' => '*',
+            'vehicle_type' => VehicleVisit::VEHICLE_COLT_DIESEL,
+            'effective_from' => today()->subDay(),
+            'rate' => 300000,
+            'updated_by' => $finance->id,
+        ]);
+
+        for ($index = 1; $index <= 4; $index++) {
+            VehicleVisit::query()->create([
+                'visit_number' => 'PU-'.today()->format('Ymd').'-'.str_pad((string) $index, 6, '0', STR_PAD_LEFT),
+                'customer_name' => 'Adi',
+                'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+                'plate_number' => 'DT-'.$index,
+                'arrived_at' => today()->setTime(8, $index),
+                'arrival_photo_path' => "vehicle-visits/arrival/dt-{$index}.jpg",
+                'departed_at' => today()->setTime(10, $index),
+                'departure_photo_path' => "vehicle-visits/departure/dt-{$index}.jpg",
+                'recorded_by' => $operator->id,
+            ]);
+        }
+        for ($index = 1; $index <= 2; $index++) {
+            VehicleVisit::query()->create([
+                'visit_number' => 'PU-'.today()->format('Ymd').'-'.str_pad((string) ($index + 4), 6, '0', STR_PAD_LEFT),
+                'customer_name' => 'Adi',
+                'vehicle_type' => VehicleVisit::VEHICLE_COLT_DIESEL,
+                'plate_number' => 'CD-'.$index,
+                'arrived_at' => today()->setTime(9, $index),
+                'arrival_photo_path' => "vehicle-visits/arrival/cd-{$index}.jpg",
+                'departed_at' => today()->setTime(11, $index),
+                'departure_photo_path' => "vehicle-visits/departure/cd-{$index}.jpg",
+                'recorded_by' => $operator->id,
+            ]);
+        }
+
+        $this->actingAs($finance)
+            ->get(route('customer-invoices.create', [
+                'source' => 'vehicle',
+                'vehicle_customer' => 'Adi',
+                'vehicle_transaction_date' => today()->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertSeeText('Rp 5.400.000');
+
+        $this->post(route('customer-invoices.store'), [
+            'source' => 'vehicle',
+            'vehicle_customer' => 'Adi',
+            'vehicle_transaction_date' => today()->toDateString(),
+        ])->assertRedirect();
+
+        $invoice = CustomerInvoice::query()->sole();
+        $this->assertSame('Adi', $invoice->customer_name);
+        $this->assertSame(today()->addDays(14)->toDateString(), $invoice->due_date->toDateString());
+        $this->assertSame(5400000, $invoice->totalAmount());
+        $this->assertDatabaseCount('customer_invoice_lines', 6);
+        $this->assertSame(6, $invoice->lines()->whereNotNull('vehicle_visit_id')->count());
+
+        $this->get(route('customer-invoices.show', $invoice))
+            ->assertOk()
+            ->assertSeeText('4 unit')
+            ->assertSeeText('2 unit')
+            ->assertSeeText('Rp 5.400.000');
+    }
+
     public function test_manual_invoice_requires_a_customer_and_at_least_one_line_item(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);
@@ -449,6 +539,44 @@ class CustomerInvoiceWorkflowTest extends TestCase
         $this->get(route('customer-invoices.index', ['status' => 'partial']))
             ->assertOk()
             ->assertSeeText('PT Pembayar Manual');
+    }
+
+    public function test_finance_can_list_record_and_open_customer_payment_history(): void
+    {
+        Storage::fake('local');
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $invoice = $this->createManualInvoice($finance, [
+            'customer_name' => 'PT Riwayat Bayar',
+        ]);
+
+        $this->actingAs($finance)
+            ->post(route('customer-payments.store'), [
+                'customer_invoice_id' => $invoice->id,
+                'payment_date' => today()->toDateString(),
+                'amount' => 750000,
+                'payment_method' => 'cash',
+                'payment_reference' => 'TUNAI-001',
+                'payment_evidence' => UploadedFile::fake()->image('bukti-tunai.jpg'),
+            ])
+            ->assertRedirect(route('customer-invoices.show', $invoice));
+
+        $payment = CustomerInvoicePayment::query()->sole();
+
+        $this->get(route('customer-payments.index', ['customer' => 'PT Riwayat Bayar']))
+            ->assertOk()
+            ->assertSeeText('PT Riwayat Bayar')
+            ->assertSeeText('Tunai')
+            ->assertSeeText('Rp 750.000');
+
+        $this->get(route('customer-payments.show', $payment))
+            ->assertOk()
+            ->assertSeeText('PMT-'.str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT))
+            ->assertSeeText('PT Riwayat Bayar')
+            ->assertSeeText('TUNAI-001')
+            ->assertSeeText('Rp 750.000');
+
+        $this->assertSame(750000, $invoice->fresh()->amountPaid());
     }
 
     public function test_manual_invoice_payment_cannot_exceed_the_outstanding_balance(): void

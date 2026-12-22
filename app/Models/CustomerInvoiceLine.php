@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'customer_invoice_id',
     'delivery_id',
+    'vehicle_visit_id',
     'description',
     'delivery_date',
     'vehicle_plate',
@@ -44,5 +45,10 @@ class CustomerInvoiceLine extends Model
     public function delivery(): BelongsTo
     {
         return $this->belongsTo(Delivery::class);
+    }
+
+    public function vehicleVisit(): BelongsTo
+    {
+        return $this->belongsTo(VehicleVisit::class);
     }
 }

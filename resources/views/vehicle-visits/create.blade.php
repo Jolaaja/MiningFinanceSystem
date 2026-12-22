@@ -8,7 +8,7 @@
         <p class="muted">Catat kendaraan saat masuk dan lengkapi foto keluar sebelum meninggalkan lokasi. Waktu dan nomor catatan dibuat otomatis.</p>
     </div>
 
-    @if ($customers->isEmpty())
+    @if (! $hasEntryRates)
         <section class="panel empty-state">
             <span aria-hidden="true">!</span>
             <strong>Tarif customer belum disiapkan</strong>
@@ -36,12 +36,12 @@
                     </div>
                     <div class="field">
                         <label for="customer_name">Customer <span class="required">*</span></label>
-                        <select id="customer_name" name="customer_name" required>
-                            <option value="">Pilih customer</option>
+                        <input id="customer_name" name="customer_name" value="{{ old('customer_name') }}" maxlength="255" list="vehicle-customers" placeholder="Masukkan nama customer" required>
+                        <datalist id="vehicle-customers">
                             @foreach ($customers as $customer)
-                                <option value="{{ $customer }}" @selected(old('customer_name') === $customer)>{{ $customer }}</option>
+                                <option value="{{ $customer }}">
                             @endforeach
-                        </select>
+                        </datalist>
                         @error('customer_name')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                     <div class="field">

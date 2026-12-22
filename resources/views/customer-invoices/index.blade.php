@@ -6,8 +6,21 @@
 @section('content')
     <div class="page-intro page-intro-between">
         <p class="muted">Terbitkan invoice dari perjalanan pesanan atau buat invoice manual untuk tagihan lainnya.</p>
-        <a class="button button-primary" href="{{ route('customer-invoices.create') }}">＋ Buat invoice</a>
+        <div class="filter-actions">
+            <a class="button button-secondary" href="{{ route('vehicle-revenue.index') }}">Rekap pemasukan kendaraan harian</a>
+            <a class="button button-primary" href="{{ route('customer-invoices.create') }}">Buat invoice</a>
+        </div>
     </div>
+
+    <section class="panel" aria-labelledby="vehicle-revenue-shortcut-heading">
+        <div class="panel-heading">
+            <div>
+                <h3 id="vehicle-revenue-shortcut-heading">Pemasukan dari operasional kendaraan</h3>
+                <p class="muted">Buka rekap harian DT/CD dari catatan Pengawas, atur tarif berlaku, lalu periksa rincian kendaraan dan fotonya.</p>
+            </div>
+            <a class="button button-secondary" href="{{ route('vehicle-revenue.index') }}">Buka rekap harian</a>
+        </div>
+    </section>
 
     <details class="panel finance-feature-guide" open>
         <summary class="finance-guide-summary">
@@ -64,12 +77,64 @@
         </div>
     </section>
 
+    <section class="stat-grid" aria-label="Ringkasan invoice">
+        <article class="stat-card">
+            <div class="stat-label">Total invoice</div>
+            <div class="stat-value">{{ number_format($invoiceSummary['count'], 0, ',', '.') }}</div>
+            <div class="stat-note">Rp {{ number_format($invoiceSummary['total'], 0, ',', '.') }}</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-label">Sudah lunas / dibayar</div>
+            <div class="stat-value">Rp {{ number_format($invoiceSummary['paid'], 0, ',', '.') }}</div>
+            <div class="stat-note">Seluruh pembayaran tercatat</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-label">Belum lunas</div>
+            <div class="stat-value">Rp {{ number_format($invoiceSummary['unpaid'], 0, ',', '.') }}</div>
+            <div class="stat-note">Sisa seluruh invoice</div>
+        </article>
+    </section>
+
     <section class="panel">
         <form method="GET" action="{{ route('customer-invoices.index') }}" class="filter-row" role="search" aria-label="Cari dan saring invoice customer">
-            @if ($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
             <div class="field filter-search">
                 <label for="invoice-search">Cari invoice</label>
                 <input id="invoice-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Nomor INV, pelanggan, atau material">
+            </div>
+            <div class="field">
+                <label for="invoice-date-from">Dari tanggal</label>
+                <input id="invoice-date-from" name="date_from" type="date" value="{{ $filters['date_from'] ?? '' }}">
+            </div>
+            <div class="field">
+                <label for="invoice-date-to">Sampai tanggal</label>
+                <input id="invoice-date-to" name="date_to" type="date" value="{{ $filters['date_to'] ?? '' }}">
+            </div>
+            <div class="field">
+                <label for="invoice-customer">Pelanggan</label>
+                <select id="invoice-customer" name="customer">
+                    <option value="">Semua pelanggan</option>
+                    @foreach ($customers as $customer)
+                        <option value="{{ $customer }}" @selected(($filters['customer'] ?? '') === $customer)>{{ $customer }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="field">
+                <label for="invoice-status">Status pembayaran</label>
+                <select id="invoice-status" name="status">
+                    <option value="">Semua status</option>
+                    <option value="unpaid" @selected(($filters['status'] ?? '') === 'unpaid')>Belum lunas</option>
+                    <option value="partial" @selected(($filters['status'] ?? '') === 'partial')>Dibayar sebagian</option>
+                    <option value="paid" @selected(($filters['status'] ?? '') === 'paid')>Lunas</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="invoice-sort">Urutkan</label>
+                <select id="invoice-sort" name="sort">
+                    <option value="newest" @selected(($filters['sort'] ?? 'newest') === 'newest')>Terbaru</option>
+                    <option value="oldest" @selected(($filters['sort'] ?? '') === 'oldest')>Terlama</option>
+                    <option value="amount_desc" @selected(($filters['sort'] ?? '') === 'amount_desc')>Total terbesar</option>
+                    <option value="amount_asc" @selected(($filters['sort'] ?? '') === 'amount_asc')>Total terkecil</option>
+                </select>
             </div>
             <div class="filter-actions">
                 <button class="button button-primary" type="submit">Cari invoice</button>
@@ -114,6 +179,8 @@
                                     <strong>{{ $invoice->customer_name ?? $invoice->order?->customer_name ?? 'Pelanggan' }}</strong>
                                     @if ($invoice->order)
                                         <small>{{ $invoice->order->orderNumber() }}</small>
+                                    @elseif ($invoice->is_vehicle_invoice)
+                                        <small>DT/CD operasional</small>
                                     @else
                                         <small>Invoice manual</small>
                                     @endif

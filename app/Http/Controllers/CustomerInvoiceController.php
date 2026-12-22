@@ -7,10 +7,13 @@ use App\Models\Delivery;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderPayment;
 use App\Models\User;
+use App\Models\VehicleRate;
+use App\Models\VehicleVisit;
 use App\Services\AuditTrail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -24,13 +27,21 @@ class CustomerInvoiceController extends Controller
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'customer' => ['nullable', 'string', 'max:255'],
             'status' => ['nullable', Rule::in(['unpaid', 'partial', 'paid'])],
+            'sort' => ['nullable', Rule::in(['newest', 'oldest', 'amount_desc', 'amount_asc'])],
         ]);
         $search = trim($filters['q'] ?? '');
         $status = $filters['status'] ?? null;
-        $invoices = CustomerInvoice::query()
+        $customer = trim($filters['customer'] ?? '');
+        $sort = $filters['sort'] ?? 'newest';
+
+        $invoicesQuery = CustomerInvoice::query()
             ->with('order')
             ->withCount('lines')
+            ->withExists(['lines as is_vehicle_invoice' => fn (Builder $query) => $query->whereNotNull('vehicle_visit_id')])
             ->withSum('lines', 'amount')
             ->withSum('paymentAllocations', 'amount')
             ->withSum('manualPayments', 'amount')
@@ -51,15 +62,54 @@ class CustomerInvoiceController extends Controller
                     }
                 });
             })
-            ->when($status !== null, fn (Builder $query) => $this->applyPaymentStatus($query, $status))
-            ->latest('invoice_date')
-            ->latest('id')
+            ->when($customer !== '', fn (Builder $query) => $query->where(function (Builder $customerQuery) use ($customer): void {
+                $customerQuery
+                    ->where('customer_name', $customer)
+                    ->orWhereHas('order', fn (Builder $orderQuery) => $orderQuery->where('customer_name', $customer));
+            }))
+            ->when(isset($filters['date_from']), fn (Builder $query) => $query->whereDate('invoice_date', '>=', $filters['date_from']))
+            ->when(isset($filters['date_to']), fn (Builder $query) => $query->whereDate('invoice_date', '<=', $filters['date_to']))
+            ->when($status !== null, fn (Builder $query) => $this->applyPaymentStatus($query, $status));
+
+        $invoices = match ($sort) {
+            'oldest' => $invoicesQuery->oldest('invoice_date')->oldest('id'),
+            'amount_desc' => $invoicesQuery->orderByDesc(
+                DB::raw('(SELECT COALESCE(SUM(amount), 0) FROM customer_invoice_lines WHERE customer_invoice_id = customer_invoices.id)')
+            )->latest('id'),
+            'amount_asc' => $invoicesQuery->orderBy(
+                DB::raw('(SELECT COALESCE(SUM(amount), 0) FROM customer_invoice_lines WHERE customer_invoice_id = customer_invoices.id)')
+            )->latest('id'),
+            default => $invoicesQuery->latest('invoice_date')->latest('id'),
+        };
+
+        $invoices = $invoices
             ->paginate(15)
             ->withQueryString();
+
+        $customers = CustomerInvoice::query()
+            ->whereNotNull('customer_name')
+            ->distinct()
+            ->orderBy('customer_name')
+            ->pluck('customer_name')
+            ->merge(DeliveryOrder::query()->distinct()->orderBy('customer_name')->pluck('customer_name'))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+
+        $allInvoices = CustomerInvoice::query()->with('lines')->with('paymentAllocations')->with('manualPayments')->get();
+        $invoiceSummary = [
+            'count' => $allInvoices->count(),
+            'total' => $allInvoices->sum(fn (CustomerInvoice $invoice): int => $invoice->totalAmount()),
+            'paid' => $allInvoices->sum(fn (CustomerInvoice $invoice): int => $invoice->amountPaid()),
+            'unpaid' => $allInvoices->sum(fn (CustomerInvoice $invoice): int => $invoice->remainingAmount()),
+        ];
 
         return view('customer-invoices.index', [
             'invoices' => $invoices,
             'filters' => $filters,
+            'customers' => $customers,
+            'invoiceSummary' => $invoiceSummary,
             'statusCounts' => [
                 'all' => CustomerInvoice::query()->count(),
                 'unpaid' => $this->statusCount('unpaid'),
@@ -106,9 +156,62 @@ class CustomerInvoiceController extends Controller
     {
         $filters = $request->validate([
             'delivery_order_id' => ['nullable', 'integer', Rule::exists('delivery_orders', 'id')],
-            'source' => ['nullable', Rule::in(['order', 'manual'])],
+            'source' => ['nullable', Rule::in(['order', 'manual', 'vehicle'])],
+            'vehicle_customer' => ['nullable', 'string', 'max:255'],
+            'vehicle_transaction_date' => ['nullable', 'date', 'before_or_equal:today'],
         ]);
         $source = $filters['source'] ?? 'order';
+
+        $vehicleCustomers = VehicleVisit::query()
+            ->whereNotNull('departed_at')
+            ->whereDoesntHave('customerInvoiceLine')
+            ->select('customer_name')
+            ->distinct()
+            ->orderBy('customer_name')
+            ->pluck('customer_name');
+        $vehiclePreview = collect();
+        $vehiclePreviewTotal = 0;
+        $vehicleCustomer = trim($filters['vehicle_customer'] ?? '');
+        $vehicleTransactionDate = $filters['vehicle_transaction_date'] ?? today()->toDateString();
+
+        if ($source === 'vehicle' && $vehicleCustomer !== '' && isset($filters['vehicle_transaction_date'])) {
+            $vehicleVisits = VehicleVisit::query()
+                ->where('customer_name', $vehicleCustomer)
+                ->whereDate('arrived_at', $vehicleTransactionDate)
+                ->whereNotNull('departed_at')
+                ->whereDoesntHave('customerInvoiceLine')
+                ->get();
+
+            foreach (VehicleVisit::vehicleTypes() as $type => $label) {
+                $visits = $vehicleVisits->where('vehicle_type', $type);
+                if ($visits->isEmpty()) {
+                    continue;
+                }
+
+                $rate = VehicleRate::query()
+                    ->where('customer_name', '*')
+                    ->where('vehicle_type', $type)
+                    ->whereDate('effective_from', '<=', $vehicleTransactionDate)
+                    ->latest('effective_from')
+                    ->latest('id')
+                    ->first();
+                if ($rate === null) {
+                    continue;
+                }
+
+                $count = $visits->count();
+                $amount = $count * $rate->rate;
+                $vehiclePreview->push([
+                    'vehicle_type' => $type,
+                    'label' => $label,
+                    'count' => $count,
+                    'unit_rate' => $rate->rate,
+                    'amount' => $amount,
+                    'visits' => $visits,
+                ]);
+                $vehiclePreviewTotal += $amount;
+            }
+        }
 
         $orders = DeliveryOrder::query()
             ->whereHas('deliveries', fn (Builder $query) => $query
@@ -140,17 +243,26 @@ class CustomerInvoiceController extends Controller
             'availableDeliveries' => $availableDeliveries,
             'hasApprovedDeliveries' => $hasApprovedDeliveries,
             'source' => $source,
+            'vehicleCustomers' => $vehicleCustomers,
+            'vehicleCustomer' => $vehicleCustomer,
+            'vehicleTransactionDate' => $vehicleTransactionDate,
+            'vehiclePreview' => $vehiclePreview,
+            'vehiclePreviewTotal' => $vehiclePreviewTotal,
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $source = $request->validate([
-            'source' => ['nullable', Rule::in(['order', 'manual'])],
+            'source' => ['nullable', Rule::in(['order', 'manual', 'vehicle'])],
         ])['source'] ?? 'order';
 
         if ($source === 'manual') {
             return $this->storeManualInvoice($request);
+        }
+
+        if ($source === 'vehicle') {
+            return $this->storeVehicleInvoice($request);
         }
 
         $validated = $request->validate([
@@ -231,6 +343,108 @@ class CustomerInvoiceController extends Controller
 
         return redirect()->route('customer-invoices.show', $invoice)
             ->with('success', 'Invoice pelanggan berhasil dibuat.');
+    }
+
+    private function storeVehicleInvoice(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'vehicle_customer' => ['required', 'string', 'max:255'],
+            'vehicle_transaction_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'due_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:vehicle_transaction_date'],
+            'paper_size' => ['nullable', Rule::in(CustomerInvoice::PAPER_SIZES)],
+            'recipient_label' => ['nullable', Rule::in(array_keys(CustomerInvoice::RECIPIENT_LABELS))],
+        ], [
+            'vehicle_customer.required' => 'Pilih pelanggan untuk invoice operasional.',
+            'vehicle_transaction_date.required' => 'Pilih tanggal transaksi operasional.',
+            'due_date.after_or_equal' => 'Jatuh tempo tidak boleh sebelum tanggal transaksi.',
+        ]);
+
+        $customerName = trim($validated['vehicle_customer']);
+        $transactionDate = $validated['vehicle_transaction_date'];
+
+        /** @var User $user */
+        $user = $request->user();
+        $invoice = DB::transaction(function () use ($validated, $customerName, $transactionDate, $user): CustomerInvoice {
+            $visits = VehicleVisit::query()
+                ->where('customer_name', $customerName)
+                ->whereDate('arrived_at', $transactionDate)
+                ->whereNotNull('departed_at')
+                ->whereDoesntHave('customerInvoiceLine')
+                ->lockForUpdate()
+                ->get();
+
+            if ($visits->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'vehicle_transaction_date' => 'Tidak ada transaksi kendaraan selesai yang belum ditagihkan untuk pelanggan dan tanggal tersebut.',
+                ]);
+            }
+
+            $preparedLines = [];
+            $invoiceTotal = 0;
+            foreach ($visits as $visit) {
+                $rate = VehicleRate::query()
+                    ->where('customer_name', '*')
+                    ->where('vehicle_type', $visit->vehicle_type)
+                    ->whereDate('effective_from', '<=', $transactionDate)
+                    ->latest('effective_from')
+                    ->latest('id')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($rate === null) {
+                    throw ValidationException::withMessages([
+                        'vehicle_transaction_date' => 'Tarif '.(VehicleVisit::vehicleTypes()[$visit->vehicle_type] ?? $visit->vehicle_type).' belum tersedia pada tanggal tersebut.',
+                    ]);
+                }
+
+                $invoiceTotal += $rate->rate;
+                $preparedLines[] = [
+                    'vehicle_visit_id' => $visit->id,
+                    'delivery_date' => $visit->arrived_at->toDateString(),
+                    'vehicle_plate' => $visit->plate_number,
+                    'description' => (VehicleVisit::vehicleTypes()[$visit->vehicle_type] ?? $visit->vehicle_type).' · '.$visit->plate_number,
+                    'billable_quantity' => 1,
+                    'quantity_unit' => 'unit',
+                    'unit_price' => $rate->rate,
+                    'amount' => $rate->rate,
+                    'ticket_reference' => $visit->visit_number,
+                ];
+            }
+
+            $invoice = CustomerInvoice::query()->create([
+                'delivery_order_id' => null,
+                'invoice_date' => $transactionDate,
+                'due_date' => $validated['due_date'] ?? Carbon::parse($transactionDate)->addDays(14)->toDateString(),
+                'paper_size' => $validated['paper_size'] ?? CustomerInvoice::PAPER_SIZE_A4,
+                'recipient_label' => $validated['recipient_label'] ?? CustomerInvoice::DEFAULT_RECIPIENT_LABEL,
+                'customer_name' => $customerName,
+                'created_by' => $user->id,
+            ]);
+
+            foreach ($preparedLines as $line) {
+                $invoice->lines()->create($line);
+            }
+
+            $this->auditTrail->record(
+                $user,
+                'customer_invoice.created',
+                $invoice,
+                'Invoice pelanggan dibuat otomatis dari transaksi kendaraan DT/CD',
+                [
+                    'invoice_number' => ['old' => null, 'new' => $invoice->invoiceNumber()],
+                    'source' => ['old' => null, 'new' => 'vehicle'],
+                    'customer_name' => ['old' => null, 'new' => $customerName],
+                    'vehicle_transaction_date' => ['old' => null, 'new' => $transactionDate],
+                    'vehicle_visit_ids' => ['old' => null, 'new' => $visits->modelKeys()],
+                    'amount' => ['old' => null, 'new' => $invoiceTotal],
+                ],
+            );
+
+            return $invoice;
+        });
+
+        return redirect()->route('customer-invoices.show', $invoice)
+            ->with('success', 'Invoice dari transaksi DT/CD berhasil diterbitkan.');
     }
 
     private function storeManualInvoice(Request $request): RedirectResponse
@@ -403,12 +617,34 @@ class CustomerInvoiceController extends Controller
             });
         }
 
+        $vehicleLineGroups = collect();
+        $vehicleLines = $invoice->lines->whereNotNull('vehicle_visit_id');
+        if ($vehicleLines->isNotEmpty()) {
+            $vehicleLineGroups = $vehicleLines
+                ->groupBy(function ($line): string {
+                    return mb_substr((string) $line->description, 0, (int) mb_strpos((string) $line->description, ' ·') ?: 2);
+                })
+                ->map(function ($lines): array {
+                    $firstLine = $lines->first();
+
+                    return [
+                        'label' => mb_substr((string) $firstLine->description, 0, (int) mb_strpos((string) $firstLine->description, ' ·') ?: 2),
+                        'quantity' => $lines->count(),
+                        'unit_price' => (int) $lines->first()->unit_price,
+                        'amount' => (int) $lines->sum('amount'),
+                        'vehicle_plates' => $lines->pluck('vehicle_plate')->filter()->implode(', '),
+                        'date' => $firstLine->delivery_date,
+                    ];
+                });
+        }
+
         return view('customer-invoices.show', [
             'invoice' => $invoice,
             'invoiceTotal' => $invoiceTotal,
             'amountPaid' => $amountPaid,
             'remainingAmount' => $remainingAmount,
             'orderPayments' => $orderPayments,
+            'vehicleLineGroups' => $vehicleLineGroups,
         ]);
     }
 }

@@ -38,10 +38,15 @@
                         <span class="finance-nav-copy"><strong>Pemasukan</strong><small>Pendapatan, invoice dan pembayaran</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
+                    <a class="finance-nav-item {{ request()->routeIs('customer-payments.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('customer-payments.*') ? 'page' : 'false' }}" href="{{ route('customer-payments.index') }}">
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M7 10h10M7 14h5"/><path d="M16 3v6"/></svg></span>
+                        <span class="finance-nav-copy"><strong>Pembayaran</strong><small>Catat dan lihat pembayaran pelanggan</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
                     <a class="finance-nav-item {{ request()->routeIs('vehicle-revenue.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-revenue.*') ? 'page' : 'false' }}" href="{{ route('vehicle-revenue.index') }}">
                         <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/><path d="M7 3v4m10-4v4"/></svg></span>
-                        <span class="finance-nav-copy"><strong>Riwayat Pesanan Unit</strong><small>Catatan DT/CD dan rekap pemasukan harian</small></span>
-                        <span class="finance-nav-arrow" aria-hidden="true">?</span>
+                        <span class="finance-nav-copy"><strong>Data Operasional</strong><small>Catatan DT/CD dan pemasukan harian</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('delivery-orders.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('delivery-orders.*') ? 'page' : 'false' }}" href="{{ route('delivery-orders.index') }}">
                         <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/><path d="M8 9h8M8 13h5"/></svg></span>

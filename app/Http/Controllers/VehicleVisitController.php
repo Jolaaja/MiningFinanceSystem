@@ -25,10 +25,15 @@ class VehicleVisitController extends Controller
         $today = today()->toDateString();
         $customers = VehicleRate::query()
             ->whereDate('effective_from', '<=', $today)
+            ->where('customer_name', '!=', '*')
             ->select('customer_name')
             ->distinct()
             ->orderBy('customer_name')
             ->pluck('customer_name');
+        $hasGlobalRates = VehicleRate::query()
+            ->where('customer_name', '*')
+            ->whereDate('effective_from', '<=', $today)
+            ->exists();
 
         $openVisits = VehicleVisit::query()
             ->where('recorded_by', $request->user()->id)
@@ -38,6 +43,7 @@ class VehicleVisitController extends Controller
 
         return view('vehicle-visits.create', [
             'customers' => $customers,
+            'hasEntryRates' => $hasGlobalRates || $customers->isNotEmpty(),
             'vehicleTypes' => VehicleVisit::vehicleTypes(),
             'openVisits' => $openVisits,
         ]);
@@ -61,9 +67,12 @@ class VehicleVisitController extends Controller
         $customerName = trim($validated['customer_name']);
         $plateNumber = mb_strtoupper(trim($validated['plate_number']));
         $hasRate = VehicleRate::query()
-            ->where('customer_name', $customerName)
             ->where('vehicle_type', $validated['vehicle_type'])
             ->whereDate('effective_from', '<=', today()->toDateString())
+            ->where(function (Builder $query) use ($customerName): void {
+                $query->where('customer_name', '*')
+                    ->orWhere('customer_name', $customerName);
+            })
             ->exists();
 
         if (! $hasRate) {

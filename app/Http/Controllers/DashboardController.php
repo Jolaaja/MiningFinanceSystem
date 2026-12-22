@@ -11,13 +11,15 @@ use App\Models\Expense;
 use App\Models\FundRequest;
 use App\Models\OtherIncome;
 use App\Models\User;
+use App\Models\VehicleRate;
+use App\Models\VehicleVisit;
 use App\Models\WorkLog;
 use App\Services\BudgetMonitor;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class DashboardController extends Controller
@@ -90,6 +92,24 @@ class DashboardController extends Controller
             ->where('status', FundRequest::STATUS_SETTLED)
             ->whereBetween('settlement_verified_at', [$periodStart, $periodEnd])
             ->sum('returned_amount');
+        $periodVehicleVisits = VehicleVisit::query()
+            ->whereBetween('arrived_at', [$periodStart, $periodEnd])
+            ->whereNotNull('departed_at')
+            ->get();
+        $periodVehicleRevenue = 0;
+        foreach ($periodVehicleVisits as $visit) {
+            $rate = VehicleRate::query()
+                ->where('customer_name', '*')
+                ->where('vehicle_type', $visit->vehicle_type)
+                ->whereDate('effective_from', '<=', $visit->arrived_at->toDateString())
+                ->latest('effective_from')
+                ->latest('id')
+                ->first();
+            $periodVehicleRevenue += $rate?->rate ?? 0;
+        }
+        $todayVehicleVisits = VehicleVisit::query()
+            ->whereDate('arrived_at', today())
+            ->get();
         $outstandingReceivableTotal = $canReview
             ? DeliveryOrder::query()
                 ->withSum([
@@ -213,6 +233,10 @@ class DashboardController extends Controller
             'approvedRevenueTotal' => $canViewBusinessReports
                 ? (clone $periodDeliveries)->sum('revenue_amount')
                 : 0,
+            'periodVehicleRevenue' => $canReview ? $periodVehicleRevenue : 0,
+            'todayVehicleVisitCount' => $todayVehicleVisits->count(),
+            'todayVehicleCompletedCount' => $todayVehicleVisits->whereNotNull('departed_at')->count(),
+            'todayVehicleOpenCount' => $todayVehicleVisits->whereNull('departed_at')->count(),
             'cashReceivedTotal' => $canViewBusinessReports
                 ? $periodPayments->sum('amount')
                     + (int) (clone $periodOtherIncomes)->sum('amount')

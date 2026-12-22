@@ -113,7 +113,7 @@ class FinanceWorkflowTest extends TestCase
         $this->actingAs($finance)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSeeText('Tinjau pendapatan')
+            ->assertSeeText('Buat invoice DT/CD')
             ->assertDontSee(route('expenses.create'))
             ->assertSeeText('Dashboard Finance')
             ->assertSeeText('Pemasukan')

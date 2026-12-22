@@ -63,12 +63,118 @@
             <a class="button {{ $source === 'order' ? 'button-primary' : 'button-secondary' }}" href="{{ route('customer-invoices.create', ['source' => 'order']) }}" @if ($source === 'order') aria-current="page" @endif>
                 Dari pesanan
             </a>
+            <a class="button {{ $source === 'vehicle' ? 'button-primary' : 'button-secondary' }}" href="{{ route('customer-invoices.create', ['source' => 'vehicle']) }}" @if ($source === 'vehicle') aria-current="page" @endif>
+                Dari DT/CD operasional
+            </a>
             <a class="button {{ $source === 'manual' ? 'button-primary' : 'button-secondary' }}" href="{{ route('customer-invoices.create', ['source' => 'manual']) }}" @if ($source === 'manual') aria-current="page" @endif>
                 Manual / lainnya
             </a>
         </nav>
 
-        @if ($source === 'manual')
+        @if ($source === 'vehicle')
+            <form method="GET" action="{{ route('customer-invoices.create') }}" class="form-stack">
+                <input type="hidden" name="source" value="vehicle">
+                <section class="manual-invoice-section">
+                    <div class="manual-invoice-section-heading">
+                        <span>01</span>
+                        <div>
+                            <h3>Pilih pelanggan dan tanggal transaksi</h3>
+                            <p class="muted">Sistem mengambil kendaraan DT/CD yang sudah selesai keluar pada tanggal tersebut.</p>
+                        </div>
+                    </div>
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="vehicle_customer">Nama pelanggan <span class="required">*</span></label>
+                            <select id="vehicle_customer" name="vehicle_customer" required>
+                                <option value="">Pilih pelanggan</option>
+                                @foreach ($vehicleCustomers as $customer)
+                                    <option value="{{ $customer }}" @selected($vehicleCustomer === $customer)>{{ $customer }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="vehicle_transaction_date">Tanggal transaksi <span class="required">*</span></label>
+                            <input id="vehicle_transaction_date" name="vehicle_transaction_date" type="date" max="{{ today()->toDateString() }}" value="{{ $vehicleTransactionDate }}" required>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="button button-secondary" type="submit">Cari transaksi</button>
+                    </div>
+                </section>
+            </form>
+
+            <section class="manual-invoice-section" aria-labelledby="vehicle-invoice-preview-heading">
+                <div class="manual-invoice-section-heading">
+                    <span>02</span>
+                    <div>
+                        <h3 id="vehicle-invoice-preview-heading">Preview invoice DT/CD</h3>
+                        <p class="muted">Jumlah dan tarif dihitung otomatis dari data operasional.</p>
+                    </div>
+                </div>
+
+                @if ($vehicleCustomer === '' || ! request()->filled('vehicle_transaction_date'))
+                    <div class="empty-state">
+                        <strong>Pilih pelanggan dan tanggal</strong>
+                        <p>Hasil transaksi DT/CD akan tampil di sini.</p>
+                    </div>
+                @elseif ($vehiclePreview->isEmpty())
+                    <div class="empty-state">
+                        <strong>Belum ada transaksi yang dapat ditagihkan</strong>
+                        <p>Pastikan data sudah selesai keluar, tarif tanggal tersebut sudah disimpan, dan belum dibuat invoice sebelumnya.</p>
+                    </div>
+                @else
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Jenis</th><th>Jumlah kendaraan</th><th>Tarif</th><th>Total</th></tr></thead>
+                            <tbody>
+                                @foreach ($vehiclePreview as $line)
+                                    <tr>
+                                        <td>{{ $line['label'] }}</td>
+                                        <td>{{ $line['count'] }}</td>
+                                        <td>Rp {{ number_format($line['unit_rate'], 0, ',', '.') }}</td>
+                                        <td>Rp {{ number_format($line['amount'], 0, ',', '.') }}</td>
+                                    </tr>
+                                @endforeach
+                                <tr><th colspan="3">Total tagihan</th><th>Rp {{ number_format($vehiclePreviewTotal, 0, ',', '.') }}</th></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <form method="POST" action="{{ route('customer-invoices.store') }}" class="form-stack">
+                        @csrf
+                        <input type="hidden" name="source" value="vehicle">
+                        <input type="hidden" name="vehicle_customer" value="{{ $vehicleCustomer }}">
+                        <input type="hidden" name="vehicle_transaction_date" value="{{ $vehicleTransactionDate }}">
+                        <div class="form-grid">
+                            <div class="field">
+                                <label for="vehicle_due_date">Jatuh tempo</label>
+                                <input id="vehicle_due_date" name="due_date" type="date" min="{{ $vehicleTransactionDate }}" value="{{ old('due_date', \Illuminate\Support\Carbon::parse($vehicleTransactionDate)->addDays(14)->toDateString()) }}">
+                                @error('due_date')<small class="field-error">{{ $message }}</small>@enderror
+                            </div>
+                            <div class="field">
+                                <label for="vehicle_paper_size">Ukuran kertas</label>
+                                <select id="vehicle_paper_size" name="paper_size">
+                                    <option value="a4">A4</option>
+                                    <option value="a5">A5</option>
+                                    <option value="letter">Letter</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="vehicle_recipient_label">Label penerima</label>
+                                <select id="vehicle_recipient_label" name="recipient_label">
+                                    @foreach (\App\Models\CustomerInvoice::RECIPIENT_LABELS as $value => $label)
+                                        <option value="{{ $value }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-actions">
+                            <button class="button button-primary" type="submit">Terbitkan invoice</button>
+                        </div>
+                    </form>
+                @endif
+            </section>
+        @elseif ($source === 'manual')
             @php
                 $manualItems = old('items');
                 if (! is_array($manualItems) || $manualItems === []) {
