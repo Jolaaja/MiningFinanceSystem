@@ -18,7 +18,7 @@
 <body>
     <x-app-splash />
     <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
-    <div class="app-shell">
+    <div class="app-shell {{ auth()->user()->role === 'operator' ? 'operator-shell' : '' }}">
         <aside class="sidebar">
             <a class="brand" href="{{ route('dashboard') }}">
                 <img class="brand-mark" src="{{ asset('images/nkm-mark.svg') }}?v={{ filemtime(public_path('images/nkm-mark.svg')) }}" alt="" aria-hidden="true" width="42" height="42">
@@ -91,15 +91,15 @@
                         </div>
                         <div class="operational-menu-links">
                             <a class="{{ request()->routeIs('vehicles.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicles.*') ? 'page' : 'false' }}" href="{{ route('vehicles.index') }}">
-                                <span aria-hidden="true">•</span>
+                                <span class="operational-link-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/><path d="M8 10h3m-1.5-1.5v3"/></svg></span>
                                 <span>Input DT/CD</span>
                             </a>
                             <a class="{{ request()->routeIs('deliveries.create') ? 'active' : '' }}" aria-current="{{ request()->routeIs('deliveries.create') ? 'page' : 'false' }}" href="{{ route('deliveries.create') }}">
-                                <span aria-hidden="true">•</span>
+                                <span class="operational-link-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.5"/><circle cx="18" cy="9.5" r=".6"/></svg></span>
                                 <span>Foto masuk/keluar</span>
                             </a>
                             <a class="{{ request()->routeIs('deliveries.index') || request()->routeIs('deliveries.show') ? 'active' : '' }}" aria-current="{{ request()->routeIs('deliveries.index') || request()->routeIs('deliveries.show') ? 'page' : 'false' }}" href="{{ route('deliveries.index') }}">
-                                <span aria-hidden="true">•</span>
+                                <span class="operational-link-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4h12v17H6z"/><path d="M9 9h6m-6 4h6m-6 4h6"/><path d="M9 4V2.5h6V4"/></svg></span>
                                 <span>Rekap ritase</span>
                             </a>
                         </div>

@@ -122,6 +122,78 @@ class DashboardController extends Controller
                 ->count()
             : 0;
 
+        $managerActionCounts = [
+            'deliveries' => 0,
+            'work_logs' => 0,
+            'rejected_expenses' => 0,
+            'lpj_due' => 0,
+            'rejected_fund_requests' => 0,
+        ];
+        $managerReviewCounts = [
+            'deliveries' => 0,
+            'expenses' => 0,
+            'expenses_awaiting_payment' => 0,
+            'fund_requests' => 0,
+            'funds_awaiting_disbursement' => 0,
+            'lpj' => 0,
+        ];
+        $managerReadyOrderCount = 0;
+
+        if ($user->role === 'operator') {
+            $managerActionCounts = [
+                'deliveries' => (clone $deliveries)->whereIn('status', [
+                    Delivery::STATUS_IN_PROGRESS,
+                    Delivery::STATUS_PENDING,
+                    Delivery::STATUS_REJECTED,
+                ])->count(),
+                'work_logs' => (clone $workLogs)->whereIn('status', [
+                    WorkLog::STATUS_IN_PROGRESS,
+                    WorkLog::STATUS_PENDING,
+                    WorkLog::STATUS_REJECTED,
+                ])->count(),
+                'rejected_expenses' => (clone $expenses)->where('status', Expense::STATUS_REJECTED)->count(),
+                'lpj_due' => FundRequest::query()
+                    ->where('user_id', $user->id)
+                    ->where('status', FundRequest::STATUS_DISBURSED)
+                    ->count(),
+                'rejected_fund_requests' => FundRequest::query()
+                    ->where('user_id', $user->id)
+                    ->where('status', FundRequest::STATUS_REJECTED)
+                    ->count(),
+            ];
+            $managerReviewCounts = [
+                'deliveries' => (clone $deliveries)->where('status', Delivery::STATUS_AWAITING_REVIEW)->count(),
+                'expenses' => (clone $expenses)->where('status', Expense::STATUS_PENDING)->count(),
+                'expenses_awaiting_payment' => (clone $expenses)
+                    ->where('status', Expense::STATUS_APPROVED)
+                    ->whereNull('paid_date')
+                    ->count(),
+                'fund_requests' => FundRequest::query()
+                    ->where('user_id', $user->id)
+                    ->where('status', FundRequest::STATUS_PENDING)
+                    ->count(),
+                'funds_awaiting_disbursement' => FundRequest::query()
+                    ->where('user_id', $user->id)
+                    ->where('status', FundRequest::STATUS_APPROVED)
+                    ->count(),
+                'lpj' => FundRequest::query()
+                    ->where('user_id', $user->id)
+                    ->where('status', FundRequest::STATUS_SETTLEMENT_SUBMITTED)
+                    ->count(),
+            ];
+
+            $openOrders = DeliveryOrder::query()
+                ->withSum('payments as received_amount', 'amount')
+                ->whereRaw(
+                    'ordered_quantity > COALESCE((SELECT SUM(deliveries.billable_quantity) FROM deliveries WHERE deliveries.delivery_order_id = delivery_orders.id AND deliveries.status IN (?, ?, ?, ?)), 0)',
+                    Delivery::STATUSES_RESERVING_QUANTITY,
+                )
+                ->get();
+            $managerReadyOrderCount = $openOrders
+                ->filter(fn (DeliveryOrder $order): bool => (int) $order->received_amount >= $order->depositTarget())
+                ->count();
+        }
+
         return view('dashboard', [
             'canReview' => $canReview,
             'canViewOperationalRecords' => $user->canViewOperationalRecords(),
@@ -168,6 +240,11 @@ class DashboardController extends Controller
                 ? (clone $deliveries)->where('status', Delivery::STATUS_AWAITING_REVIEW)->count()
                 : 0,
             'todayDeliveryCount' => (clone $deliveries)->whereDate('delivery_date', today())->count(),
+            'managerActionCounts' => $managerActionCounts,
+            'managerActionCount' => array_sum($managerActionCounts),
+            'managerReviewCounts' => $managerReviewCounts,
+            'managerReviewCount' => array_sum($managerReviewCounts),
+            'managerReadyOrderCount' => $managerReadyOrderCount,
             'period' => $filters['period'],
             'periodRangeLabel' => $this->periodRangeLabel(
                 $filters['period'],

@@ -297,6 +297,46 @@ select {
 
 .main-nav.operational-nav {
     gap: 5px;
+    align-content: start;
+}
+
+.main-nav.operational-nav > a {
+    min-height: 54px;
+    gap: 10px;
+    padding: 7px 11px;
+    border: 1px solid #e5e0d6;
+    border-radius: 14px;
+    color: #223b48;
+    background: #fffdf7;
+    box-shadow: 0 5px 14px #27394b22;
+}
+
+.main-nav.operational-nav > a:hover {
+    transform: translateX(2px);
+    border-color: #c99e52;
+    color: #223b48;
+    background: #fff;
+    box-shadow: 0 8px 18px #27394b28;
+}
+
+.main-nav.operational-nav > a.active {
+    border-color: #c99e52;
+    color: #223b48;
+    background: #f3f7ef;
+    box-shadow: inset 4px 0 var(--accent), 0 8px 18px #27394b28;
+}
+
+.main-nav.operational-nav > a .nav-icon {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+    border-radius: 10px;
+    color: var(--brand-dark);
+    background: var(--success-surface);
+}
+
+.main-nav.operational-nav > a .nav-label {
+    color: #223b48;
 }
 
 .operational-menu-card {
@@ -359,6 +399,7 @@ select {
 
 .operational-menu-links {
     display: grid;
+    align-content: start;
     gap: 3px;
     padding-top: 10px;
 }
@@ -382,10 +423,36 @@ select {
     font-size: 16px;
 }
 
+.operational-menu-links a .operational-link-icon {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    display: grid;
+    place-items: center;
+    color: var(--brand);
+}
+
+.operational-link-icon svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
 .operational-menu-links a:hover,
 .operational-menu-links a.active {
     border-color: #6e9a8340;
+    color: #223b48;
     background: var(--success-surface);
+}
+
+.main-nav.operational-nav .operational-menu-links a.active {
+    color: #223b48;
+    background: var(--success-surface);
+    box-shadow: none;
 }
 
 .finance-nav-icon {
@@ -1364,6 +1431,61 @@ select {
     margin-bottom: 19px;
 }
 
+.operator-dashboard-summary {
+    margin-bottom: 19px;
+}
+
+.operator-dashboard-summary > .panel-heading {
+    margin-bottom: 12px;
+}
+
+.operator-dashboard-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.operator-dashboard-queue {
+    min-width: 0;
+    padding: 17px;
+    scroll-margin-top: 24px;
+}
+
+.operator-dashboard-queue > .panel-heading {
+    margin-bottom: 12px;
+}
+
+.operator-dashboard-task-grid {
+    grid-template-columns: 1fr;
+}
+
+.manager-task-count {
+    min-width: 30px;
+    display: inline-grid;
+    min-height: 30px;
+    place-items: center;
+    padding: 0 8px;
+    border-radius: 999px;
+    color: var(--brand-dark);
+    background: var(--surface-soft);
+    font-size: 12px;
+    font-weight: 850;
+}
+
+.operator-dashboard-empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 13px 14px;
+    border: 1px dashed var(--line);
+    border-radius: 12px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.operator-dashboard-today {
+    grid-column: 1 / -1;
+}
+
 .owner-guide-summary {
     display: flex;
     align-items: center;
@@ -1843,6 +1965,17 @@ select {
     transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
 }
 
+.stat-card-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+
+.stat-card-link:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+}
+
 .stat-card:hover {
     transform: translateY(-2px);
     border-color: #d1cbbf;
@@ -1866,7 +1999,8 @@ select {
 .stat-icon,
 .stat-label,
 .stat-value,
-.stat-note {
+.stat-note,
+.stat-link-hint {
     position: relative;
     z-index: 1;
 }
@@ -1926,6 +2060,20 @@ select {
     font-size: 11px;
     font-weight: 600;
     line-height: 1.45;
+}
+
+.stat-link-hint {
+    display: block;
+    margin-top: 11px;
+    color: var(--brand);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.stat-card-link:hover .stat-link-hint {
+    color: var(--brand-dark);
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .content-grid {
@@ -4152,6 +4300,14 @@ textarea:focus-visible {
 }
 
 @media (max-width: 800px) {
+    .operator-dashboard-summary-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .operator-dashboard-today {
+        grid-column: auto;
+    }
+
     body {
         min-width: 0;
     }
@@ -7033,5 +7189,81 @@ html[data-theme="dark"] .customer-invoice-preview-heading strong {
     .customer-invoice-parties dl {
         width: 100%;
         min-width: 0;
+    }
+}
+
+@media (min-width: 801px) and (max-width: 1050px) {
+    .app-shell.operator-shell {
+        display: flex;
+    }
+
+    .operator-shell .sidebar {
+        position: sticky;
+        top: 0;
+        width: 260px;
+        height: 100vh;
+        flex: 0 0 260px;
+        overflow: hidden;
+        padding: 25px 16px 18px;
+        border-right: 1px solid #c99e5255;
+        border-bottom: 0;
+    }
+
+    .operator-shell .brand {
+        max-width: none;
+    }
+
+    .operator-shell .brand small,
+    .operator-shell .sidebar-label,
+    .operator-shell .nav-section-label {
+        display: block;
+    }
+
+    .operator-shell .sidebar-label {
+        margin: 24px 10px 8px;
+    }
+
+    .operator-shell .main-nav {
+        display: grid;
+        min-height: 0;
+        gap: 5px;
+        overflow-x: hidden;
+        overflow-y: auto;
+        padding: 0;
+        scroll-snap-type: none;
+    }
+
+    .operator-shell .main-nav a {
+        min-height: 54px;
+        flex: initial;
+        gap: 12px;
+        padding: 7px 11px;
+    }
+
+    .operator-shell .main-nav .nav-icon {
+        width: 20px;
+        flex-basis: 20px;
+    }
+
+    .operator-shell .sidebar-bottom {
+        position: static;
+        display: block;
+        margin-top: auto;
+    }
+
+    .operator-shell .user-card {
+        gap: 10px;
+        padding: 17px 5px 13px;
+        border-top: 1px solid #ffffff36;
+    }
+
+    .operator-shell .user-meta {
+        display: block;
+    }
+
+    .operator-shell .logout-button {
+        width: 100%;
+        justify-content: flex-start;
+        border: 0;
     }
 }

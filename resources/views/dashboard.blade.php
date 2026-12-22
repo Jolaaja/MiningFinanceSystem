@@ -61,7 +61,178 @@
     </section>
 
     @if (auth()->user()->role === 'operator')
-        <details class="panel operator-dashboard-guide" open>
+        <section class="operator-dashboard-summary" aria-labelledby="operator-summary-heading">
+            <div class="panel-heading">
+                <div>
+                    <h3 id="operator-summary-heading">Ringkasan lapangan</h3>
+                    <p class="muted">Status pekerjaan dan catatan Anda · {{ today()->translatedFormat('d M Y') }}</p>
+                </div>
+            </div>
+
+            <div class="stat-grid" aria-label="Ringkasan Manager Lapangan">
+                <a class="stat-card stat-card-link" href="#operator-followups">
+                    <div class="stat-icon icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></div>
+                    <div class="stat-label">Perlu tindakan saya</div>
+                    <div class="stat-value">{{ number_format($managerActionCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
+                    <div class="stat-note">{{ number_format($managerActionCounts['deliveries'] + $managerActionCounts['work_logs'], 0, ',', '.') }} perjalanan / aktivitas · {{ number_format($managerActionCounts['rejected_expenses'] + $managerActionCounts['rejected_fund_requests'], 0, ',', '.') }} pengajuan ditolak · {{ number_format($managerActionCounts['lpj_due'], 0, ',', '.') }} LPJ perlu dikirim</div>
+                    <span class="stat-link-hint">Lihat tugas saya <span aria-hidden="true">→</span></span>
+                </a>
+
+                <a class="stat-card stat-card-link" href="#operator-review-queue">
+                    <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></div>
+                    <div class="stat-label">Menunggu Keuangan</div>
+                    <div class="stat-value">{{ number_format($managerReviewCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
+                    <div class="stat-note">Perjalanan, pengeluaran, pencairan dana, dan LPJ yang diperiksa Keuangan</div>
+                    <span class="stat-link-hint">Lihat status pemeriksaan <span aria-hidden="true">→</span></span>
+                </a>
+
+                <a class="stat-card stat-card-link" href="#operator-today">
+                    <div class="stat-icon icon-purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg></div>
+                    <div class="stat-label">Operasional hari ini</div>
+                    <div class="stat-value">{{ number_format($todayDeliveryCount + $todayWorkLogCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
+                    <div class="stat-note">{{ number_format($todayDeliveryCount, 0, ',', '.') }} perjalanan · {{ number_format($todayWorkLogCount, 0, ',', '.') }} aktivitas alat</div>
+                    <span class="stat-link-hint">Lihat kegiatan hari ini <span aria-hidden="true">→</span></span>
+                </a>
+
+                <a class="stat-card stat-card-link" href="{{ route('deliveries.create') }}">
+                    <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M12 9v6m-3-3h6"/></svg></div>
+                    <div class="stat-label">Pesanan siap jalan</div>
+                    <div class="stat-value">{{ number_format($managerReadyOrderCount, 0, ',', '.') }} <span class="stat-unit">pesanan</span></div>
+                    <div class="stat-note">DP terpenuhi dan muatan masih tersedia</div>
+                    <span class="stat-link-hint">Mulai perjalanan <span aria-hidden="true">→</span></span>
+                </a>
+            </div>
+
+            <div class="operator-dashboard-summary-grid">
+                <section class="panel operator-dashboard-queue" id="operator-followups" aria-labelledby="operator-followups-heading">
+                    <div class="panel-heading">
+                        <div>
+                            <h3 id="operator-followups-heading">Perlu tindakan saya</h3>
+                            <p class="muted">Catatan yang masih perlu dilanjutkan atau diperbaiki.</p>
+                        </div>
+                    </div>
+                    <div class="operator-shortcut-grid operator-dashboard-task-grid">
+                        @if ($managerActionCounts['deliveries'] > 0)
+                            <a class="operator-shortcut" href="{{ route('deliveries.index') }}">
+                                <span aria-hidden="true">MB</span>
+                                <span><strong>Perjalanan</strong><small>Belum selesai atau perlu diperbaiki</small></span>
+                                <span class="manager-task-count">{{ number_format($managerActionCounts['deliveries'], 0, ',', '.') }}</span>
+                            </a>
+                        @endif
+                        @if ($managerActionCounts['work_logs'] > 0)
+                            <a class="operator-shortcut" href="{{ route('work-logs.index') }}">
+                                <span aria-hidden="true">AA</span>
+                                <span><strong>Aktivitas alat</strong><small>Shift berjalan, menunggu konfirmasi, atau perlu diperbaiki</small></span>
+                                <span class="manager-task-count">{{ number_format($managerActionCounts['work_logs'], 0, ',', '.') }}</span>
+                            </a>
+                        @endif
+                        @if ($managerActionCounts['rejected_expenses'] > 0)
+                            <a class="operator-shortcut" href="{{ route('expenses.index', ['status' => 'rejected']) }}">
+                                <span aria-hidden="true">PG</span>
+                                <span><strong>Pengeluaran ditolak</strong><small>Periksa catatan Keuangan</small></span>
+                                <span class="manager-task-count">{{ number_format($managerActionCounts['rejected_expenses'], 0, ',', '.') }}</span>
+                            </a>
+                        @endif
+                        @if ($managerActionCounts['lpj_due'] > 0)
+                            <a class="operator-shortcut" href="{{ route('fund-requests.index', ['shortcut' => 'disbursed']) }}">
+                                <span aria-hidden="true">LPJ</span>
+                                <span><strong>LPJ perlu dikirim</strong><small>Dana sudah dicairkan</small></span>
+                                <span class="manager-task-count">{{ number_format($managerActionCounts['lpj_due'], 0, ',', '.') }}</span>
+                            </a>
+                        @endif
+                        @if ($managerActionCounts['rejected_fund_requests'] > 0)
+                            <a class="operator-shortcut" href="{{ route('fund-requests.index', ['status' => 'rejected']) }}">
+                                <span aria-hidden="true">DA</span>
+                                <span><strong>Permintaan dana ditolak</strong><small>Buat pengajuan baru bila masih diperlukan</small></span>
+                                <span class="manager-task-count">{{ number_format($managerActionCounts['rejected_fund_requests'], 0, ',', '.') }}</span>
+                            </a>
+                        @endif
+                        @if ($managerActionCount === 0)
+                            <p class="operator-dashboard-empty">Semua catatan lapangan sudah ditindaklanjuti.</p>
+                        @endif
+                    </div>
+                </section>
+
+                <section class="panel operator-dashboard-queue" id="operator-review-queue" aria-labelledby="operator-review-heading">
+                    <div class="panel-heading">
+                        <div>
+                            <h3 id="operator-review-heading">Menunggu Keuangan</h3>
+                            <p class="muted">Catatan sudah dikirim dan sedang menunggu pemeriksaan.</p>
+                        </div>
+                    </div>
+                    <div class="operator-shortcut-grid operator-dashboard-task-grid">
+                        @if ($managerReviewCounts['deliveries'] > 0)
+                            <a class="operator-shortcut" href="{{ route('deliveries.index', ['status' => \App\Models\Delivery::STATUS_AWAITING_REVIEW]) }}">
+                                <span aria-hidden="true">MB</span>
+                                <span><strong>Perjalanan</strong><small>Menunggu verifikasi pendapatan</small></span>
+                                <span class="manager-task-count">{{ number_format($managerReviewCounts['deliveries'], 0, ',', '.') }}</span>
+                            </a>
+                        @endif
+                        @if ($managerReviewCounts['expenses'] > 0)
+                            <a class="operator-shortcut" href="{{ route('expenses.index', ['status' => 'pending']) }}">
+                                <span aria-hidden="true">PG</span>
+                                <span><strong>Pengeluaran</strong><small>Menunggu persetujuan</small></span>
+                                <span class="manager-task-count">{{ number_format($managerReviewCounts['expenses'], 0, ',', '.') }}</span>
+                            </a>
+                        @endif
+                        @if ($managerReviewCounts['expenses_awaiting_payment'] > 0)
+                            <a class="operator-shortcut" href="{{ route('expenses.index', ['shortcut' => 'unpaid']) }}">
+                                <span aria-hidden="true">PG</span>
+                                <span><strong>Pengeluaran disetujui</strong><small>Menunggu pembayaran</small></span>
+                                <span class="manager-task-count">{{ number_format($managerReviewCounts['expenses_awaiting_payment'], 0, ',', '.') }}</span>
+                            </a>
+                        @endif
+                        @if ($managerReviewCounts['fund_requests'] > 0)
+                            <a class="operator-shortcut" href="{{ route('fund-requests.index', ['shortcut' => 'pending']) }}">
+                                <span aria-hidden="true">DA</span>
+                                <span><strong>Permintaan dana</strong><small>Menunggu persetujuan</small></span>
+                                <span class="manager-task-count">{{ number_format($managerReviewCounts['fund_requests'], 0, ',', '.') }}</span>
+                            </a>
+                        @endif
+                        @if ($managerReviewCounts['funds_awaiting_disbursement'] > 0)
+                            <a class="operator-shortcut" href="{{ route('fund-requests.index', ['shortcut' => 'approved']) }}">
+                                <span aria-hidden="true">DA</span>
+                                <span><strong>Permintaan dana disetujui</strong><small>Menunggu pencairan</small></span>
+                                <span class="manager-task-count">{{ number_format($managerReviewCounts['funds_awaiting_disbursement'], 0, ',', '.') }}</span>
+                            </a>
+                        @endif
+                        @if ($managerReviewCounts['lpj'] > 0)
+                            <a class="operator-shortcut" href="{{ route('fund-requests.index', ['shortcut' => 'settlement_submitted']) }}">
+                                <span aria-hidden="true">LPJ</span>
+                                <span><strong>Pertanggungjawaban</strong><small>Menunggu verifikasi</small></span>
+                                <span class="manager-task-count">{{ number_format($managerReviewCounts['lpj'], 0, ',', '.') }}</span>
+                            </a>
+                        @endif
+                        @if ($managerReviewCount === 0)
+                            <p class="operator-dashboard-empty">Tidak ada catatan yang sedang menunggu Keuangan.</p>
+                        @endif
+                    </div>
+                </section>
+
+                <section class="panel operator-dashboard-queue operator-dashboard-today" id="operator-today" aria-labelledby="operator-today-heading">
+                    <div class="panel-heading">
+                        <div>
+                            <h3 id="operator-today-heading">Operasional hari ini</h3>
+                            <p class="muted">Buka catatan lapangan yang dibuat hari ini.</p>
+                        </div>
+                    </div>
+                    <div class="operator-shortcut-grid operator-dashboard-task-grid">
+                        <a class="operator-shortcut" href="{{ route('deliveries.index', ['date_from' => today()->toDateString(), 'date_to' => today()->toDateString()]) }}">
+                            <span aria-hidden="true">MB</span>
+                            <span><strong>Perjalanan</strong><small>Catatan muat-bongkar hari ini</small></span>
+                            <span class="manager-task-count">{{ number_format($todayDeliveryCount, 0, ',', '.') }}</span>
+                        </a>
+                        <a class="operator-shortcut" href="{{ route('work-logs.index', ['date_from' => today()->toDateString(), 'date_to' => today()->toDateString()]) }}">
+                            <span aria-hidden="true">AA</span>
+                            <span><strong>Aktivitas alat</strong><small>Shift yang dicatat hari ini</small></span>
+                            <span class="manager-task-count">{{ number_format($todayWorkLogCount, 0, ',', '.') }}</span>
+                        </a>
+                    </div>
+                </section>
+            </div>
+        </section>
+
+        <details class="panel operator-dashboard-guide">
             <summary class="operator-guide-summary">
                 <span>
                     <strong>Cara memakai dashboard lapangan</strong>
@@ -85,13 +256,14 @@
             </div>
         </details>
 
-        <section class="panel operator-dashboard-shortcuts" aria-labelledby="operator-shortcuts-heading">
-            <div class="panel-heading">
-                <div>
-                    <h3 id="operator-shortcuts-heading">Shortcut lapangan</h3>
-                    <p class="muted">Buka tugas yang paling sering dilakukan dari satu tempat.</p>
-                </div>
-            </div>
+        <details class="panel operator-dashboard-shortcuts">
+            <summary class="operator-guide-summary">
+                <span>
+                    <strong>Aksi lapangan lainnya</strong>
+                    <small>Buka daftar pesanan atau mulai catatan operasional.</small>
+                </span>
+                <span aria-hidden="true">+</span>
+            </summary>
             <div class="operator-shortcut-grid">
                 <a class="operator-shortcut" href="{{ route('delivery-orders.index') }}">
                     <span aria-hidden="true">PS</span>
@@ -114,7 +286,7 @@
                     <span aria-hidden="true">›</span>
                 </a>
             </div>
-        </section>
+        </details>
     @endif
 
     @if (auth()->user()->role === 'owner')
@@ -201,6 +373,7 @@
         </section>
     @endif
 
+    @unless (auth()->user()->role === 'operator')
     <details class="dashboard-stats" open data-dashboard-mobile-collapse>
         <summary class="dashboard-disclosure-summary">
             <span class="dashboard-disclosure-copy">
@@ -217,53 +390,60 @@
         </summary>
         <section class="stat-grid" aria-label="Statistik ringkasan">
         @if ($canReview)
-            <article class="stat-card">
+            <a class="stat-card stat-card-link" href="{{ route('reports.index') }}">
                 <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m5-14.5c0-1.4-2-2.5-5-2.5s-5 1.1-5 2.5 2 2.5 5 2.5 5 1.1 5 2.5-2 2.5-5 2.5-5 1.1-5 2.5 2 2.5 5 2.5 5-1.1 5-2.5"/></svg></div>
                 <div class="stat-label">Pendapatan perjalanan disetujui · {{ $periodShortLabel }}</div>
                 <div class="stat-value">Rp {{ number_format($approvedRevenueTotal, 0, ',', '.') }}</div>
                 <div class="stat-note">Nilai perjalanan yang sudah diverifikasi Keuangan</div>
-            </article>
-            <article class="stat-card">
+                <span class="stat-link-hint">Lihat rincian <span aria-hidden="true">→</span></span>
+            </a>
+            <a class="stat-card stat-card-link" href="{{ route('reports.index') }}">
                 <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6m-6 4h3"/></svg></div>
                 <div class="stat-label">Pengeluaran disetujui · {{ $periodShortLabel }}</div>
                 <div class="stat-value">Rp {{ number_format($approvedExpenseTotal, 0, ',', '.') }}</div>
                 <div class="stat-note">Biaya operasional yang telah disetujui</div>
-            </article>
-            <article class="stat-card">
+                <span class="stat-link-hint">Lihat rincian <span aria-hidden="true">→</span></span>
+            </a>
+            <a class="stat-card stat-card-link" href="{{ route('delivery-orders.index', ['status' => 'outstanding']) }}">
                 <div class="stat-icon icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/><path d="M8 9h8M8 13h5"/></svg></div>
                 <div class="stat-label">Total piutang customer</div>
                 <div class="stat-value">Rp {{ number_format($outstandingReceivableTotal, 0, ',', '.') }}</div>
                 <div class="stat-note">Nilai tagihan belum tertutup dari pesanan aktif</div>
-            </article>
-            <article class="stat-card">
+                <span class="stat-link-hint">Lihat pesanan <span aria-hidden="true">→</span></span>
+            </a>
+            <a class="stat-card stat-card-link" href="{{ $canReview ? route('reports.ledger') : route('reports.index') }}">
                 <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12v12"/><path d="m19 7-9 9-4-4-4 4"/><path d="M3 20h18"/></svg></div>
                 <div class="stat-label">Saldo kas &amp; bank · {{ $periodShortLabel }}</div>
                 <div class="stat-value">Rp {{ number_format($cashReceivedTotal, 0, ',', '.') }}</div>
                 <div class="stat-note">Pembayaran pelanggan, pemasukan lain, dan pengembalian sisa LPJ</div>
-            </article>
+                <span class="stat-link-hint">Lihat rincian <span aria-hidden="true">→</span></span>
+            </a>
         @elseif ($canViewBusinessReports)
-            <article class="stat-card">
+            <a class="stat-card stat-card-link" href="{{ route('reports.index') }}">
                 <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m5-14.5c0-1.4-2-2.5-5-2.5s-5 1.1-5 2.5 2 2.5 5 2.5 5 1.1 5 2.5-2 2.5-5 2.5-5 1.1-5 2.5 2 2.5 5 2.5 5-1.1 5-2.5"/></svg></div>
                 <div class="stat-label">Pendapatan perjalanan disetujui · bulan ini</div>
                 <div class="stat-value">Rp {{ number_format($approvedRevenueTotal, 0, ',', '.') }}</div>
                 <div class="stat-note">Nilai usaha dari perjalanan yang diverifikasi Keuangan</div>
-            </article>
-            <article class="stat-card">
+                <span class="stat-link-hint">Lihat rincian <span aria-hidden="true">→</span></span>
+            </a>
+            <a class="stat-card stat-card-link" href="{{ route('reports.index') }}">
                 <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12v12"/><path d="m19 7-9 9-4-4-4 4"/><path d="M3 20h18"/></svg></div>
                 <div class="stat-label">Uang masuk · bulan ini</div>
                 <div class="stat-value">Rp {{ number_format($cashReceivedTotal, 0, ',', '.') }}</div>
                 <div class="stat-note">Pembayaran pelanggan dan pengembalian sisa LPJ (Rp {{ number_format($fundReturnedTotal, 0, ',', '.') }})</div>
-            </article>
+                <span class="stat-link-hint">Lihat rincian <span aria-hidden="true">&#8594;</span></span>
+            </a>
         @endif
         @unless ($canReview)
-            <article class="stat-card">
+            <a class="stat-card stat-card-link" href="{{ $canViewBusinessReports ? route('reports.index') : route('expenses.index', ['status' => 'approved']) }}">
                 <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6m-6 4h3"/></svg></div>
                 <div class="stat-label">Pengeluaran disetujui · bulan ini</div>
                 <div class="stat-value">Rp {{ number_format($approvedExpenseTotal, 0, ',', '.') }}</div>
                 <div class="stat-note">Hanya transaksi yang telah disetujui</div>
-            </article>
+                <span class="stat-link-hint">Lihat rincian <span aria-hidden="true">&#8594;</span></span>
+            </a>
         @endunless
-        <article class="stat-card">
+        <a class="stat-card stat-card-link" href="{{ $canReview || $canViewBusinessReports ? route('reports.index') : route('deliveries.index') }}">
             <div class="stat-icon icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></div>
             <div class="stat-label">{{ $canReview ? 'Menunggu tinjauan' : ($canViewOperationalRecords ? 'Perlu ditindaklanjuti' : 'Menunggu pemeriksaan Keuangan') }}</div>
             <div class="stat-value">
@@ -285,23 +465,27 @@
                     {{ number_format($pendingDeliveryCount, 0, ',', '.') }} muat-bongkar · {{ number_format($pendingExpenseCount, 0, ',', '.') }} pengeluaran · {{ number_format($pendingWorkLogCount, 0, ',', '.') }} aktivitas alat
                 @endif
             </div>
-        </article>
+            <span class="stat-link-hint">{{ $canReview || $canViewBusinessReports ? 'Lihat ringkasan' : 'Lihat perjalanan' }} <span aria-hidden="true">&#8594;</span></span>
+        </a>
         @can('view-operational-records')
-            <article class="stat-card">
+            <a class="stat-card stat-card-link" href="{{ route('equipment.index', ['status' => 'active']) }}">
                 <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l1 3 3 2v8h-3l-1 3H8l-1-3H4V9l3-2z"/><circle cx="12" cy="12" r="2.5"/></svg></div>
                 <div class="stat-label">Unit aktif</div>
                 <div class="stat-value">{{ number_format($activeEquipmentCount, 0, ',', '.') }} <span class="stat-unit">unit</span></div>
                 <div class="stat-note">Alat yang tersedia untuk dicatat</div>
-            </article>
-            <article class="stat-card">
+                <span class="stat-link-hint">Lihat unit <span aria-hidden="true">→</span></span>
+            </a>
+            <a class="stat-card stat-card-link" href="{{ route('deliveries.index') }}">
                 <div class="stat-icon icon-purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg></div>
                 <div class="stat-label">Perjalanan hari ini</div>
                 <div class="stat-value">{{ number_format($todayDeliveryCount, 0, ',', '.') }} <span class="stat-unit">catatan</span></div>
                 <div class="stat-note">{{ number_format($todayWorkLogCount, 0, ',', '.') }} aktivitas alat dilaporkan hari ini</div>
-            </article>
+                <span class="stat-link-hint">Lihat perjalanan <span aria-hidden="true">→</span></span>
+            </a>
         @endcan
         </section>
     </details>
+    @endunless
 
     @if ($canViewBusinessReports && $budgetAlerts->isNotEmpty())
         <section class="panel" aria-labelledby="budget-alerts-heading">

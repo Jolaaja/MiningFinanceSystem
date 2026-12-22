@@ -62,7 +62,7 @@
                 'rejected' => ['label' => 'Perlu diperbaiki', 'hint' => 'Ada catatan Keuangan', 'icon' => '×'],
             ] as $status => $item)
                 @if ($status !== 'in_progress' || ! $canReview)
-                    <a class="finance-shortcut {{ ($filters['status'] ?? null) === $status || ($status === 'all' && ! isset($filters['status'])) ? 'active' : '' }}" href="{{ route('deliveries.index', ['status' => $status === 'all' ? null : $status, 'q' => $filters['q'] ?? null]) }}">
+                    <a class="finance-shortcut {{ ($filters['status'] ?? null) === $status || ($status === 'all' && ! isset($filters['status'])) ? 'active' : '' }}" href="{{ route('deliveries.index', ['status' => $status === 'all' ? null : $status, 'q' => $filters['q'] ?? null, 'date_from' => $filters['date_from'] ?? null, 'date_to' => $filters['date_to'] ?? null]) }}">
                         <span aria-hidden="true">{{ $item['icon'] }}</span>
                         <span><strong>{{ $item['label'] }}</strong><small>{{ $item['hint'] }}</small></span>
                         <span class="finance-shortcut-count">{{ number_format($statusCounts[$status], 0, ',', '.') }}</span>
@@ -87,8 +87,16 @@
                         @endforeach
                     </select>
                 </div>
+                <div class="field">
+                    <label for="delivery-date-from">Dari tanggal</label>
+                    <input id="delivery-date-from" name="date_from" type="date" value="{{ $filters['date_from'] ?? '' }}">
+                </div>
+                <div class="field">
+                    <label for="delivery-date-to">Sampai tanggal</label>
+                    <input id="delivery-date-to" name="date_to" type="date" value="{{ $filters['date_to'] ?? '' }}">
+                </div>
                 <button class="button button-secondary button-small" type="submit">Terapkan</button>
-                @if (! empty($filters['q']) || ! empty($filters['status']))
+                @if (! empty($filters['q']) || ! empty($filters['status']) || ! empty($filters['date_from']) || ! empty($filters['date_to']))
                     <a class="button button-quiet button-small" href="{{ route('deliveries.index') }}">Hapus penyaringan</a>
                 @endif
             </form>
@@ -107,9 +115,9 @@
         @empty
             <div class="panel empty-state">
                 <span>▤</span>
-                <strong>{{ ! empty($filters['q']) || ! empty($filters['status']) ? 'Tidak ada catatan yang cocok' : 'Belum ada catatan perjalanan' }}</strong>
+                <strong>{{ ! empty($filters['q']) || ! empty($filters['status']) || ! empty($filters['date_from']) || ! empty($filters['date_to']) ? 'Tidak ada catatan yang cocok' : 'Belum ada catatan perjalanan' }}</strong>
                 <p>{{ $canReview ? 'Perjalanan yang menunggu verifikasi dan riwayatnya akan tampil di sini.' : 'Buat pesanan terlebih dahulu, lalu mulai perjalanan dari menu ini.' }}</p>
-                @if (empty($filters['q']) && empty($filters['status']))
+                @if (empty($filters['q']) && empty($filters['status']) && empty($filters['date_from']) && empty($filters['date_to']))
                     @can('submit-deliveries')
                     <a class="button button-primary" href="{{ route('deliveries.create') }}">Catat perjalanan pertama</a>
                     @endcan

@@ -87,6 +87,8 @@ class DeliveryController extends Controller
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(array_keys($statusOptions))],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
         ]);
         $search = trim($filters['q'] ?? '');
         $canViewAll = $user->canViewAllOperations();
@@ -103,6 +105,14 @@ class DeliveryController extends Controller
                     ]),
             )
             ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
+            ->when(
+                $filters['date_from'] ?? null,
+                fn (Builder $query, string $date) => $query->whereDate('delivery_date', '>=', $date),
+            )
+            ->when(
+                $filters['date_to'] ?? null,
+                fn (Builder $query, string $date) => $query->whereDate('delivery_date', '<=', $date),
+            )
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $pattern = '%'.$search.'%';
                 $query->where(function (Builder $searchQuery) use ($pattern): void {
@@ -125,6 +135,14 @@ class DeliveryController extends Controller
             ->when(
                 $user->canReviewFinance(),
                 fn (Builder $query) => $query->where('status', '!=', Delivery::STATUS_IN_PROGRESS),
+            )
+            ->when(
+                $filters['date_from'] ?? null,
+                fn (Builder $query, string $date) => $query->whereDate('delivery_date', '>=', $date),
+            )
+            ->when(
+                $filters['date_to'] ?? null,
+                fn (Builder $query, string $date) => $query->whereDate('delivery_date', '<=', $date),
             );
 
         return view('deliveries.index', [
