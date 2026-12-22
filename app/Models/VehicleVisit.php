@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+#[Fillable([
+    'visit_number',
+    'customer_name',
+    'vehicle_type',
+    'plate_number',
+    'arrived_at',
+    'arrival_photo_path',
+    'departed_at',
+    'departure_photo_path',
+    'recorded_by',
+])]
+class VehicleVisit extends Model
+{
+    public const VEHICLE_DUMP_TRUCK = 'dump_truck';
+
+    public const VEHICLE_COLT_DIESEL = 'colt_diesel';
+
+    protected function casts(): array
+    {
+        return [
+            'arrived_at' => 'datetime',
+            'departed_at' => 'datetime',
+        ];
+    }
+
+    public static function vehicleTypes(): array
+    {
+        return [
+            self::VEHICLE_DUMP_TRUCK => 'DT',
+            self::VEHICLE_COLT_DIESEL => 'CD',
+        ];
+    }
+
+    public function recorder(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recorded_by');
+    }
+}

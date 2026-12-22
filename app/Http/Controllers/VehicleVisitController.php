@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use App\Models\VehicleRate;
+use App\Models\VehicleVisit;
+use App\Services\AuditTrail;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use RuntimeException;
+use Throwable;
+
+class VehicleVisitController extends Controller
+{
+    public function __construct(private AuditTrail $auditTrail) {}
+
+    public function create(Request $request): View
+    {
+        $today = today()->toDateString();
+        $customers = VehicleRate::query()
+            ->whereDate('effective_from', '<=', $today)
+            ->select('customer_name')
+            ->distinct()
+            ->orderBy('customer_name')
+            ->pluck('customer_name');
+
+        $openVisits = VehicleVisit::query()
+            ->where('recorded_by', $request->user()->id)
+            ->whereNull('departed_at')
+            ->latest('arrived_at')
+            ->get();
+
+        return view('vehicle-visits.create', [
+            'customers' => $customers,
+            'vehicleTypes' => VehicleVisit::vehicleTypes(),
+            'openVisits' => $openVisits,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'customer_name' => ['required', 'string', 'max:255'],
+            'vehicle_type' => ['required', Rule::in(array_keys(VehicleVisit::vehicleTypes()))],
+            'plate_number' => ['required', 'string', 'max:32', 'regex:/^[A-Za-z0-9 -]+$/'],
+            'arrival_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], [
+            'customer_name.required' => 'Pilih customer.',
+            'vehicle_type.required' => 'Pilih jenis kendaraan.',
+            'plate_number.required' => 'Isi nomor polisi kendaraan.',
+            'plate_number.regex' => 'Nomor polisi hanya boleh berisi huruf, angka, spasi, dan tanda hubung.',
+            'arrival_photo.required' => 'Foto kendaraan masuk wajib diambil.',
+        ]);
+
+        $customerName = trim($validated['customer_name']);
+        $plateNumber = mb_strtoupper(trim($validated['plate_number']));
+        $hasRate = VehicleRate::query()
+            ->where('customer_name', $customerName)
+            ->where('vehicle_type', $validated['vehicle_type'])
+            ->whereDate('effective_from', '<=', today()->toDateString())
+            ->exists();
+
+        if (! $hasRate) {
+            return back()->withErrors([
+                'vehicle_type' => 'Tarif customer dan jenis kendaraan ini belum ditetapkan Keuangan.',
+            ])->withInput($request->except('arrival_photo'));
+        }
+
+        /** @var User $user */
+        $user = $request->user();
+        $photoPath = null;
+
+        try {
+            DB::transaction(function () use ($request, $validated, $customerName, $plateNumber, $user, &$photoPath): void {
+                $photoPath = $request->file('arrival_photo')->store('vehicle-visits/arrival', 'local');
+                if (! is_string($photoPath)) {
+                    throw new RuntimeException('Foto kendaraan masuk gagal disimpan.');
+                }
+
+                $visit = VehicleVisit::query()->create([
+                    'visit_number' => 'PENDING-'.str()->uuid(),
+                    'customer_name' => $customerName,
+                    'vehicle_type' => $validated['vehicle_type'],
+                    'plate_number' => $plateNumber,
+                    'arrived_at' => now(),
+                    'arrival_photo_path' => $photoPath,
+                    'recorded_by' => $user->id,
+                ]);
+                $visit->update([
+                    'visit_number' => 'PU-'.now()->format('Ymd').'-'.str_pad((string) $visit->id, 6, '0', STR_PAD_LEFT),
+                ]);
+
+                $this->auditTrail->record(
+                    $user,
+                    'vehicle_visit.arrived',
+                    $visit,
+                    "Kendaraan {$visit->plate_number} masuk untuk {$visit->customer_name}.",
+                    [
+                        'customer_name' => ['old' => null, 'new' => $visit->customer_name],
+                        'vehicle_type' => ['old' => null, 'new' => $visit->vehicle_type],
+                        'plate_number' => ['old' => null, 'new' => $visit->plate_number],
+                        'arrival_photo_attached' => ['old' => false, 'new' => true],
+                    ],
+                );
+            });
+        } catch (Throwable $exception) {
+            if ($photoPath !== null) {
+                Storage::disk('local')->delete($photoPath);
+            }
+            throw $exception;
+        }
+
+        return redirect()->route('vehicle-visits.create')->with('success', 'Kendaraan masuk berhasil dicatat. Lengkapi foto dan waktu keluar saat kendaraan meninggalkan lokasi.');
+    }
+
+    public function depart(Request $request, VehicleVisit $vehicleVisit): RedirectResponse
+    {
+        $validated = $request->validate([
+            'departure_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], ['departure_photo.required' => 'Foto kendaraan keluar wajib diambil.']);
+
+        /** @var User $user */
+        $user = $request->user();
+        $photoPath = null;
+
+        try {
+            DB::transaction(function () use ($request, $vehicleVisit, $user, &$photoPath): void {
+                $visit = VehicleVisit::query()->lockForUpdate()->findOrFail($vehicleVisit->id);
+                abort_unless($visit->recorded_by === $user->id, 403);
+                abort_if($visit->departed_at !== null, 409, 'Kendaraan ini sudah dicatat keluar.');
+
+                $photoPath = $request->file('departure_photo')->store('vehicle-visits/departure', 'local');
+                if (! is_string($photoPath)) {
+                    throw new RuntimeException('Foto kendaraan keluar gagal disimpan.');
+                }
+
+                $visit->update([
+                    'departed_at' => now(),
+                    'departure_photo_path' => $photoPath,
+                ]);
+                $this->auditTrail->record(
+                    $user,
+                    'vehicle_visit.departed',
+                    $visit,
+                    "Kendaraan {$visit->plate_number} keluar.",
+                    ['departure_photo_attached' => ['old' => false, 'new' => true]],
+                );
+            });
+        } catch (Throwable $exception) {
+            if ($photoPath !== null) {
+                Storage::disk('local')->delete($photoPath);
+            }
+            throw $exception;
+        }
+
+        return redirect()->route('vehicle-visits.create')->with('success', 'Kendaraan keluar berhasil dicatat.');
+    }
+}

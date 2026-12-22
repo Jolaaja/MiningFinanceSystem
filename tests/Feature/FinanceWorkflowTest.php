@@ -39,7 +39,7 @@ class FinanceWorkflowTest extends TestCase
         $this->post(route('login.store'), [
             'email' => $user->email,
             'password' => 'password',
-        ])->assertRedirect(route('dashboard'));
+        ])->assertRedirect(route('vehicle-visits.create'));
 
         $this->assertAuthenticatedAs($user);
     }

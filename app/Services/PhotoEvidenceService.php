@@ -111,6 +111,10 @@ class PhotoEvidenceService
 
     public function canView(User $user, PhotoEvidence $photoEvidence): bool
     {
+        if ($user->role === 'operator') {
+            return false;
+        }
+
         $record = $photoEvidence->evidenceable;
 
         if ($record === null || $record::class !== $this->definition($photoEvidence->evidence_type)['model']) {

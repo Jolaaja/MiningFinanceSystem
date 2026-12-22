@@ -72,21 +72,21 @@ class User extends Authenticatable
 
     public function canViewOperationalRecords(): bool
     {
-        return in_array($this->role, ['finance', 'operator'], true);
+        return $this->role === 'finance';
     }
 
     public function canSubmitWorkLogs(): bool
     {
-        return $this->role === 'operator';
+        return false;
     }
 
     public function canViewDeliveryOrders(): bool
     {
-        return in_array($this->role, ['finance', 'operator'], true);
+        return $this->role === 'finance';
     }
 
     public function canManageFieldAssets(): bool
     {
-        return $this->role === 'operator';
+        return $this->role === 'finance';
     }
 }

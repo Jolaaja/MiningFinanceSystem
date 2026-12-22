@@ -1,0 +1,144 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Models\VehicleRate;
+use App\Models\VehicleRevenueRecap;
+use App\Models\VehicleVisit;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class VehicleVisitWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_manager_is_redirected_to_the_only_operational_form_and_cannot_open_finance_or_legacy_pages(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        VehicleRate::query()->create([
+            'customer_name' => 'Customer A',
+            'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+            'effective_from' => today()->toDateString(),
+            'rate' => 1250000,
+            'updated_by' => $finance->id,
+        ]);
+        $manager = User::factory()->create(['role' => 'operator']);
+        $this->actingAs($manager)
+            ->get(route('dashboard'))
+            ->assertRedirect(route('vehicle-visits.create'));
+
+        $this->get(route('vehicle-visits.create'))
+            ->assertOk()
+            ->assertSeeText('Input kendaraan masuk')
+            ->assertDontSeeText('Dashboard')
+            ->assertDontSee(route('delivery-orders.index'));
+
+        foreach ([
+            route('vehicles.index'),
+            route('delivery-orders.index'),
+            route('deliveries.create'),
+            route('work-logs.index'),
+            route('expenses.index'),
+            route('other-incomes.index'),
+            route('fund-requests.index'),
+            route('vehicle-revenue.index'),
+        ] as $restrictedUrl) {
+            $this->get($restrictedUrl)->assertForbidden();
+        }
+    }
+
+    public function test_manager_records_entry_and_exit_with_server_times_and_required_photos(): void
+    {
+        $this->freezeTime();
+        Storage::fake('local');
+        $finance = User::factory()->create(['role' => 'finance']);
+        $manager = User::factory()->create(['role' => 'operator']);
+        VehicleRate::query()->create([
+            'customer_name' => 'Customer A',
+            'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+            'effective_from' => today()->toDateString(),
+            'rate' => 1250000,
+            'updated_by' => $finance->id,
+        ]);
+
+        $this->actingAs($manager)
+            ->post(route('vehicle-visits.store'), [
+                'customer_name' => 'Customer A',
+                'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+                'plate_number' => 'b 1234 xx',
+                'arrival_photo' => UploadedFile::fake()->image('arrival.jpg'),
+            ])
+            ->assertRedirect(route('vehicle-visits.create'));
+
+        $visit = VehicleVisit::query()->sole();
+        $this->assertSame('B 1234 XX', $visit->plate_number);
+        $this->assertSame(now()->toIso8601String(), $visit->arrived_at->toIso8601String());
+        $this->assertNull($visit->departed_at);
+        $this->assertStringStartsWith('PU-'.today()->format('Ymd').'-', $visit->visit_number);
+        Storage::disk('local')->assertExists($visit->arrival_photo_path);
+
+        $this->put(route('vehicle-visits.depart', $visit), [
+            'departure_photo' => UploadedFile::fake()->image('departure.jpg'),
+        ])->assertRedirect(route('vehicle-visits.create'));
+
+        $visit->refresh();
+        $this->assertSame(now()->toIso8601String(), $visit->departed_at?->toIso8601String());
+        Storage::disk('local')->assertExists($visit->departure_photo_path);
+
+        $this->actingAs(User::factory()->create(['role' => 'finance']))
+            ->get(route('vehicle-revenue.index', ['date' => today()->toDateString()]))
+            ->assertOk()
+            ->assertSeeText('Customer A')
+            ->assertSeeText('B 1234 XX')
+            ->assertSeeText('Rp 1.250.000');
+    }
+
+    public function test_finance_can_lock_a_daily_recap_and_later_rate_changes_do_not_change_it(): void
+    {
+        $this->freezeTime();
+        Storage::fake('local');
+        $finance = User::factory()->create(['role' => 'finance']);
+        $manager = User::factory()->create(['role' => 'operator']);
+        VehicleRate::query()->create([
+            'customer_name' => 'Customer A',
+            'vehicle_type' => VehicleVisit::VEHICLE_COLT_DIESEL,
+            'effective_from' => today()->toDateString(),
+            'rate' => 300000,
+            'updated_by' => $finance->id,
+        ]);
+        $visit = VehicleVisit::query()->create([
+            'visit_number' => 'PU-'.today()->format('Ymd').'-000001',
+            'customer_name' => 'Customer A',
+            'vehicle_type' => VehicleVisit::VEHICLE_COLT_DIESEL,
+            'plate_number' => 'A 5678 YY',
+            'arrived_at' => now(),
+            'arrival_photo_path' => 'vehicle-visits/arrival/a.jpg',
+            'departed_at' => now()->addHour(),
+            'departure_photo_path' => 'vehicle-visits/departure/a.jpg',
+            'recorded_by' => $manager->id,
+        ]);
+        Storage::disk('local')->put($visit->arrival_photo_path, 'arrival');
+        Storage::disk('local')->put($visit->departure_photo_path, 'departure');
+
+        $this->actingAs($finance)
+            ->post(route('vehicle-revenue.lock'), ['recap_date' => today()->toDateString()])
+            ->assertRedirect(route('vehicle-revenue.index', ['date' => today()->toDateString()]));
+
+        $recap = VehicleRevenueRecap::query()->with('lines')->sole();
+        $this->assertSame(300000, $recap->total_amount);
+        $this->assertSame(300000, $recap->lines->sole()->unit_rate);
+
+        $this->post(route('vehicle-revenue.rates.store'), [
+            'customer_name' => 'Customer A',
+            'vehicle_type' => VehicleVisit::VEHICLE_COLT_DIESEL,
+            'effective_from' => today()->toDateString(),
+            'rate' => 450000,
+        ])->assertRedirect();
+
+        $this->assertSame(300000, $recap->refresh()->lines()->sole()->unit_rate);
+        $this->post(route('vehicle-revenue.lock'), ['recap_date' => today()->toDateString()])->assertConflict();
+    }
+}

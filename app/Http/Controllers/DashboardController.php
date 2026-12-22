@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rule;
 
 class DashboardController extends Controller
@@ -25,10 +26,13 @@ class DashboardController extends Controller
         private BudgetMonitor $budgetMonitor,
     ) {}
 
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request): View|RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
+        if ($user->role === 'operator') {
+            return redirect()->route('vehicle-visits.create');
+        }
         $canReview = $user->canReviewFinance();
         $canViewAll = $user->canViewAllOperations();
         $canViewBusinessReports = $user->canViewBusinessReports();

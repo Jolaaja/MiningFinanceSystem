@@ -20,7 +20,7 @@
     <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
     <div class="app-shell {{ auth()->user()->role === 'operator' ? 'operator-shell' : '' }}">
         <aside class="sidebar">
-            <a class="brand" href="{{ route('dashboard') }}">
+            <a class="brand" href="{{ route(auth()->user()->role === 'operator' ? 'vehicle-visits.create' : 'dashboard') }}">
                 <img class="brand-mark" src="{{ asset('images/nkm-mark.svg') }}?v={{ filemtime(public_path('images/nkm-mark.svg')) }}" alt="" aria-hidden="true" width="42" height="42">
                 <span><strong>NKM Finance</strong><small>CV Nadia Karya Mandiri</small></span>
             </a>
@@ -37,6 +37,11 @@
                         <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.4-2.2-2.5-5-2.5S7 6.1 7 7.5 9.2 10 12 10s5 1.1 5 2.5S14.8 15 12 15s-5 1.1-5 2.5S9.2 20 12 20s5-1.1 5-2.5"/></svg></span>
                         <span class="finance-nav-copy"><strong>Pemasukan</strong><small>Pendapatan, invoice dan pembayaran</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('vehicle-revenue.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-revenue.*') ? 'page' : 'false' }}" href="{{ route('vehicle-revenue.index') }}">
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/><path d="M7 3v4m10-4v4"/></svg></span>
+                        <span class="finance-nav-copy"><strong>Riwayat Pesanan Unit</strong><small>Catatan DT/CD dan rekap pemasukan harian</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">?</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('delivery-orders.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('delivery-orders.*') ? 'page' : 'false' }}" href="{{ route('delivery-orders.index') }}">
                         <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/><path d="M8 9h8M8 13h5"/></svg></span>
@@ -79,70 +84,10 @@
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                 @elseif (auth()->user()->role === 'operator')
-                    <div class="operational-menu-card">
-                        <div class="operational-menu-heading">
-                            <span class="operational-menu-icon" aria-hidden="true">
-                                <svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg>
-                            </span>
-                            <span>
-                                <strong>NKM Operasional</strong>
-                                <small>Aplikasi Pengawas</small>
-                            </span>
-                        </div>
-                        <div class="operational-menu-links">
-                            <a class="{{ request()->routeIs('vehicles.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicles.*') ? 'page' : 'false' }}" href="{{ route('vehicles.index') }}">
-                                <span class="operational-link-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/><path d="M8 10h3m-1.5-1.5v3"/></svg></span>
-                                <span>Input DT/CD</span>
-                            </a>
-                            <a class="{{ request()->routeIs('deliveries.create') ? 'active' : '' }}" aria-current="{{ request()->routeIs('deliveries.create') ? 'page' : 'false' }}" href="{{ route('deliveries.create') }}">
-                                <span class="operational-link-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.5"/><circle cx="18" cy="9.5" r=".6"/></svg></span>
-                                <span>Foto masuk/keluar</span>
-                            </a>
-                            <a class="{{ request()->routeIs('deliveries.index') || request()->routeIs('deliveries.show') ? 'active' : '' }}" aria-current="{{ request()->routeIs('deliveries.index') || request()->routeIs('deliveries.show') ? 'page' : 'false' }}" href="{{ route('deliveries.index') }}">
-                                <span class="operational-link-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4h12v17H6z"/><path d="M9 9h6m-6 4h6m-6 4h6"/><path d="M9 4V2.5h6V4"/></svg></span>
-                                <span>Rekap ritase</span>
-                            </a>
-                        </div>
-                    </div>
-
-                    <div class="nav-section-label">UTAMA</div>
-                    <a class="{{ request()->routeIs('dashboard') ? 'active' : '' }}" aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}" href="{{ route('dashboard') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>
-                        <span class="nav-label">Ringkasan</span>
-                    </a>
-                    <a class="{{ request()->routeIs('user-guide.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('user-guide.*') ? 'page' : 'false' }}" href="{{ route('user-guide.index') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.7 9a2.4 2.4 0 1 1 4.3 1.5c-1.1 1.2-2 1.4-2 3"/><path d="M12 17h.01"/></svg></span>
-                        <span class="nav-label">Panduan penggunaan</span>
-                    </a>
-                    <div class="nav-section-label">OPERASIONAL</div>
-                    <a class="{{ request()->routeIs('work-logs.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('work-logs.*') ? 'page' : 'false' }}" href="{{ route('work-logs.index') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.3 2"/></svg></span>
-                        <span class="nav-label">Aktivitas alat</span>
-                    </a>
-                    <a class="{{ request()->routeIs('delivery-orders.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('delivery-orders.*') ? 'page' : 'false' }}" href="{{ route('delivery-orders.index') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="17.5" cy="18" r="1.5"/></svg></span>
-                        <span class="nav-label">Pesanan pelanggan</span>
-                    </a>
-                    <a class="{{ request()->routeIs('equipment.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('equipment.*') ? 'page' : 'false' }}" href="{{ route('equipment.index') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h8l1 3 3 2v8h-3l-1 3H8l-1-3H4V9l3-2z"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v2m0 16v2M3 12h2m14 0h2"/></svg></span>
-                        <span class="nav-label">Data unit</span>
-                    </a>
-                    <div class="nav-section-label">BIAYA DAN DANA</div>
-                    <a class="{{ request()->routeIs('expenses.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}" href="{{ route('expenses.index') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/><path d="M7 7.5V5.8a1.8 1.8 0 0 1 1.8-1.8H18"/></svg></span>
-                        <span class="nav-label">Pengeluaran</span>
-                    </a>
-                    <a class="{{ request()->routeIs('other-incomes.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('other-incomes.*') ? 'page' : 'false' }}" href="{{ route('other-incomes.index') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.4-2.2-2.5-5-2.5S7 6.1 7 7.5 9.2 10 12 10s5 1.1 5 2.5S14.8 15 12 15s-5 1.1-5 2.5S9.2 20 12 20s5-1.1 5-2.5"/></svg></span>
-                        <span class="nav-label">Pemasukan lainnya</span>
-                    </a>
-                    <a class="{{ request()->routeIs('fund-requests.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('fund-requests.*') ? 'page' : 'false' }}" href="{{ route('fund-requests.index') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4z"/><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7"/><path d="M8 12h8m-8 3h5"/></svg></span>
-                        <span class="nav-label">Dana operasional &amp; LPJ</span>
-                    </a>
-                    <a class="{{ request()->routeIs('payout-account.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('payout-account.*') ? 'page' : 'false' }}" href="{{ route('payout-account.edit') }}">
-                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4"/></svg></span>
-                        <span class="nav-label">Rekening pencairan</span>
+                    <a class="operational-start-link {{ request()->routeIs('vehicle-visits.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-visits.*') ? 'page' : 'false' }}" href="{{ route('vehicle-visits.create') }}">
+                        <span class="operational-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/><path d="M8 10h3m-1.5-1.5v3"/></svg></span>
+                        <span class="finance-nav-copy"><strong>Input Kendaraan DT/CD</strong><small>Catat masuk dan keluar</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">&rsaquo;</span>
                     </a>
                 @else
                 <div class="nav-section-label">UTAMA</div>
@@ -328,6 +273,12 @@
     </dialog>
 
     <nav class="mobile-tabbar" aria-label="Navigasi cepat">
+        @if (auth()->user()->role === 'operator')
+            <a class="mobile-tabbar-item {{ request()->routeIs('vehicle-visits.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-visits.*') ? 'page' : 'false' }}" href="{{ route('vehicle-visits.create') }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/><path d="M8 10h3m-1.5-1.5v3"/></svg>
+                <span>Input kendaraan</span>
+            </a>
+        @else
         <a class="mobile-tabbar-item {{ request()->routeIs('dashboard') ? 'active' : '' }}"
             aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}"
             href="{{ route('dashboard') }}">
@@ -359,6 +310,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
             <span>Menu</span>
         </button>
+        @endif
     </nav>
     <button class="mobile-menu-backdrop" type="button" data-mobile-menu-close aria-label="Tutup menu"></button>
 </body>

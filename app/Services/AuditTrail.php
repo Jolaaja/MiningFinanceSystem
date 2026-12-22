@@ -22,6 +22,9 @@ class AuditTrail
         'payroll.',
         'photo_evidence.',
         'payout_account.',
+        'vehicle_rate.',
+        'vehicle_revenue_recap.',
+        'vehicle_visit.',
     ];
 
     private const EVENTS_WITH_EXISTING_FINANCE_NOTIFICATIONS = [

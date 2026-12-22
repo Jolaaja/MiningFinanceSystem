@@ -27,6 +27,8 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserGuideController;
 use App\Http\Controllers\VehicleController;
+use App\Http\Controllers\VehicleRevenueController;
+use App\Http\Controllers\VehicleVisitController;
 use App\Http\Controllers\WorkLogController;
 use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Support\Facades\Route;
@@ -42,6 +44,21 @@ Route::middleware('guest')->group(function (): void {
 
 Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+    Route::get('/kendaraan-masuk', [VehicleVisitController::class, 'create'])
+        ->middleware('can:record-vehicle-visits')
+        ->name('vehicle-visits.create');
+    Route::post('/kendaraan-masuk', [VehicleVisitController::class, 'store'])
+        ->middleware('can:record-vehicle-visits')
+        ->name('vehicle-visits.store');
+    Route::put('/kendaraan-masuk/{vehicleVisit}/keluar', [VehicleVisitController::class, 'depart'])
+        ->middleware('can:record-vehicle-visits')
+        ->name('vehicle-visits.depart');
+    Route::middleware('can:review-finance')->group(function (): void {
+        Route::get('/riwayat-pesanan-unit', [VehicleRevenueController::class, 'index'])->name('vehicle-revenue.index');
+        Route::post('/riwayat-pesanan-unit/tarif', [VehicleRevenueController::class, 'storeRate'])->name('vehicle-revenue.rates.store');
+        Route::post('/riwayat-pesanan-unit/kunci-rekap', [VehicleRevenueController::class, 'lockRecap'])->name('vehicle-revenue.lock');
+        Route::get('/riwayat-pesanan-unit/{vehicleVisit}/foto/{side}', [VehicleRevenueController::class, 'photo'])->name('vehicle-revenue.photo');
+    });
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::get('/panduan', UserGuideController::class)->name('user-guide.index');
     Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
@@ -79,6 +96,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
             ->name('delivery-order-payments.store');
     });
     Route::get('/pesanan/pembayaran/{payment}/bukti', [DeliveryOrderPaymentController::class, 'evidence'])
+        ->middleware('can:manage-customer-payments')
         ->name('delivery-order-payments.evidence');
     Route::middleware('can:manage-customer-invoices')->group(function (): void {
         Route::get('/invoice-pelanggan', [CustomerInvoiceController::class, 'index'])->name('customer-invoices.index');
@@ -128,7 +146,9 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
             ->name('deliveries.evidence.update');
     });
 
-    Route::get('/pengeluaran', [ExpenseController::class, 'index'])->name('expenses.index');
+    Route::get('/pengeluaran', [ExpenseController::class, 'index'])
+        ->middleware('can:view-expenses')
+        ->name('expenses.index');
     Route::middleware('can:submit-expenses')->group(function (): void {
         Route::get('/pengeluaran/baru', [ExpenseController::class, 'create'])->name('expenses.create');
         Route::post('/pengeluaran', [ExpenseController::class, 'store'])->name('expenses.store');
@@ -144,8 +164,11 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::post('/pengeluaran/{expense}/pembayaran', [ExpenseController::class, 'markPaid'])
         ->middleware('can:review-finance')
         ->name('expenses.payment.store');
-    Route::get('/pengeluaran/{expense}/bukti', [ExpenseController::class, 'evidence'])->name('expenses.evidence');
+    Route::get('/pengeluaran/{expense}/bukti', [ExpenseController::class, 'evidence'])
+        ->middleware('can:view-expenses')
+        ->name('expenses.evidence');
     Route::get('/pengeluaran/{expense}/bukti-pembayaran', [ExpenseController::class, 'paymentEvidence'])
+        ->middleware('can:view-expenses')
         ->name('expenses.payment-evidence');
 
     Route::middleware('can:view-other-incomes')->group(function (): void {

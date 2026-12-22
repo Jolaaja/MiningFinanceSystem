@@ -72,11 +72,17 @@
                     </div>
                 </div>
                 <p class="muted">{{ $step['description'] }}</p>
-                <div class="action-row">
-                    @foreach ($step['links'] as $link)
+                @if (! empty($step['links']))
+
+                    <div class="action-row">
+
+                        @foreach ($step['links'] as $link)
                         <a class="button button-secondary button-small" href="{{ $link['url'] }}">{{ $link['label'] }} →</a>
                     @endforeach
-                </div>
+
+                    </div>
+
+                @endif
             </article>
         @endforeach
     </section>
