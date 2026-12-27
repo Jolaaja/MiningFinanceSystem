@@ -2078,6 +2078,88 @@ select {
     align-items: end;
 }
 
+.lpj-type-fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 0 0 18px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.lpj-type-fieldset legend {
+    padding: 0 6px;
+    font-weight: 800;
+}
+
+.lpj-type-fieldset label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    min-width: 140px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+.lpj-preview-card {
+    margin-top: 18px;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface-raised);
+}
+
+.lpj-preview-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+}
+
+.lpj-preview-heading strong {
+    display: block;
+    font-size: 28px;
+}
+
+.lpj-preview-heading h3 {
+    margin: 6px 0 0;
+}
+
+.lpj-preview-period {
+    color: var(--muted);
+    text-align: center;
+}
+
+.lpj-evidence-summary {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--surface);
+}
+
+.lpj-detail-summary,
+.lpj-detail-summary .stat-card {
+    min-height: 120px;
+}
+
+.lpj-evidence-section,
+.lpj-review-panel {
+    margin-top: 18px;
+}
+
+.lpj-evidence-section a {
+    display: block;
+    margin: 8px 0;
+}
+
 .stat-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

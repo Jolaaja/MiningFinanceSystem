@@ -17,6 +17,7 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FinanceMasterController;
 use App\Http\Controllers\FundRequestController;
 use App\Http\Controllers\LedgerController;
+use App\Http\Controllers\LpjController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperatorHistoryController;
 use App\Http\Controllers\OtherIncomeController;
@@ -209,6 +210,16 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         Route::get('/permintaan-dana/{fundRequest}/bukti-pengembalian', [FundRequestController::class, 'returnEvidence'])
             ->name('fund-requests.return-evidence');
     });
+    Route::middleware('can:view-lpj')->group(function (): void {
+        Route::get('/lpj', [LpjController::class, 'index'])->name('lpjs.index');
+        Route::get('/lpj/buat', [LpjController::class, 'create'])->name('lpjs.create');
+        Route::post('/lpj', [LpjController::class, 'store'])->name('lpjs.store');
+        Route::get('/lpj/{lpj}', [LpjController::class, 'show'])->name('lpjs.show');
+        Route::get('/lpj/{lpj}/pdf', [LpjController::class, 'pdf'])->name('lpjs.pdf');
+        Route::post('/lpj/{lpj}/tinjau', [LpjController::class, 'review'])
+            ->middleware('can:approve-lpj')
+            ->name('lpjs.review');
+    });
     Route::middleware('can:request-operational-funds')->group(function (): void {
         Route::get('/permintaan-dana/baru', [FundRequestController::class, 'create'])->name('fund-requests.create');
         Route::post('/permintaan-dana', [FundRequestController::class, 'store'])->name('fund-requests.store');
@@ -250,6 +261,9 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::get('/laporan/unduh-dana-operasional', [ReportController::class, 'exportFundRequests'])
         ->middleware('can:view-business-reports')
         ->name('reports.fund-requests.export');
+    Route::get('/laporan/preview-pdf', [ReportController::class, 'pdfPreview'])
+        ->middleware('can:view-business-reports')
+        ->name('reports.pdf-preview');
 
     Route::get('/anggaran', [BudgetController::class, 'index'])
         ->middleware('can:review-finance')

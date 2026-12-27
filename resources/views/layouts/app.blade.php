@@ -73,9 +73,19 @@
                         <span class="finance-nav-copy"><strong>Pengajuan Dana</strong><small>Permintaan dan approval dana</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
-                    <a class="finance-nav-item {{ request()->routeIs('fund-requests.*') && request('lpj_month') !== null ? 'active' : '' }}" aria-current="{{ request()->routeIs('fund-requests.*') && request('lpj_month') !== null ? 'page' : 'false' }}" href="{{ route('fund-requests.index', ['lpj_month' => now()->format('Y-m')]) }}">
+                    <a class="finance-nav-item {{ request()->routeIs('lpjs.index') && request('status') !== 'approved' ? 'active' : '' }}" aria-current="{{ request()->routeIs('lpjs.index') && request('status') !== 'approved' ? 'page' : 'false' }}" href="{{ route('lpjs.index') }}">
                         <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6m-6 4h6m-6 4h3"/></svg></span>
-                        <span class="finance-nav-copy"><strong>LPJ</strong><small>Pertanggungjawaban dana</small></span>
+                        <span class="finance-nav-copy"><strong>Daftar LPJ</strong><small>Semua laporan pertanggungjawaban</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('lpjs.create') ? 'active' : '' }}" aria-current="{{ request()->routeIs('lpjs.create') ? 'page' : 'false' }}" href="{{ route('lpjs.create') }}">
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+                        <span class="finance-nav-copy"><strong>Buat LPJ</strong><small>Laporan harian atau bulanan</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('lpjs.index') && request('status') === 'approved' ? 'active' : '' }}" aria-current="{{ request()->routeIs('lpjs.index') && request('status') === 'approved' ? 'page' : 'false' }}" href="{{ route('lpjs.index', ['status' => 'approved']) }}">
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></span>
+                        <span class="finance-nav-copy"><strong>Riwayat LPJ</strong><small>Laporan yang sudah diproses</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('reports.ledger') ? 'active' : '' }}" aria-current="{{ request()->routeIs('reports.ledger') ? 'page' : 'false' }}" href="{{ route('reports.ledger') }}">
@@ -173,6 +183,12 @@
                         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4z"/><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7"/><path d="M8 12h8m-8 3h5"/></svg></span>
                         <span class="nav-label">Dana operasional &amp; LPJ</span>
                     </a>
+                    @can('view-lpj')
+                        <a class="{{ request()->routeIs('lpjs.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('lpjs.*') ? 'page' : 'false' }}" href="{{ route('lpjs.index') }}">
+                            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/></svg></span>
+                            <span class="nav-label">Daftar LPJ</span>
+                        </a>
+                    @endcan
                 @endcan
                 @can('request-operational-funds')
                     <a class="{{ request()->routeIs('payout-account.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('payout-account.*') ? 'page' : 'false' }}" href="{{ route('payout-account.edit') }}">

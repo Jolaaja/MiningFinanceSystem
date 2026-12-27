@@ -5,8 +5,10 @@ namespace App\Notifications;
 use App\Models\Delivery;
 use App\Models\Expense;
 use App\Models\FundRequest;
+use App\Models\Lpj;
 use App\Models\OtherIncome;
 use App\Models\WorkLog;
+use Carbon\CarbonImmutable;
 use Illuminate\Notifications\Notification;
 
 class SubmissionNotification extends Notification
@@ -246,6 +248,35 @@ class SubmissionNotification extends Notification
             FundRequest::STATUS_SETTLED,
             'Pertanggungjawaban dana selesai',
             'LPJ '.$fundRequest->requestNumber().' telah diverifikasi dan ditutup.',
+        );
+    }
+
+    public static function lpjSubmitted(Lpj $lpj): self
+    {
+        return new self(
+            'lpj',
+            $lpj->id,
+            Lpj::STATUS_PENDING,
+            'Pengajuan LPJ menunggu persetujuan Direktur',
+            $lpj->lpj_number.' diajukan oleh Keuangan untuk periode '.CarbonImmutable::parse($lpj->period_start)->translatedFormat('d M Y').'–'.CarbonImmutable::parse($lpj->period_end)->translatedFormat('d M Y').'.',
+        );
+    }
+
+    public static function lpjReviewed(Lpj $lpj): self
+    {
+        $statusLabel = match ($lpj->status) {
+            Lpj::STATUS_APPROVED => 'disetujui',
+            Lpj::STATUS_REJECTED => 'ditolak',
+            Lpj::STATUS_CORRECTION_REQUIRED => 'perlu perbaikan',
+            default => 'ditinjau',
+        };
+
+        return new self(
+            'lpj',
+            $lpj->id,
+            $lpj->status,
+            'LPJ '.$statusLabel,
+            $lpj->lpj_number.' '.$statusLabel.'.',
         );
     }
 }

@@ -7,6 +7,7 @@
     <div class="page-intro page-intro-between">
         <p class="muted">Laporan bulanan mengurangi Selisih Usaha dengan beban gaji bruto berdasarkan bulan payroll (gaji pokok + penghasilan tambahan, tanpa mengurangi potongan; tetap dihitung meski belum dibayar). Laporan mingguan tidak memasukkan gaji.</p>
         <div class="report-downloads">
+            <a class="button button-primary" href="{{ route('reports.pdf-preview', ['period' => $period, 'month' => $month, 'week_start' => $weekStart, 'date_from' => $period === 'custom' ? $startDate : null, 'date_to' => $period === 'custom' ? $endDate : null]) }}" target="_blank" rel="noopener">↓ Unduh PDF Laporan</a>
             <a class="button button-primary" href="{{ route('reports.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ CSV biaya operasional</a>
             <a class="button button-secondary" href="{{ route('reports.income.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ CSV pemasukan &amp; pembayaran</a>
             <a class="button button-secondary" href="{{ route('reports.fund-requests.export', ['period' => $period, 'month' => $month, 'week_start' => $weekStart]) }}">↓ CSV aktivitas Dana Operasional</a>
@@ -92,11 +93,42 @@
                 <input id="week_start" name="week_start" type="date" value="{{ $weekStart }}" required>
                 <button class="button button-secondary button-small" type="submit">Tampilkan</button>
             </form>
+            <form method="GET" action="{{ route('reports.index') }}" class="filter-row">
+                <input type="hidden" name="period" value="custom">
+                <label for="report-date-from">Periode khusus</label>
+                <input id="report-date-from" name="date_from" type="date" value="{{ $period === 'custom' ? $startDate : '' }}" required>
+                <input id="report-date-to" name="date_to" type="date" value="{{ $period === 'custom' ? $endDate : '' }}" required>
+                <button class="button button-secondary button-small" type="submit">Tampilkan</button>
+            </form>
         </div>
         <p class="form-hint">Periode yang dipilih: {{ \Carbon\Carbon::parse($startDate)->translatedFormat('d M Y') }} – {{ \Carbon\Carbon::parse($endDate)->translatedFormat('d M Y') }}.</p>
     </section>
 
     <section class="stat-grid report-stats" id="report-summary">
+        <article class="stat-card">
+            <div class="stat-icon icon-blue">↙</div>
+            <div class="stat-label">Saldo awal</div>
+            <div class="stat-value">Rp {{ number_format($openingBalance, 0, ',', '.') }}</div>
+            <div class="stat-note">Saldo sebelum periode</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-icon icon-green">+</div>
+            <div class="stat-label">Total pemasukan</div>
+            <div class="stat-value">Rp {{ number_format($incomeTotal, 0, ',', '.') }}</div>
+            <div class="stat-note">Operasional, pesanan terverifikasi, dan pemasukan lain</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-icon icon-amber">−</div>
+            <div class="stat-label">Total pengeluaran</div>
+            <div class="stat-value">Rp {{ number_format($expenseTotal, 0, ',', '.') }}</div>
+            <div class="stat-note">Pengeluaran disetujui pada periode</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-icon icon-green">=</div>
+            <div class="stat-label">Saldo akhir</div>
+            <div class="stat-value">Rp {{ number_format($closingBalance, 0, ',', '.') }}</div>
+            <div class="stat-note">Saldo awal + pemasukan − pengeluaran</div>
+        </article>
         <article class="stat-card">
             <div class="stat-icon icon-green">Rp</div>
             <div class="stat-label">Biaya operasional disetujui</div>
@@ -213,6 +245,15 @@
     </section>
 
     <section class="report-grid" id="report-income">
+        <article class="panel">
+            <div class="panel-heading"><div><h3>Pemasukan operasional DT/CD</h3><p class="muted">Kendaraan selesai keluar dikalikan tarif efektif tanggal transaksi</p></div></div>
+            @forelse ($operationalIncomeDetails as $item)
+                <div class="report-line"><span>{{ $item['label'] }}<small>{{ number_format($item['count'], 0, ',', '.') }} unit selesai</small></span><strong>Rp {{ number_format($item['amount'], 0, ',', '.') }}</strong></div>
+            @empty
+                <p class="muted">Belum ada pemasukan operasional DT/CD pada periode ini.</p>
+            @endforelse
+            <div class="report-line"><span><strong>Total pemasukan operasional</strong></span><strong>Rp {{ number_format($operationalIncomeTotal, 0, ',', '.') }}</strong></div>
+        </article>
         <article class="panel">
             <div class="panel-heading"><div><h3>Pendapatan per kendaraan</h3><p class="muted">Hanya perjalanan yang disetujui Keuangan</p></div></div>
             @forelse ($byVehicle as $item)

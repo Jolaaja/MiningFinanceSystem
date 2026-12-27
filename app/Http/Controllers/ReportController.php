@@ -10,17 +10,23 @@ use App\Models\OtherIncome;
 use App\Models\Payroll;
 use App\Models\PayrollItem;
 use App\Models\User;
+use App\Models\VehicleRate;
+use App\Models\VehicleVisit;
+use App\Services\LedgerEntryService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
+    public function __construct(private LedgerEntryService $ledgerEntries) {}
+
     public function __invoke(Request $request): View|RedirectResponse
     {
         if ($request->query('section') === 'ledger') {
@@ -72,6 +78,14 @@ class ReportController extends Controller
             : null;
         $approvedRevenueTotal = (clone $approvedDeliveries)->sum('revenue_amount');
         $approvedExpenseTotal = (clone $approvedExpenses)->sum('amount');
+        $operationalIncomeDetails = $this->operationalIncomeDetails($startDate, $endDate);
+        $operationalIncomeTotal = (int) $operationalIncomeDetails->sum('amount');
+        $incomeTotal = $operationalIncomeTotal
+            + (int) (clone $approvedOtherIncomes)->sum('amount')
+            + (int) $approvedRevenueTotal;
+        $expenseTotal = (int) $approvedExpenseTotal;
+        $openingBalance = $this->ledgerEntries->openingBalance($periodStart);
+        $closingBalance = $openingBalance + $incomeTotal - $expenseTotal;
         $payrollCount = 0;
         $payrollBaseSalaryTotal = 0;
         $payrollEarningTotal = 0;
@@ -139,6 +153,12 @@ class ReportController extends Controller
                 ->where('status', Expense::STATUS_PENDING)
                 ->count(),
             'approvedRevenueTotal' => $approvedRevenueTotal,
+            'operationalIncomeDetails' => $operationalIncomeDetails,
+            'operationalIncomeTotal' => $operationalIncomeTotal,
+            'incomeTotal' => $incomeTotal,
+            'expenseTotal' => $expenseTotal,
+            'openingBalance' => $openingBalance,
+            'closingBalance' => $closingBalance,
             'approvedDeliveryCount' => (clone $approvedDeliveries)->count(),
             'deliveryRevenueDetails' => $deliveryRevenueDetails,
             'deliveryPaymentDetails' => $deliveryPaymentDetails,
@@ -201,6 +221,52 @@ class ReportController extends Controller
                 ->groupBy('expense_date')
                 ->orderBy('expense_date')
                 ->get(),
+        ]);
+    }
+
+    public function pdfPreview(Request $request): View
+    {
+        [$period, $month, $weekStart, $startDate, $endDate] = $this->periodRange($request);
+        $start = CarbonImmutable::parse($startDate)->startOfDay();
+        $end = CarbonImmutable::parse($endDate)->endOfDay();
+
+        $operationalIncomeDetails = $this->operationalIncomeDetails($startDate, $endDate);
+        $operationalIncomeTotal = (int) $operationalIncomeDetails->sum('amount');
+        $approvedRevenueTotal = (int) Delivery::query()
+            ->whereBetween('delivery_date', [$startDate, $endDate])
+            ->where('status', Delivery::STATUS_APPROVED)
+            ->sum('revenue_amount');
+        $otherIncomeTotal = (int) OtherIncome::query()
+            ->where('status', OtherIncome::STATUS_APPROVED)
+            ->whereBetween('income_date', [$startDate, $endDate])
+            ->sum('amount');
+        $incomeTotal = $operationalIncomeTotal + $approvedRevenueTotal + $otherIncomeTotal;
+        $expenseDetails = (clone $this->expensesForPeriod($startDate, $endDate))
+            ->where('status', Expense::STATUS_APPROVED)
+            ->selectRaw('expense_category_id, SUM(amount) as total')
+            ->groupBy('expense_category_id')
+            ->with('category')
+            ->orderByDesc('total')
+            ->get();
+        $expenseTotal = (int) $expenseDetails->sum('total');
+        $openingBalance = $this->ledgerEntries->openingBalance($start);
+        $closingBalance = $openingBalance + $incomeTotal - $expenseTotal;
+
+        return view('reports.pdf', [
+            'period' => $period,
+            'month' => $month,
+            'weekStart' => $weekStart,
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+            'operationalIncomeDetails' => $operationalIncomeDetails,
+            'operationalIncomeTotal' => $operationalIncomeTotal,
+            'approvedRevenueTotal' => $approvedRevenueTotal,
+            'otherIncomeTotal' => $otherIncomeTotal,
+            'incomeTotal' => $incomeTotal,
+            'expenseDetails' => $expenseDetails,
+            'expenseTotal' => $expenseTotal,
+            'openingBalance' => $openingBalance,
+            'closingBalance' => $closingBalance,
         ]);
     }
 
@@ -505,9 +571,11 @@ class ReportController extends Controller
     private function periodRange(Request $request): array
     {
         $validated = $request->validate([
-            'period' => ['nullable', Rule::in(['week', 'month'])],
+            'period' => ['nullable', Rule::in(['week', 'month', 'custom'])],
             'month' => ['nullable', 'date_format:Y-m'],
             'week_start' => ['nullable', 'date_format:Y-m-d'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
         ]);
         $period = $validated['period'] ?? 'month';
         $month = $validated['month'] ?? now()->format('Y-m');
@@ -521,6 +589,21 @@ class ReportController extends Controller
                 $weekStart->toDateString(),
                 $weekStart->toDateString(),
                 $weekStart->endOfWeek(CarbonImmutable::SUNDAY)->toDateString(),
+            ];
+        }
+        if ($period === 'custom') {
+            if (! isset($validated['date_from']) || ! isset($validated['date_to'])) {
+                throw ValidationException::withMessages([
+                    'date_from' => 'Tanggal mulai dan tanggal akhir wajib diisi.',
+                ]);
+            }
+
+            return [
+                $period,
+                $month,
+                $weekStart->toDateString(),
+                $validated['date_from'],
+                $validated['date_to'],
             ];
         }
 
@@ -538,6 +621,54 @@ class ReportController extends Controller
     private function expensesForPeriod(string $startDate, string $endDate): Builder
     {
         return Expense::query()->whereBetween('expense_date', [$startDate, $endDate]);
+    }
+
+    private function operationalIncomeDetails(string $startDate, string $endDate)
+    {
+        $visits = VehicleVisit::query()
+            ->whereBetween('arrived_at', [
+                CarbonImmutable::parse($startDate)->startOfDay(),
+                CarbonImmutable::parse($endDate)->endOfDay(),
+            ])
+            ->whereNotNull('departed_at')
+            ->get();
+
+        $details = collect();
+        foreach (VehicleVisit::vehicleTypes() as $type => $label) {
+            $typeVisits = $visits->where('vehicle_type', $type);
+            if ($typeVisits->isEmpty()) {
+                continue;
+            }
+
+            $amount = 0;
+            foreach ($typeVisits as $visit) {
+                $rate = VehicleRate::query()
+                    ->where('customer_name', '*')
+                    ->where('vehicle_type', $visit->vehicle_type)
+                    ->whereDate('effective_from', '<=', $visit->arrived_at->toDateString())
+                    ->latest('effective_from')
+                    ->latest('id')
+                    ->first();
+                if ($rate === null) {
+                    $rate = VehicleRate::query()
+                        ->where('customer_name', $visit->customer_name)
+                        ->where('vehicle_type', $visit->vehicle_type)
+                        ->whereDate('effective_from', '<=', $visit->arrived_at->toDateString())
+                        ->latest('effective_from')
+                        ->latest('id')
+                        ->first();
+                }
+                $amount += (int) ($rate?->rate ?? 0);
+            }
+
+            $details->push([
+                'label' => 'Operasional '.$label,
+                'count' => $typeVisits->count(),
+                'amount' => $amount,
+            ]);
+        }
+
+        return $details;
     }
 
     private function fundRequestStatusLabel(string $status): string

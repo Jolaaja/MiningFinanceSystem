@@ -1141,6 +1141,36 @@ class FinanceWorkflowTest extends TestCase
             ->assertSee('id="report-details"', false);
     }
 
+    public function test_finance_report_supports_custom_period_and_pdf_preview(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->get(route('reports.index', [
+                'period' => 'custom',
+                'date_from' => '2026-12-01',
+                'date_to' => '2026-12-25',
+            ]))
+            ->assertOk()
+            ->assertSeeText('Saldo awal')
+            ->assertSeeText('Total pemasukan')
+            ->assertSeeText('Total pengeluaran')
+            ->assertSeeText('Saldo akhir')
+            ->assertSeeText('Pemasukan operasional DT/CD');
+
+        $this->get(route('reports.pdf-preview', [
+            'period' => 'custom',
+            'date_from' => '2026-12-01',
+            'date_to' => '2026-12-25',
+        ]))
+            ->assertOk()
+            ->assertSeeText('RINGKASAN KEUANGAN')
+            ->assertSeeText('RINCIAN PEMASUKAN')
+            ->assertSeeText('RINCIAN PENGELUARAN')
+            ->assertSeeText('POSISI SALDO')
+            ->assertSeeText('Unduh / Simpan PDF');
+    }
+
     public function test_finance_report_shows_trip_values_and_customer_payments_for_the_selected_period(): void
     {
         $this->travelTo(now()->setDate(2026, 12, 10)->setTime(12, 0));

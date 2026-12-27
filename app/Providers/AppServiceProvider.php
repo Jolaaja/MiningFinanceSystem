@@ -64,6 +64,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('view-payroll-summary', fn (User $user): bool => $user->role === 'owner');
         Gate::define('request-operational-funds', fn (User $user): bool => $user->role === 'owner');
         Gate::define('view-fund-requests', fn (User $user): bool => in_array($user->role, ['finance', 'owner'], true));
+        Gate::define('view-lpj', fn (User $user): bool => in_array($user->role, ['finance', 'owner'], true));
+        Gate::define('approve-lpj', fn (User $user): bool => $user->role === 'owner');
         Gate::define('record-vehicle-visits', fn (User $user): bool => $user->role === 'operator');
         Gate::define('view-operator-history', fn (User $user): bool => $user->role === 'finance');
 
