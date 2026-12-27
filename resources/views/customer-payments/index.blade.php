@@ -75,8 +75,8 @@
                 <a class="button button-primary" href="{{ route('customer-payments.create') }}">Catat pembayaran pertama</a>
             </div>
         @else
-            <div class="table-wrap">
-                <table>
+            <div class="table-wrap mobile-card-table-wrap">
+                <table class="mobile-card-table payment-list-table">
                     <thead>
                         <tr>
                             <th>Nomor transaksi</th>
@@ -91,13 +91,13 @@
                     <tbody>
                         @foreach ($payments as $payment)
                             <tr>
-                                <td><strong>PMT-{{ str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT) }}</strong></td>
-                                <td>{{ $payment->invoice->invoiceNumber() }}</td>
-                                <td>{{ $payment->invoice->customer_name ?? 'Pelanggan' }}</td>
-                                <td>{{ $payment->payment_date->translatedFormat('d M Y') }}</td>
-                                <td>{{ $payment->paymentMethodLabel() }}</td>
-                                <td class="amount">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
-                                <td><a class="button button-secondary button-small" href="{{ route('customer-payments.show', $payment) }}">Detail</a></td>
+                                <td class="mobile-card-wide"><span class="mobile-table-label">Nomor transaksi</span><strong>PMT-{{ str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT) }}</strong></td>
+                                <td><span class="mobile-table-label">Invoice</span>{{ $payment->invoice->invoiceNumber() }}</td>
+                                <td><span class="mobile-table-label">Pelanggan</span>{{ $payment->invoice->customer_name ?? 'Pelanggan' }}</td>
+                                <td><span class="mobile-table-label">Tanggal</span>{{ $payment->payment_date->translatedFormat('d M Y') }}</td>
+                                <td><span class="mobile-table-label">Metode</span>{{ $payment->paymentMethodLabel() }}</td>
+                                <td class="amount"><span class="mobile-table-label">Jumlah</span>Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                                <td class="mobile-card-actions"><a class="button button-secondary button-small table-actions" href="{{ route('customer-payments.show', $payment) }}">Detail</a></td>
                             </tr>
                         @endforeach
                     </tbody>

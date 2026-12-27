@@ -47,13 +47,20 @@ class VehicleRevenueController extends Controller
         $previewLines = $completeVisits->map(function (object $row) use ($date): array {
             $rate = VehicleRate::query()
                 ->where('vehicle_type', $row->vehicle_type)
-                ->where(function (Builder $query): void {
-                    $query->where('customer_name', '*')
-                        ->orWhere('customer_name', '!=', '*');
-                })
+                ->where('customer_name', '*')
                 ->whereDate('effective_from', '<=', $date)
                 ->latest('effective_from')
+                ->latest('id')
                 ->first();
+            if ($rate === null) {
+                $rate = VehicleRate::query()
+                    ->where('vehicle_type', $row->vehicle_type)
+                    ->where('customer_name', '!=', '*')
+                    ->whereDate('effective_from', '<=', $date)
+                    ->latest('effective_from')
+                    ->latest('id')
+                    ->first();
+            }
 
             return [
                 'vehicle_type' => $row->vehicle_type,
@@ -174,8 +181,8 @@ class VehicleRevenueController extends Controller
             $groups = VehicleVisit::query()
                 ->whereDate('arrived_at', $date)
                 ->whereNotNull('departed_at')
-                ->selectRaw('vehicle_type, COUNT(*) as vehicle_count')
-                ->groupBy('vehicle_type')
+                ->selectRaw('customer_name, vehicle_type, COUNT(*) as vehicle_count')
+                ->groupBy('customer_name', 'vehicle_type')
                 ->get();
             if ($groups->isEmpty()) {
                 throw ValidationException::withMessages([
@@ -186,13 +193,20 @@ class VehicleRevenueController extends Controller
             $lines = $groups->map(function (object $row) use ($date): array {
                 $rate = VehicleRate::query()
                     ->where('vehicle_type', $row->vehicle_type)
-                    ->where(function (Builder $query): void {
-                        $query->where('customer_name', '*')
-                            ->orWhere('customer_name', '!=', '*');
-                    })
+                    ->where('customer_name', '*')
                     ->whereDate('effective_from', '<=', $date)
                     ->latest('effective_from')
+                    ->latest('id')
                     ->first();
+                if ($rate === null) {
+                    $rate = VehicleRate::query()
+                        ->where('customer_name', $row->customer_name)
+                        ->where('vehicle_type', $row->vehicle_type)
+                        ->whereDate('effective_from', '<=', $date)
+                        ->latest('effective_from')
+                        ->latest('id')
+                        ->first();
+                }
                 if ($rate === null) {
                     throw ValidationException::withMessages([
                         'recap_date' => 'Tarif kendaraan '.(VehicleVisit::vehicleTypes()[$row->vehicle_type] ?? $row->vehicle_type).' belum tersedia pada tanggal tersebut.',

@@ -45,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
         Payroll::observe(PhotoEvidenceObserver::class);
 
         Gate::define('review-finance', fn (User $user): bool => $user->canReviewFinance());
+        Gate::define('approve-expenses', fn (User $user): bool => $user->canApproveExpenses());
         Gate::define('view-business-reports', fn (User $user): bool => $user->canViewBusinessReports());
         Gate::define('manage-delivery-orders', fn (User $user): bool => $user->role === 'finance');
         Gate::define('manage-customer-payments', fn (User $user): bool => $user->role === 'finance');
@@ -54,8 +55,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('view-operational-records', fn (User $user): bool => $user->role === 'finance');
         Gate::define('submit-work-logs', fn (User $user): bool => false);
         Gate::define('submit-deliveries', fn (User $user): bool => false);
-        Gate::define('submit-expenses', fn (User $user): bool => $user->role === 'owner');
-        Gate::define('view-expenses', fn (User $user): bool => in_array($user->role, ['finance', 'owner'], true));
+        Gate::define('submit-expenses', fn (User $user): bool => in_array($user->role, ['operator', 'finance', 'owner'], true));
+        Gate::define('view-expenses', fn (User $user): bool => in_array($user->role, ['operator', 'finance', 'owner'], true));
         Gate::define('view-other-incomes', fn (User $user): bool => $user->role === 'finance');
         Gate::define('submit-other-incomes', fn (User $user): bool => false);
         Gate::define('manage-users', fn (User $user): bool => $user->role === 'finance');

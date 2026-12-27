@@ -449,7 +449,7 @@ class FinanceWorkflowTest extends TestCase
         $this->get(route('reports.index'))->assertOk()->assertSee('Laporan usaha');
         $this->post(route('expenses.review', $ownerExpense), [
             'status' => Expense::STATUS_APPROVED,
-        ])->assertForbidden();
+        ])->assertRedirect(route('expenses.index'));
         $this->get(route('users.index'))->assertForbidden();
         $this->get(route('work-logs.index'))->assertForbidden();
         $this->get(route('delivery-orders.index'))->assertForbidden();

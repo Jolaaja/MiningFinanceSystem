@@ -154,8 +154,8 @@
                 <a class="button button-primary" href="{{ route('customer-invoices.create') }}">Buat invoice pertama</a>
             </div>
         @else
-            <div class="table-wrap">
-                <table>
+            <div class="table-wrap mobile-card-table-wrap">
+                <table class="mobile-card-table invoice-list-table">
                     <thead>
                         <tr>
                             <th>Nomor · tanggal</th>
@@ -171,11 +171,13 @@
                     <tbody>
                         @foreach ($invoices as $invoice)
                             <tr>
-                                <td>
+                                <td class="mobile-card-wide">
+                                    <span class="mobile-table-label">Nomor invoice</span>
                                     <strong>{{ $invoice->invoiceNumber() }}</strong>
                                     <small>{{ $invoice->invoice_date->translatedFormat('d M Y') }}</small>
                                 </td>
                                 <td>
+                                    <span class="mobile-table-label">Pelanggan</span>
                                     <strong>{{ $invoice->customer_name ?? $invoice->order?->customer_name ?? 'Pelanggan' }}</strong>
                                     @if ($invoice->order)
                                         <small>{{ $invoice->order->orderNumber() }}</small>
@@ -185,12 +187,12 @@
                                         <small>Invoice manual</small>
                                     @endif
                                 </td>
-                                <td>{{ number_format($invoice->lines_count ?? 0, 0, ',', '.') }}</td>
-                                <td class="amount">Rp {{ number_format($invoice->totalAmount(), 0, ',', '.') }}</td>
-                                <td class="amount">Rp {{ number_format($invoice->amountPaid(), 0, ',', '.') }}</td>
-                                <td class="amount">Rp {{ number_format($invoice->remainingAmount(), 0, ',', '.') }}</td>
-                                <td><span class="badge {{ $invoice->paymentStatusBadgeClass() }}">{{ $invoice->paymentStatus() }}</span></td>
-                                <td>
+                                <td><span class="mobile-table-label">Rincian</span>{{ number_format($invoice->lines_count ?? 0, 0, ',', '.') }}</td>
+                                <td class="amount"><span class="mobile-table-label">Total invoice</span>Rp {{ number_format($invoice->totalAmount(), 0, ',', '.') }}</td>
+                                <td class="amount"><span class="mobile-table-label">Terbayar</span>Rp {{ number_format($invoice->amountPaid(), 0, ',', '.') }}</td>
+                                <td class="amount"><span class="mobile-table-label">Sisa</span>Rp {{ number_format($invoice->remainingAmount(), 0, ',', '.') }}</td>
+                                <td><span class="mobile-table-label">Status</span><span class="badge {{ $invoice->paymentStatusBadgeClass() }}">{{ $invoice->paymentStatus() }}</span></td>
+                                <td class="mobile-card-actions">
                                     <a class="button button-secondary button-small" href="{{ route('customer-invoices.show', $invoice) }}">Lihat / cetak</a>
                                 </td>
                             </tr>

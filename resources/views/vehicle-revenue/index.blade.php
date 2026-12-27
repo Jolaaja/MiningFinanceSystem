@@ -38,7 +38,7 @@
             </div>
         </form>
 
-        <div class="form-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+        <div class="operational-stat-grid">
             <div class="field">
                 <span class="field-label">DT selesai</span>
                 <strong style="font-size: 2rem;">{{ $operationalCounts[App\Models\VehicleVisit::VEHICLE_DUMP_TRUCK] ?? 0 }}</strong>
@@ -57,8 +57,8 @@
                 <p>Catatan yang cocok dengan tanggal dan filter akan tampil di sini.</p>
             </div>
         @else
-            <div class="table-wrap">
-                <table>
+            <div class="table-wrap mobile-card-table-wrap">
+                <table class="mobile-card-table operational-list-table">
                     <thead>
                         <tr>
                             <th>No.</th>
@@ -74,21 +74,21 @@
                     <tbody>
                         @foreach ($visits as $visit)
                             <tr>
-                                <td><strong>{{ $visit->visit_number }}</strong></td>
-                                <td>{{ $visit->customer_name }}</td>
-                                <td>{{ $visit->plate_number }}</td>
-                                <td>{{ $vehicleTypes[$visit->vehicle_type] ?? $visit->vehicle_type }}</td>
-                                <td>{{ $visit->arrived_at->format('H:i') }}</td>
-                                <td>{{ $visit->departed_at?->format('H:i') ?? 'Belum keluar' }}</td>
-                                <td>
+                                <td class="mobile-card-wide"><span class="mobile-table-label">Nomor</span><strong>{{ $visit->visit_number }}</strong></td>
+                                <td><span class="mobile-table-label">Customer</span>{{ $visit->customer_name }}</td>
+                                <td><span class="mobile-table-label">Nomor polisi</span>{{ $visit->plate_number }}</td>
+                                <td><span class="mobile-table-label">Jenis</span>{{ $vehicleTypes[$visit->vehicle_type] ?? $visit->vehicle_type }}</td>
+                                <td><span class="mobile-table-label">Jam masuk</span>{{ $visit->arrived_at->format('H:i') }}</td>
+                                <td><span class="mobile-table-label">Jam keluar</span>{{ $visit->departed_at?->format('H:i') ?? 'Belum keluar' }}</td>
+                                <td><span class="mobile-table-label">Status</span>
                                     @if ($visit->departed_at)
                                         <span class="badge badge-approved">Selesai</span>
                                     @else
                                         <span class="badge badge-pending">Belum keluar</span>
                                     @endif
                                 </td>
-                                <td>
-                                    <a class="button button-quiet" href="{{ route('vehicle-revenue.show', $visit) }}">Lihat rincian</a>
+                                <td class="mobile-card-actions">
+                                    <a class="button button-quiet table-actions" href="{{ route('vehicle-revenue.show', $visit) }}">Lihat rincian</a>
                                 </td>
                             </tr>
                         @endforeach
@@ -151,7 +151,7 @@
             </form>
         </details>
 
-        <div class="panel-heading" style="margin-top: 1.5rem;">
+        <div class="panel-heading rate-history-heading">
             <div><h3>Riwayat tarif</h3><p class="muted">Perubahan tarif dan tanggal berlaku.</p></div>
         </div>
         <div class="table-wrap">
@@ -234,7 +234,7 @@
             @endif
         @endif
 
-        <div class="record-heading" style="margin-top: 1rem;">
+        <div class="record-heading vehicle-income-detail-link">
             <div>
                 <strong>Rincian kendaraan</strong>
                 <p class="muted">Nama customer, nomor polisi, jenis kendaraan, jam masuk/keluar, dan foto.</p>

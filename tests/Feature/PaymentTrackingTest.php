@@ -29,11 +29,14 @@ class PaymentTrackingTest extends TestCase
         $this->actingAs($finance)
             ->get(route('expenses.index'))
             ->assertOk()
-            ->assertDontSee('name="payment_reference"', false);
+            ->assertSee('name="payment_reference"', false)
+            ->assertSee('name="payment_method"', false);
 
         $this->actingAs($finance)
             ->post(route('expenses.payment.store', $expense), [
                 'paid_date' => $paidDate,
+                'payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
+                'payment_reference' => 'TRF-EXP-001',
                 'payment_evidence' => UploadedFile::fake()->image('transfer.png'),
             ])
             ->assertRedirect(route('expenses.index'))
@@ -42,7 +45,8 @@ class PaymentTrackingTest extends TestCase
         $expense->refresh();
         $this->assertSame(Expense::STATUS_APPROVED, $expense->status);
         $this->assertSame($paidDate, $expense->paid_date->toDateString());
-        $this->assertNull($expense->payment_reference);
+        $this->assertSame('TRF-EXP-001', $expense->payment_reference);
+        $this->assertSame(Expense::PAYMENT_METHOD_TRANSFER, $expense->payment_method);
         $this->assertSame($finance->id, $expense->paid_by);
         $this->assertTrue(Storage::disk('local')->exists($expense->payment_evidence_path));
 
@@ -164,6 +168,52 @@ class PaymentTrackingTest extends TestCase
 
         $this->assertStringContainsString('Tanggal pembayaran', $response->streamedContent());
         $this->assertStringNotContainsString('TRF-REPORT-001', $response->streamedContent());
+    }
+
+    public function test_expense_detail_and_history_are_connected_for_finance(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $expense = Expense::factory()->create([
+            'status' => Expense::STATUS_APPROVED,
+            'amount' => 2500000,
+            'description' => 'Pembelian solar DT',
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('expenses.show', $expense))
+            ->assertOk()
+            ->assertSeeText($expense->expenseNumber())
+            ->assertSeeText('Pembelian solar DT')
+            ->assertSeeText('Rp 2.500.000');
+
+        $this->get(route('expenses.history', ['q' => 'Pembelian solar DT']))
+            ->assertOk()
+            ->assertSeeText('Pembelian solar DT')
+            ->assertSeeText('Lihat detail');
+    }
+
+    public function test_owner_can_approve_expense_but_not_record_payment(): void
+    {
+        Storage::fake('local');
+        $owner = User::factory()->create(['role' => 'owner']);
+        $expense = Expense::factory()->create([
+            'status' => Expense::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('expenses.review', $expense), [
+                'status' => Expense::STATUS_APPROVED,
+            ])
+            ->assertRedirect(route('expenses.index'));
+
+        $expense->refresh();
+        $this->assertSame(Expense::STATUS_APPROVED, $expense->status);
+
+        $this->post(route('expenses.payment.store', $expense), [
+            'paid_date' => today()->toDateString(),
+            'payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
+            'payment_evidence' => UploadedFile::fake()->image('owner-payment.png'),
+        ])->assertForbidden();
     }
 
     public function test_guests_cannot_record_payment(): void

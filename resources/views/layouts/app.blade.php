@@ -53,9 +53,19 @@
                         <span class="finance-nav-copy"><strong>Piutang Customer</strong><small>Tagihan belum lunas</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
-                    <a class="finance-nav-item {{ request()->routeIs('expenses.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}" href="{{ route('expenses.index') }}">
+                    <a class="finance-nav-item {{ request()->routeIs('expenses.index') || request()->routeIs('expenses.show') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.index') || request()->routeIs('expenses.show') ? 'page' : 'false' }}" href="{{ route('expenses.index') }}">
                         <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/></svg></span>
-                        <span class="finance-nav-copy"><strong>Pengeluaran</strong><small>Seluruh biaya operasional</small></span>
+                        <span class="finance-nav-copy"><strong>Daftar Pengeluaran</strong><small>Pengajuan, persetujuan, dan pembayaran</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('expenses.create') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.create') ? 'page' : 'false' }}" href="{{ route('expenses.create') }}">
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+                        <span class="finance-nav-copy"><strong>Ajukan Pengeluaran</strong><small>Kirim pengajuan baru</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('expenses.history') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.history') ? 'page' : 'false' }}" href="{{ route('expenses.history') }}">
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></span>
+                        <span class="finance-nav-copy"><strong>Riwayat Pengeluaran</strong><small>Semua transaksi diproses</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('fund-requests.*') && request('lpj_month') === null ? 'active' : '' }}" aria-current="{{ request()->routeIs('fund-requests.*') && request('lpj_month') === null ? 'page' : 'false' }}" href="{{ route('fund-requests.index') }}">
@@ -136,7 +146,15 @@
                 <div class="nav-section-label">BIAYA DAN DANA</div>
                 <a class="{{ request()->routeIs('expenses.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}" href="{{ route('expenses.index') }}">
                     <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/><path d="M7 7.5V5.8a1.8 1.8 0 0 1 1.8-1.8H18"/></svg></span>
-                    <span class="nav-label">Pengeluaran</span>
+                    <span class="nav-label">Daftar Pengeluaran</span>
+                </a>
+                <a class="{{ request()->routeIs('expenses.create') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.create') ? 'page' : 'false' }}" href="{{ route('expenses.create') }}">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+                    <span class="nav-label">Ajukan Pengeluaran</span>
+                </a>
+                <a class="{{ request()->routeIs('expenses.history') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.history') ? 'page' : 'false' }}" href="{{ route('expenses.history') }}">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></span>
+                    <span class="nav-label">Riwayat Pengeluaran</span>
                 </a>
                 @can('view-other-incomes')
                     <a class="{{ request()->routeIs('other-incomes.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('other-incomes.*') ? 'page' : 'false' }}" href="{{ route('other-incomes.index') }}">

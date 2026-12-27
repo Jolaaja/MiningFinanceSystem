@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
     'payment_reference',
     'payment_evidence_path',
     'paid_by',
+    'payment_method',
     'resubmitted_from_id',
 ])]
 class Expense extends Model
@@ -44,6 +45,10 @@ class Expense extends Model
     public const TYPE_MINE_OPERATIONAL = 'mine_operational';
 
     public const TYPE_DIRECTOR_OPERATIONAL = 'director_operational';
+
+    public const PAYMENT_METHOD_TRANSFER = 'transfer';
+
+    public const PAYMENT_METHOD_CASH = 'cash';
 
     protected function casts(): array
     {
@@ -77,6 +82,22 @@ class Expense extends Model
     public function payer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'paid_by');
+    }
+
+    public function expenseNumber(): string
+    {
+        $month = $this->expense_date?->format('m/Y') ?? now()->format('m/Y');
+
+        return 'EXP/NKM/'.str_pad((string) $this->getKey(), 3, '0', STR_PAD_LEFT).'/'.$month;
+    }
+
+    public function paymentMethodLabel(): string
+    {
+        return match ($this->payment_method) {
+            self::PAYMENT_METHOD_TRANSFER => 'Transfer',
+            self::PAYMENT_METHOD_CASH => 'Tunai',
+            default => 'Belum dicatat',
+        };
     }
 
     public function resubmissions(): HasMany

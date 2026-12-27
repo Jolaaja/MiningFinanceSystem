@@ -157,6 +157,12 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::get('/pengeluaran', [ExpenseController::class, 'index'])
         ->middleware('can:view-expenses')
         ->name('expenses.index');
+    Route::get('/pengeluaran/riwayat', [ExpenseController::class, 'history'])
+        ->middleware('can:view-expenses')
+        ->name('expenses.history');
+    Route::get('/pengeluaran/{expense}/detail', [ExpenseController::class, 'show'])
+        ->middleware('can:view-expenses')
+        ->name('expenses.show');
     Route::middleware('can:submit-expenses')->group(function (): void {
         Route::get('/pengeluaran/baru', [ExpenseController::class, 'create'])->name('expenses.create');
         Route::post('/pengeluaran', [ExpenseController::class, 'store'])->name('expenses.store');
@@ -167,7 +173,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
             ->name('expenses.resubmit.store');
     });
     Route::post('/pengeluaran/{expense}/tinjau', [ExpenseController::class, 'review'])
-        ->middleware('can:review-finance')
+        ->middleware('can:approve-expenses')
         ->name('expenses.review');
     Route::post('/pengeluaran/{expense}/pembayaran', [ExpenseController::class, 'markPaid'])
         ->middleware('can:review-finance')

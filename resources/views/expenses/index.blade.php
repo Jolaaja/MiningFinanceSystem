@@ -12,8 +12,23 @@
                 Catat biaya lapangan dan pantau status persetujuannya.
             @endif
         </p>
-        <a class="button button-primary" href="{{ route('expenses.create') }}">＋ {{ auth()->user()->role === 'owner' ? 'Catat pengeluaran Direktur' : 'Catat pengeluaran' }}</a>
+        <div class="filter-actions">
+            <a class="button button-secondary" href="{{ route('expenses.history') }}">Riwayat pengeluaran</a>
+            <a class="button button-primary" href="{{ route('expenses.create') }}">＋ {{ auth()->user()->role === 'owner' ? 'Catat pengeluaran Direktur' : 'Catat pengeluaran' }}</a>
+        </div>
     </div>
+    <section class="stat-grid expense-summary-grid" aria-label="Ringkasan pengeluaran">
+        <article class="stat-card">
+            <div class="stat-label">Total dibayar</div>
+            <div class="stat-value">Rp {{ number_format($expenseSummary['approved_paid'], 0, ',', '.') }}</div>
+            <div class="stat-note">Pengeluaran dengan status sudah dibayar</div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-label">Menunggu persetujuan</div>
+            <div class="stat-value">{{ number_format($expenseSummary['pending'], 0, ',', '.') }} <span class="stat-unit">pengajuan</span></div>
+            <div class="stat-note">Belum ditinjau oleh Direktur/Keuangan</div>
+        </article>
+    </section>
     @if ($canReview)
         <section class="panel panel-heading">
             <div>
@@ -173,6 +188,7 @@
                                     @if ($expense->paid_date)
                                         <span class="badge badge-approved">Sudah dibayar</span>
                                         <small>{{ $expense->paid_date->format('d M Y') }} · {{ $expense->payer?->name ?? 'Pencatat dihapus' }}</small>
+                                        @if ($expense->payment_method)<small>{{ $expense->paymentMethodLabel() }}{{ $expense->payment_reference ? ' · '.$expense->payment_reference : '' }}</small>@endif
                                         @if ($expense->payment_evidence_path)
                                             <x-photo-evidence :record="$expense" type="expense_payment" label="pembayaran pengeluaran" />
                                         @else
@@ -188,6 +204,7 @@
                             <td class="mobile-card-actions">
                                 <span class="mobile-table-label" aria-hidden="true">Bukti / tindakan</span>
                                 <div class="table-actions">
+                                    <a class="button button-small button-secondary" href="{{ route('expenses.show', $expense) }}">Detail pengeluaran</a>
                                     @if ($expense->evidence_path)
                                         <x-photo-evidence :record="$expense" type="expense" label="pengeluaran" />
                                     @elseif ($expense->evidence_missing_reason)
@@ -210,11 +227,18 @@
                                             <button class="button button-small button-danger" name="status" value="rejected">Tolak</button>
                                         </form>
                                     @endif
-                                    @if ($canReview && $expense->status === 'approved' && $expense->paid_date === null)
+                                    @if ($canPay && $expense->status === 'approved' && $expense->paid_date === null)
                                         <form method="POST" action="{{ route('expenses.payment.store', $expense) }}" enctype="multipart/form-data" class="review-form">
                                             @csrf
                                             <label class="sr-only" for="paid-date-{{ $expense->id }}">Tanggal pembayaran</label>
                                             <input id="paid-date-{{ $expense->id }}" name="paid_date" type="date" max="{{ today()->toDateString() }}" value="{{ today()->toDateString() }}" required>
+                                            <label for="payment-method-{{ $expense->id }}">Metode pembayaran</label>
+                                            <select id="payment-method-{{ $expense->id }}" name="payment_method" required>
+                                                <option value="transfer">Transfer</option>
+                                                <option value="cash">Tunai</option>
+                                            </select>
+                                            <label for="payment-reference-{{ $expense->id }}">Referensi pembayaran (opsional)</label>
+                                            <input id="payment-reference-{{ $expense->id }}" name="payment_reference" maxlength="255" placeholder="Nomor transfer atau catatan">
                                             <label for="payment-evidence-{{ $expense->id }}">Bukti pembayaran (foto wajib)</label>
                                             <input id="payment-evidence-{{ $expense->id }}" name="payment_evidence" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
                                             @error('payment_evidence')<small class="field-error">{{ $message }}</small>@enderror

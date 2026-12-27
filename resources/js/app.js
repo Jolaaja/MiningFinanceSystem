@@ -28,6 +28,26 @@ document.querySelectorAll('[data-invoice-print]').forEach((button) => {
     });
 });
 
+const paymentInvoiceSelect = document.querySelector('[name="customer_invoice_id"]');
+const paymentAmountInput = document.querySelector('[data-payment-amount]');
+
+if (paymentInvoiceSelect instanceof HTMLSelectElement && paymentAmountInput instanceof HTMLInputElement) {
+    const syncPaymentAmountLimit = () => {
+        const selectedOption = paymentInvoiceSelect.selectedOptions[0];
+        const remaining = selectedOption?.dataset.remaining;
+
+        if (remaining) {
+            paymentAmountInput.max = remaining;
+            paymentAmountInput.setAttribute('max', remaining);
+        } else {
+            paymentAmountInput.removeAttribute('max');
+        }
+    };
+
+    paymentInvoiceSelect.addEventListener('change', syncPaymentAmountLimit);
+    syncPaymentAmountLimit();
+}
+
 const fundRequestForm = document.querySelector('[data-fund-request-form]');
 const fundRequestPreview = document.querySelector('[data-fund-request-preview]');
 

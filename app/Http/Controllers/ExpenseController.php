@@ -121,9 +121,28 @@ class ExpenseController extends Controller
             ->paginate(15)
             ->withQueryString();
 
+        $visibleExpenseQuery = Expense::query()
+            ->when(! $canViewAll, fn (Builder $query) => $query->where('user_id', $user->id))
+            ->when(
+                $user->role === 'operator',
+                fn (Builder $query) => $query->where('expense_type', Expense::TYPE_MINE_OPERATIONAL),
+            );
+
+        $expenseSummary = [
+            'approved_paid' => (clone $visibleExpenseQuery)
+                ->where('status', Expense::STATUS_APPROVED)
+                ->whereNotNull('paid_date')
+                ->sum('amount'),
+            'pending' => (clone $visibleExpenseQuery)
+                ->where('status', Expense::STATUS_PENDING)
+                ->count(),
+        ];
+
         return view('expenses.index', [
             'expenses' => $expenses,
-            'canReview' => $user->canReviewFinance(),
+            'canReview' => $user->canApproveExpenses(),
+            'canPay' => $user->role === 'finance',
+            'expenseSummary' => $expenseSummary,
             'expenseTypes' => $expenseTypes,
             'directorOperationalCount' => $user->canReviewFinance()
                 ? Expense::query()->where('expense_type', Expense::TYPE_DIRECTOR_OPERATIONAL)->count()
@@ -153,6 +172,74 @@ class ExpenseController extends Controller
     public function create(Request $request): View
     {
         return $this->expenseForm($request, null);
+    }
+
+    public function show(Request $request, Expense $expense): View
+    {
+        /** @var User $user */
+        $user = $request->user();
+        abort_unless($user->canViewAllExpenses() || $expense->user_id === $user->id, 404);
+        $expense->load(['category', 'equipment', 'submitter', 'reviewer', 'payer', 'photoEvidences.lastUploader']);
+
+        return view('expenses.show', [
+            'expense' => $expense,
+            'canReview' => $user->canApproveExpenses(),
+            'canPay' => $user->role === 'finance',
+            'statuses' => $this->statuses(),
+        ]);
+    }
+
+    public function history(Request $request): View
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(array_keys($this->statuses()))],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
+        ]);
+        $search = trim($filters['q'] ?? '');
+        $expenses = Expense::query()
+            ->with(['category', 'equipment', 'submitter', 'reviewer', 'payer'])
+            ->when(! $user->canViewAllExpenses(), fn (Builder $query) => $query->where('user_id', $user->id))
+            ->when(
+                $user->role === 'operator',
+                fn (Builder $query) => $query->where('expense_type', Expense::TYPE_MINE_OPERATIONAL),
+            )
+            ->when(isset($filters['status']), fn (Builder $query) => $query->where('status', $filters['status']))
+            ->when(isset($filters['date_from']), fn (Builder $query) => $query->whereDate('expense_date', '>=', $filters['date_from']))
+            ->when(isset($filters['date_to']), fn (Builder $query) => $query->whereDate('expense_date', '<=', $filters['date_to']))
+            ->when($search !== '', function (Builder $query) use ($search): void {
+                $pattern = '%'.$search.'%';
+                $query->where(function (Builder $searchQuery) use ($pattern): void {
+                    $searchQuery
+                        ->where('description', 'like', $pattern)
+                        ->orWhereHas('category', fn (Builder $categoryQuery) => $categoryQuery->where('name', 'like', $pattern))
+                        ->orWhereHas('submitter', fn (Builder $submitterQuery) => $submitterQuery->where('name', 'like', $pattern));
+                });
+            })
+            ->latest('expense_date')
+            ->latest('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        $visibleQuery = Expense::query()
+            ->when(! $user->canViewAllExpenses(), fn (Builder $query) => $query->where('user_id', $user->id));
+        $paidExpenses = (clone $visibleQuery)
+            ->where('status', Expense::STATUS_APPROVED)
+            ->whereNotNull('paid_date');
+
+        return view('expenses.history', [
+            'expenses' => $expenses,
+            'filters' => $filters,
+            'statuses' => $this->statuses(),
+            'historySummary' => [
+                'paid_total' => (clone $paidExpenses)->sum('amount'),
+                'paid_count' => (clone $paidExpenses)->count(),
+            ],
+            'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
+        ]);
     }
 
     public function edit(Request $request, Expense $expense): View
@@ -423,6 +510,7 @@ class ExpenseController extends Controller
 
     public function review(Request $request, Expense $expense): RedirectResponse
     {
+        abort_unless($request->user()->canApproveExpenses(), 403);
         $validated = $request->validate([
             'status' => ['required', Rule::in([Expense::STATUS_APPROVED, Expense::STATUS_REJECTED])],
             'review_note' => [
@@ -473,6 +561,8 @@ class ExpenseController extends Controller
     {
         $validated = $request->validate([
             'paid_date' => ['required', 'date', 'before_or_equal:today'],
+            'payment_method' => ['nullable', Rule::in([Expense::PAYMENT_METHOD_TRANSFER, Expense::PAYMENT_METHOD_CASH])],
+            'payment_reference' => ['nullable', 'string', 'max:255'],
             'payment_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
             'payment_evidence.required' => 'Foto bukti pembayaran wajib diunggah.',
@@ -503,7 +593,10 @@ class ExpenseController extends Controller
 
                 $lockedExpense->update([
                     'paid_date' => $validated['paid_date'],
-                    'payment_reference' => null,
+                    'payment_method' => $validated['payment_method'] ?? Expense::PAYMENT_METHOD_TRANSFER,
+                    'payment_reference' => filled($validated['payment_reference'] ?? null)
+                        ? trim($validated['payment_reference'])
+                        : null,
                     'payment_evidence_path' => $storedEvidencePath,
                     'paid_by' => $request->user()->id,
                 ]);
@@ -516,6 +609,8 @@ class ExpenseController extends Controller
                     [
                         'payment_status' => ['old' => 'unpaid', 'new' => 'paid'],
                         'paid_date' => ['old' => null, 'new' => $lockedExpense->paid_date->toDateString()],
+                        'payment_method' => ['old' => null, 'new' => $lockedExpense->payment_method],
+                        'payment_reference' => ['old' => null, 'new' => $lockedExpense->payment_reference],
                         'payment_evidence_attached' => ['old' => false, 'new' => true],
                     ],
                 );

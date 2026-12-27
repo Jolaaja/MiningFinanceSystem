@@ -57,6 +57,11 @@
                 <span><strong>Daftar pengeluaran</strong><small>Lihat status pengajuan dan pembayaran</small></span>
                 <span aria-hidden="true">›</span>
             </a>
+            <a class="finance-shortcut" href="{{ route('expenses.history') }}">
+                <span aria-hidden="true">RH</span>
+                <span><strong>Riwayat pengeluaran</strong><small>Lihat semua transaksi yang diproses</small></span>
+                <span aria-hidden="true">›</span>
+            </a>
             @if ($isFieldManager)
                 <a class="finance-shortcut" href="{{ route('expenses.index', ['shortcut' => 'pending']) }}">
                     <span aria-hidden="true">◷</span>

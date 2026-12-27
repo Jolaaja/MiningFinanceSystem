@@ -31,7 +31,7 @@
                         <select id="customer_invoice_id" name="customer_invoice_id" required>
                             <option value="">Pilih invoice</option>
                             @foreach ($invoices as $invoice)
-                                <option value="{{ $invoice->id }}" @selected(old('customer_invoice_id', $selectedInvoice?->id) == $invoice->id)>
+                                <option value="{{ $invoice->id }}" data-remaining="{{ $invoice->remainingAmount() }}" @selected(old('customer_invoice_id', $selectedInvoice?->id) == $invoice->id)>
                                     {{ $invoice->invoiceNumber() }} · {{ $invoice->customer_name ?? 'Pelanggan' }} · Sisa Rp {{ number_format($invoice->remainingAmount(), 0, ',', '.') }}
                                 </option>
                             @endforeach
@@ -45,7 +45,7 @@
                     </div>
                     <div class="field">
                         <label for="payment-amount">Jumlah diterima (Rp) <span class="required">*</span></label>
-                        <input id="payment-amount" name="amount" type="number" min="1" step="1" value="{{ old('amount') }}" inputmode="numeric" required>
+                        <input id="payment-amount" name="amount" type="number" min="1" max="{{ $selectedInvoice?->remainingAmount() }}" step="1" value="{{ old('amount') }}" inputmode="numeric" data-payment-amount required>
                         @error('amount')<small class="field-error">{{ $message }}</small>@enderror
                         @if ($selectedInvoice)
                             <small class="form-hint">Sisa tagihan Rp {{ number_format($selectedInvoice->remainingAmount(), 0, ',', '.') }}</small>

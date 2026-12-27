@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CustomerInvoice;
+use App\Models\CustomerInvoicePayment;
 use App\Models\Delivery;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderPayment;
@@ -92,6 +93,10 @@ class DashboardController extends Controller
             ->where('status', FundRequest::STATUS_SETTLED)
             ->whereBetween('settlement_verified_at', [$periodStart, $periodEnd])
             ->sum('returned_amount');
+        $periodManualInvoicePayments = CustomerInvoicePayment::query()
+            ->whereDate('payment_date', '>=', $periodStartDate)
+            ->whereDate('payment_date', '<=', $periodEndDate)
+            ->sum('amount');
         $periodVehicleVisits = VehicleVisit::query()
             ->whereBetween('arrived_at', [$periodStart, $periodEnd])
             ->whereNotNull('departed_at')
@@ -105,6 +110,15 @@ class DashboardController extends Controller
                 ->latest('effective_from')
                 ->latest('id')
                 ->first();
+            if ($rate === null) {
+                $rate = VehicleRate::query()
+                    ->where('customer_name', $visit->customer_name)
+                    ->where('vehicle_type', $visit->vehicle_type)
+                    ->whereDate('effective_from', '<=', $visit->arrived_at->toDateString())
+                    ->latest('effective_from')
+                    ->latest('id')
+                    ->first();
+            }
             $periodVehicleRevenue += $rate?->rate ?? 0;
         }
         $todayVehicleVisits = VehicleVisit::query()
@@ -240,6 +254,7 @@ class DashboardController extends Controller
             'cashReceivedTotal' => $canViewBusinessReports
                 ? $periodPayments->sum('amount')
                     + (int) (clone $periodOtherIncomes)->sum('amount')
+                    + (int) $periodManualInvoicePayments
                     + $periodReturnedFunds
                 : 0,
             'fundReturnedTotal' => $canViewBusinessReports ? $periodReturnedFunds : 0,

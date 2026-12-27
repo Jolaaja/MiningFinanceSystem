@@ -1976,6 +1976,108 @@ select {
     to { transform: rotate(360deg); }
 }
 
+.operational-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0 0 18px;
+}
+
+.operational-stat-grid .field {
+    min-height: 112px;
+    justify-content: center;
+}
+
+.operational-stat-grid strong {
+    font-size: clamp(28px, 5vw, 36px);
+    line-height: 1;
+}
+
+.rate-history-heading,
+.vehicle-income-detail-link {
+    margin-top: 18px;
+}
+
+.panel-subsection {
+    margin-top: 16px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface-raised);
+}
+
+.panel-subsection summary {
+    cursor: pointer;
+}
+
+.panel-subsection .form-grid {
+    margin-top: 12px;
+}
+
+.detail-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+}
+
+.detail-grid > div {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface-raised);
+}
+
+.detail-grid dt {
+    margin-bottom: 5px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.detail-grid dd {
+    margin: 0;
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+
+.photo-preview {
+    width: 100%;
+    max-height: 360px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    object-fit: contain;
+    background: #101915;
+}
+
+.customer-payment-summary,
+.payment-detail-actions {
+    align-items: stretch;
+}
+
+.expense-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.expense-detail-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.expense-detail-evidence-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin: 18px 0;
+}
+
+.expense-detail-actions {
+    margin-top: 18px;
+}
+
+.expense-detail-actions .form-grid {
+    align-items: end;
+}
+
 .stat-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -4967,6 +5069,19 @@ textarea:focus-visible {
         gap: 13px;
     }
 
+    .operational-stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .expense-detail-summary,
+    .expense-detail-evidence-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     input:not([type=checkbox]),
     select,
     textarea,
@@ -5390,6 +5505,14 @@ textarea:focus-visible {
     }
 
     .stat-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .operational-stat-grid,
+    .detail-grid,
+    .expense-summary-grid,
+    .expense-detail-summary,
+    .expense-detail-evidence-grid {
         grid-template-columns: minmax(0, 1fr);
     }
 }
