@@ -91,7 +91,7 @@ class UserGuideTest extends TestCase
             }
 
             if ($role === 'finance') {
-                $response->assertDontSee(route('expenses.create'));
+                $response->assertSee(route('expenses.create'));
             }
         }
     }
@@ -154,6 +154,7 @@ class UserGuideTest extends TestCase
             ->assertSee('catatan penolakan lama')
             ->assertSee('kuitansi serah-terima tunai')
             ->assertSee('Tarif diberlakukan berdasarkan tanggal dan jenis kendaraan')
+            ->assertSee('Keuangan mengelola data kendaraan dan unit')
             ->assertSee('Catat pembayaran pelanggan')
             ->assertSee('alokasikan nominal penerimaan secara manual ke invoice terkait')
             ->assertSee('satu pembayaran dapat dibagi ke beberapa invoice')
@@ -162,7 +163,7 @@ class UserGuideTest extends TestCase
             ->assertSee(route('customer-invoices.index'))
             ->assertSee('Manager Lapangan hanya mencatat kendaraan masuk dan keluar beserta fotonya')
             ->assertDontSee(route('delivery-orders.create'))
-            ->assertDontSee(route('expenses.create'))
+            ->assertSee(route('expenses.create'))
             ->assertDontSee('Catat pengeluaran operasional')
             ->assertSee(route('delivery-orders.index'))
             ->assertSee(route('deliveries.index'))

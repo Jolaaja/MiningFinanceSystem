@@ -20,7 +20,7 @@ class MasterDataManagementTest extends TestCase
     public function test_manager_can_update_and_deactivate_vehicles_without_changing_trip_history(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'finance']);
 
         $this->actingAs($manager)
             ->post(route('vehicles.store'), [
@@ -28,7 +28,7 @@ class MasterDataManagementTest extends TestCase
                 'plate_number' => ' kt 1234 ab ',
             ])
             ->assertRedirect(route('vehicles.index'));
-        $this->actingAs($finance)->get(route('vehicles.index'))->assertForbidden();
+        $this->actingAs($finance)->get(route('vehicles.index'))->assertOk();
 
         $vehicle = Vehicle::query()->sole();
         $this->assertSame('KT 1234 AB', $vehicle->plate_number);
@@ -75,7 +75,7 @@ class MasterDataManagementTest extends TestCase
 
     public function test_manager_vehicle_and_equipment_indexes_guide_and_filter_by_status(): void
     {
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'finance']);
         Vehicle::factory()->create(['is_active' => true, 'plate_number' => 'KT 1111 AA']);
         Vehicle::factory()->create(['is_active' => false, 'plate_number' => 'KT 2222 BB']);
         Equipment::factory()->create(['is_active' => true, 'uses_hour_meter' => true, 'code' => 'DT-11']);
@@ -128,8 +128,8 @@ class MasterDataManagementTest extends TestCase
             ->assertSeeText('Cara memakai Kategori Biaya')
             ->assertSeeText('Shortcut kategori')
             ->assertViewHas('statusCounts', [
-                'all' => 4,
-                'active' => 3,
+                'all' => 9,
+                'active' => 8,
                 'inactive' => 1,
             ]);
 
@@ -144,7 +144,7 @@ class MasterDataManagementTest extends TestCase
     public function test_manager_can_update_and_deactivate_equipment_without_losing_history(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'finance']);
         $equipment = Equipment::factory()->create([
             'code' => 'DT-01',
             'name' => 'Dump Truck Lama',
@@ -157,7 +157,7 @@ class MasterDataManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Nonaktifkan unit daripada menghapusnya')
             ->assertSee('Edit unit');
-        $this->actingAs($finance)->get(route('equipment.index'))->assertForbidden();
+        $this->actingAs($finance)->get(route('equipment.index'))->assertOk();
 
         $this->actingAs($manager)
             ->patch(route('equipment.update', $equipment), [
@@ -217,7 +217,7 @@ class MasterDataManagementTest extends TestCase
 
     public function test_duplicate_equipment_codes_and_category_names_are_rejected(): void
     {
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'finance']);
         $finance = User::factory()->create(['role' => 'finance']);
         $firstEquipment = Equipment::factory()->create(['code' => 'DT-01']);
         $secondEquipment = Equipment::factory()->create(['code' => 'DT-02']);
@@ -244,7 +244,7 @@ class MasterDataManagementTest extends TestCase
 
     public function test_vehicle_plate_numbers_are_normalized_before_duplicate_validation(): void
     {
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'finance']);
         Vehicle::factory()->create(['plate_number' => 'KT 1234 AB']);
 
         $this->actingAs($manager)
@@ -288,17 +288,11 @@ class MasterDataManagementTest extends TestCase
 
         $this->assertTrue((bool) $equipment->fresh()->is_active);
 
-        $this->actingAs($finance)
+        $this->actingAs($operator)
             ->get(route('equipment.index'))
             ->assertForbidden();
 
         $this->get(route('vehicles.index'))->assertForbidden();
-
-        $this->actingAs($operator)
-            ->get(route('equipment.index'))
-            ->assertOk();
-
-        $this->get(route('vehicles.index'))->assertOk();
 
         $this->actingAs($finance)
             ->get(route('expense-categories.index'))
@@ -309,6 +303,21 @@ class MasterDataManagementTest extends TestCase
             ->assertForbidden();
 
         $this->patch(route('vehicles.update', $vehicle), [
+            'vehicle_type' => $vehicle->vehicle_type,
+            'plate_number' => $vehicle->plate_number,
+            'is_active' => '0',
+        ])->assertForbidden();
+
+        $this->patch(route('equipment.update', $equipment), [
+            'code' => $equipment->code,
+            'name' => $equipment->name,
+            'type' => $equipment->type,
+            'plate_number' => $equipment->plate_number ?? '',
+            'is_active' => '0',
+            'uses_hour_meter' => '0',
+        ])->assertForbidden();
+
+        $this->actingAs($finance)->patch(route('vehicles.update', $vehicle), [
             'vehicle_type' => $vehicle->vehicle_type,
             'plate_number' => $vehicle->plate_number,
             'is_active' => '0',
@@ -326,7 +335,7 @@ class MasterDataManagementTest extends TestCase
         $this->patch(route('expense-categories.update', $category), [
             'name' => $category->name,
             'is_active' => '0',
-        ])->assertForbidden();
+        ])->assertRedirect(route('expense-categories.index'));
 
         auth()->logout();
         $this->get(route('equipment.index'))->assertRedirect(route('login'));

@@ -52,7 +52,7 @@ class OperationalFundWorkflowTest extends TestCase
     public function test_manager_submits_a_fund_request_and_finance_can_view_reporter_details(): void
     {
         $this->freezeTime();
-        $operator = User::factory()->create(['name' => 'Azka', 'role' => 'operator']);
+        $operator = User::factory()->create(['name' => 'Azka', 'role' => 'owner']);
         $finance = User::factory()->create(['role' => 'finance']);
         $inactiveFinance = User::factory()->create(['role' => 'finance', 'is_active' => false]);
         $director = User::factory()->create(['role' => 'owner']);
@@ -148,7 +148,7 @@ class OperationalFundWorkflowTest extends TestCase
 
     public function test_vehicle_related_fund_requests_require_a_reporter_and_valid_vehicle_details(): void
     {
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'owner']);
         $category = ExpenseCategory::query()->where('slug', 'operasional-lapangan')->firstOrFail();
         $payload = [
             'expense_category_id' => $category->id,
@@ -185,7 +185,7 @@ class OperationalFundWorkflowTest extends TestCase
 
     public function test_fund_request_create_guides_and_links_to_rekening_and_lpj(): void
     {
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'owner']);
 
         $this->actingAs($operator)
             ->get(route('fund-requests.create'))
@@ -204,7 +204,7 @@ class OperationalFundWorkflowTest extends TestCase
         ExpenseCategory::query()
             ->whereIn('slug', FundRequest::REQUEST_CATEGORY_SLUGS)
             ->update(['is_active' => false]);
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'owner']);
 
         $this->actingAs($operator)
             ->get(route('fund-requests.create'))
@@ -216,7 +216,7 @@ class OperationalFundWorkflowTest extends TestCase
 
     public function test_fund_requests_only_accept_the_two_configured_categories_and_require_details(): void
     {
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'owner']);
         $otherCategory = ExpenseCategory::factory()->create(['name' => 'BBM']);
         $otherExpenseCategory = ExpenseCategory::query()->where('slug', 'pengeluaran-lainnya')->firstOrFail();
         $payload = [
@@ -245,7 +245,7 @@ class OperationalFundWorkflowTest extends TestCase
     {
         Storage::fake('local');
         $director = User::factory()->create(['role' => 'owner']);
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'owner']);
         $category = ExpenseCategory::query()->where('slug', 'pengeluaran-lainnya')->firstOrFail();
         FundRequest::factory()->create([
             'user_id' => $manager->id,
@@ -302,7 +302,7 @@ class OperationalFundWorkflowTest extends TestCase
     public function test_finance_monthly_lpj_monitor_shows_active_obligations_and_settlements_from_that_month(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'owner']);
         $category = ExpenseCategory::factory()->create();
 
         FundRequest::factory()->create([
@@ -339,7 +339,7 @@ class OperationalFundWorkflowTest extends TestCase
 
     public function test_fund_requests_can_be_filtered_by_submission_date_range(): void
     {
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'owner']);
         $category = ExpenseCategory::query()->where('slug', 'operasional-lapangan')->firstOrFail();
         $finance = User::factory()->create(['role' => 'finance']);
 
@@ -396,7 +396,7 @@ class OperationalFundWorkflowTest extends TestCase
     {
         Storage::fake('local');
         $this->freezeTime();
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'owner']);
         $finance = User::factory()->create(['role' => 'finance']);
         $category = ExpenseCategory::query()->where('slug', 'operasional-lapangan')->firstOrFail();
 
@@ -457,7 +457,7 @@ class OperationalFundWorkflowTest extends TestCase
         $this->assertTrue(Storage::disk('local')->exists($fundRequest->disbursement_evidence_path));
         $this->actingAs($otherOperator)
             ->get(route('fund-requests.disbursement-evidence', $fundRequest))
-            ->assertNotFound();
+            ->assertForbidden();
 
         $this->actingAs($finance)
             ->get(route('fund-requests.disbursement-evidence', $fundRequest))
@@ -478,7 +478,7 @@ class OperationalFundWorkflowTest extends TestCase
 
         $this->actingAs($otherOperator)
             ->get(route('fund-requests.evidence', $fundRequest))
-            ->assertNotFound();
+            ->assertForbidden();
 
         $this->actingAs($finance)
             ->get(route('fund-requests.evidence', $fundRequest))
@@ -531,7 +531,7 @@ class OperationalFundWorkflowTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->actingAs($otherOperator)
             ->get(route('fund-requests.return-evidence', $fundRequest))
-            ->assertNotFound();
+            ->assertForbidden();
         $this->assertSame(5, AuditLog::query()->where('auditable_type', $fundRequest->getMorphClass())->count());
         $settledNotification = $operator->notifications()->get()->first(
             fn ($notification): bool => $notification->data['subject'] === 'fund_request'
@@ -547,16 +547,14 @@ class OperationalFundWorkflowTest extends TestCase
             ->assertSee('Lihat foto nota LPJ');
         $this->actingAs($finance)
             ->get(route('operator-history.show', $operator))
-            ->assertOk()
-            ->assertSee('Lihat foto pencairan dana')
-            ->assertSee('Lihat foto pengembalian dana');
+            ->assertNotFound();
     }
 
     public function test_zero_fund_return_does_not_require_a_photo(): void
     {
         Storage::fake('local');
         $finance = User::factory()->create(['role' => 'finance']);
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'owner']);
         $fundRequest = FundRequest::factory()->create([
             'user_id' => $operator->id,
             'status' => FundRequest::STATUS_SETTLEMENT_SUBMITTED,
@@ -577,7 +575,7 @@ class OperationalFundWorkflowTest extends TestCase
     public function test_payout_account_guides_and_provides_shortcuts(): void
     {
         $operator = User::factory()->create([
-            'role' => 'operator',
+            'role' => 'owner',
             'bank_name' => 'Bank Contoh',
             'bank_account_name' => 'Nama Rekening',
             'bank_account_number' => '1234567890',
@@ -597,7 +595,7 @@ class OperationalFundWorkflowTest extends TestCase
     public function test_settlement_requires_a_photo_and_rejects_spending_above_the_disbursement(): void
     {
         Storage::fake('local');
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'owner']);
         $fundRequest = FundRequest::factory()->create([
             'user_id' => $operator->id,
             'status' => FundRequest::STATUS_DISBURSED,
@@ -653,7 +651,13 @@ class OperationalFundWorkflowTest extends TestCase
 
     public function test_operator_history_is_scoped_and_only_finance_can_see_payout_account_details(): void
     {
-        $operator = User::factory()->create(['name' => 'Nail', 'role' => 'operator']);
+        $operator = User::factory()->create([
+            'name' => 'Nail',
+            'role' => 'operator',
+            'bank_name' => 'Bank Rahasia',
+            'bank_account_name' => 'Nail Operator',
+            'bank_account_number' => '9876543210',
+        ]);
         $otherOperator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
         $category = ExpenseCategory::factory()->create();
@@ -674,14 +678,6 @@ class OperationalFundWorkflowTest extends TestCase
             'description' => 'Catatan rahasia operator lain',
         ]);
 
-        $this->actingAs($operator)
-            ->put(route('payout-account.update'), [
-                'bank_name' => 'Bank Rahasia',
-                'bank_account_name' => 'Nail Operator',
-                'bank_account_number' => '9876543210',
-            ])
-            ->assertRedirect(route('payout-account.edit'));
-
         $this->actingAs($finance)
             ->get(route('operator-history.show', $operator))
             ->assertOk()
@@ -696,8 +692,7 @@ class OperationalFundWorkflowTest extends TestCase
             ->assertForbidden();
 
         $this->get(route('fund-requests.index', ['q' => 'BBM untuk unit Nail']))
-            ->assertOk()
-            ->assertSeeText('0 permintaan ditemukan');
+            ->assertForbidden();
     }
 
     public function test_director_can_view_only_their_own_fund_requests_and_cannot_review_others(): void
@@ -734,10 +729,10 @@ class OperationalFundWorkflowTest extends TestCase
             ->store('fund-requests/'.$fundRequest->id.'/disbursement', 'local');
         $fundRequest->update(['disbursement_evidence_path' => $evidencePath]);
 
-        $this->actingAs($operator)
+        $this->actingAs($owner)
             ->put(route('payout-account.update'), [
                 'bank_name' => 'Bank Rahasia',
-                'bank_account_name' => 'Operator Pertama',
+                'bank_account_name' => 'Direktur',
                 'bank_account_number' => '9876543210',
             ])
             ->assertRedirect(route('payout-account.edit'));

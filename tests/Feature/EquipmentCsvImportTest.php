@@ -15,7 +15,7 @@ class EquipmentCsvImportTest extends TestCase
 
     public function test_manager_can_preview_and_import_new_equipment_from_csv(): void
     {
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'finance']);
         $csv = "\xEF\xBB\xBFcode,name,type,plate_number,uses_hour_meter\r\n"
             ."DT-CSV-01,\"Dump Truck, Unit 1\",dump_truck,KT 1111 AB,1\r\n"
             ."EX-CSV-02,Excavator,excavator,,0\r\n";
@@ -54,7 +54,7 @@ class EquipmentCsvImportTest extends TestCase
 
     public function test_preview_rejects_existing_and_repeated_codes_without_importing_any_rows(): void
     {
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'finance']);
         Equipment::factory()->create(['code' => 'DT-EXIST']);
         $csv = "code,name,type,plate_number,uses_hour_meter\n"
             ."DT-EXIST,Existing unit,dump_truck,,0\n"
@@ -77,7 +77,7 @@ class EquipmentCsvImportTest extends TestCase
 
     public function test_preview_rejects_the_removed_service_interval_column(): void
     {
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'finance']);
         $csv = "code,name,type,plate_number,uses_hour_meter,service_interval_hours\n"
             ."EX-METER,Excavator,excavator,KT 9876 AB,1,250\n";
 
@@ -94,7 +94,7 @@ class EquipmentCsvImportTest extends TestCase
 
     public function test_preview_accepts_semicolon_delimited_csv(): void
     {
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'finance']);
         $csv = "code;name;type;plate_number;uses_hour_meter\n"
             ."DT-SEMICOLON;Dump Truck;dump_truck;KT 1234 AB;0\n";
 
@@ -112,7 +112,7 @@ class EquipmentCsvImportTest extends TestCase
 
     public function test_preview_rejects_files_with_more_than_two_hundred_units(): void
     {
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'finance']);
         $rows = ['code,name,type,plate_number,uses_hour_meter'];
 
         for ($row = 1; $row <= 201; $row++) {
@@ -130,7 +130,7 @@ class EquipmentCsvImportTest extends TestCase
         $this->assertFalse(session()->has('equipment_import_preview'));
     }
 
-    public function test_only_field_managers_can_access_import_routes_and_expired_previews_cannot_be_committed(): void
+    public function test_only_finance_can_access_import_routes_and_expired_previews_cannot_be_committed(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
@@ -139,6 +139,14 @@ class EquipmentCsvImportTest extends TestCase
 
         $this->actingAs($operator)
             ->get(route('equipment.import-template'))
+            ->assertForbidden();
+
+        $this->post(route('equipment.import.preview'), [
+            'equipment_csv' => UploadedFile::fake()->createWithContent('equipment.csv', $csv),
+        ])->assertForbidden();
+
+        $this->actingAs($finance)
+            ->get(route('equipment.import-template'))
             ->assertDownload('template-unit.csv');
 
         $this->post(route('equipment.import.preview'), [
@@ -146,14 +154,6 @@ class EquipmentCsvImportTest extends TestCase
         ])->assertOk();
 
         $this->actingAs($finance)
-            ->get(route('equipment.import-template'))
-            ->assertForbidden();
-
-        $this->post(route('equipment.import.preview'), [
-            'equipment_csv' => UploadedFile::fake()->createWithContent('equipment.csv', $csv),
-        ])->assertForbidden();
-
-        $this->actingAs($operator)
             ->post(route('equipment.import.preview'), [
                 'equipment_csv' => UploadedFile::fake()->createWithContent('equipment.csv', $csv),
             ])

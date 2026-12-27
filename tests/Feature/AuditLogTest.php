@@ -11,7 +11,6 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\FundRequest;
 use App\Models\User;
-use App\Models\WorkLog;
 use App\Services\AuditTrail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -173,7 +172,7 @@ class AuditLogTest extends TestCase
     public function test_expense_submission_and_review_are_audited_and_rendered_safely(): void
     {
         Storage::fake('local');
-        $operator = User::factory()->create(['name' => 'Operator Lapangan', 'role' => 'operator']);
+        $operator = User::factory()->create(['name' => 'Staf Keuangan', 'role' => 'finance']);
         $finance = User::factory()->create(['name' => 'Tim Keuangan', 'role' => 'finance']);
         $category = ExpenseCategory::factory()->create();
 
@@ -181,6 +180,7 @@ class AuditLogTest extends TestCase
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 275000,
+                'expense_date' => today()->toDateString(),
                 'description' => 'Pembelian solar',
                 'evidence' => UploadedFile::fake()->image('nota.png'),
             ])
@@ -216,40 +216,18 @@ class AuditLogTest extends TestCase
             ->assertDontSee('<script>alert("x")</script>', false);
     }
 
-    public function test_work_log_completion_and_automatic_approval_are_audited(): void
+    public function test_operator_cannot_create_a_legacy_work_log(): void
     {
-        Storage::fake('local');
-        $this->travelTo('2026-12-05 07:00:00');
         $operator = User::factory()->create(['role' => 'operator']);
-        $equipment = Equipment::factory()->create();
 
         $this->actingAs($operator)
             ->post(route('work-logs.store'), [
-                'equipment_id' => $equipment->id,
                 'description' => 'Mengangkut material',
             ])
-            ->assertRedirect(route('work-logs.index'));
+            ->assertForbidden();
 
-        $workLog = WorkLog::query()->sole();
-
-        $this->travelTo('2026-12-05 17:00:00');
-        $this->post(route('work-logs.finish.store', $workLog), [
-            'evidence' => UploadedFile::fake()->image('aktivitas.png'),
-        ])->assertRedirect(route('work-logs.index'));
-
-        $this->assertDatabaseCount('audit_logs', 2);
-        $this->assertDatabaseHas('audit_logs', [
-            'actor_id' => $operator->id,
-            'event' => 'work_log.started',
-            'auditable_type' => WorkLog::class,
-            'auditable_id' => $workLog->id,
-        ]);
-        $this->assertDatabaseHas('audit_logs', [
-            'actor_id' => $operator->id,
-            'event' => 'work_log.auto_approved',
-            'auditable_type' => WorkLog::class,
-            'auditable_id' => $workLog->id,
-        ]);
+        $this->assertDatabaseCount('work_logs', 0);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'work_log.started']);
     }
 
     public function test_user_changes_are_audited_without_storing_passwords(): void
@@ -305,7 +283,7 @@ class AuditLogTest extends TestCase
 
     public function test_equipment_creation_is_audited(): void
     {
-        $manager = User::factory()->create(['role' => 'operator']);
+        $manager = User::factory()->create(['role' => 'finance']);
 
         $this->actingAs($manager)
             ->post(route('equipment.store'), [

@@ -70,7 +70,7 @@ class PaymentTrackingTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->actingAs(User::factory()->create(['role' => 'operator']))
             ->get(route('expenses.payment-evidence', $expense))
-            ->assertNotFound();
+            ->assertForbidden();
     }
 
     public function test_only_finance_can_pay_approved_expenses_and_payment_cannot_be_recorded_twice(): void

@@ -20,7 +20,7 @@ class SubmissionResubmissionTest extends TestCase
     {
         Storage::fake('local');
         $this->freezeTime();
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'finance']);
         $finance = User::factory()->create(['role' => 'finance']);
         $category = ExpenseCategory::factory()->create();
         $equipment = Equipment::factory()->create();
@@ -45,6 +45,7 @@ class SubmissionResubmissionTest extends TestCase
             'expense_category_id' => $category->id,
             'equipment_id' => $equipment->id,
             'amount' => 275000,
+            'expense_date' => today()->toDateString(),
             'description' => 'Pembelian dengan rincian lengkap',
             'evidence_missing_reason' => 'Nota tidak tersedia di lokasi.',
         ])->assertSessionHasErrors('evidence');
@@ -53,6 +54,7 @@ class SubmissionResubmissionTest extends TestCase
             'expense_category_id' => $category->id,
             'equipment_id' => $equipment->id,
             'amount' => 275000,
+            'expense_date' => today()->toDateString(),
             'description' => 'Pembelian dengan rincian lengkap',
             'evidence' => UploadedFile::fake()->image('nota-baru.png'),
         ])->assertRedirect(route('expenses.index'));
@@ -72,8 +74,8 @@ class SubmissionResubmissionTest extends TestCase
 
     public function test_operator_cannot_resubmit_another_users_expense(): void
     {
-        $operator = User::factory()->create(['role' => 'operator']);
-        $owner = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'finance']);
+        $owner = User::factory()->create(['role' => 'finance']);
         $expense = Expense::factory()->create([
             'user_id' => $owner->id,
             'status' => Expense::STATUS_REJECTED,
@@ -88,7 +90,7 @@ class SubmissionResubmissionTest extends TestCase
     {
         Storage::fake('local');
         $this->freezeTime();
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'finance']);
         $category = ExpenseCategory::factory()->create();
         $evidencePath = UploadedFile::fake()->create('receipt.jpg', 10, 'image/jpeg')->store('expenses', 'local');
         $expense = Expense::factory()->create([
@@ -103,6 +105,7 @@ class SubmissionResubmissionTest extends TestCase
             ->post(route('expenses.resubmit.store', $expense), [
                 'expense_category_id' => $category->id,
                 'amount' => 275000,
+                'expense_date' => today()->toDateString(),
                 'description' => 'Pengajuan dengan bukti sebelumnya',
                 'evidence_missing_reason' => 'Bukti sebelumnya sudah ada.',
             ])->assertSessionHasErrors('evidence');
@@ -110,6 +113,7 @@ class SubmissionResubmissionTest extends TestCase
         $this->post(route('expenses.resubmit.store', $expense), [
             'expense_category_id' => $category->id,
             'amount' => 275000,
+            'expense_date' => today()->toDateString(),
             'description' => 'Pengajuan dengan foto bukti baru',
             'evidence' => UploadedFile::fake()->image('receipt-updated.jpg'),
         ])
@@ -124,10 +128,7 @@ class SubmissionResubmissionTest extends TestCase
 
     public function test_operator_can_resubmit_and_confirm_a_rejected_work_log(): void
     {
-        Storage::fake('local');
-        $this->freezeTime();
         $operator = User::factory()->create(['role' => 'operator']);
-        $finance = User::factory()->create(['role' => 'finance']);
         $equipment = Equipment::factory()->create();
         $workLog = WorkLog::factory()->create([
             'user_id' => $operator->id,
@@ -144,34 +145,9 @@ class SubmissionResubmissionTest extends TestCase
                 'equipment_id' => $equipment->id,
                 'description' => 'Shift malam dengan unit yang benar',
             ])
-            ->assertSessionHasErrors('evidence');
+            ->assertForbidden();
 
-        $this->post(route('work-logs.resubmit.store', $workLog), [
-            'equipment_id' => $equipment->id,
-            'description' => 'Shift malam dengan unit yang benar',
-            'evidence' => UploadedFile::fake()->image('shift-malam.png'),
-        ])
-            ->assertRedirect(route('work-logs.index'));
-
-        $newWorkLog = WorkLog::query()->where('resubmitted_from_id', $workLog->id)->sole();
         $this->assertSame(WorkLog::STATUS_REJECTED, $workLog->fresh()->status);
-        $this->assertSame('Pilih unit yang sesuai.', $workLog->fresh()->review_note);
-        $this->assertSame(WorkLog::STATUS_PENDING, $newWorkLog->status);
-        $this->assertSame('20:00', $newWorkLog->start_time);
-        $this->assertSame('06:00', $newWorkLog->end_time);
-        $this->assertTrue($newWorkLog->endsNextDay());
-        $this->assertTrue(Storage::disk('local')->exists($newWorkLog->evidence_path));
-        $this->assertSame(600, $newWorkLog->durationMinutes());
-        $this->assertSame(0, $finance->notifications()->count());
-
-        $this->post(route('work-logs.review', $newWorkLog), [
-            'status' => WorkLog::STATUS_APPROVED,
-        ])->assertRedirect(route('work-logs.index'));
-
-        $this->assertSame(WorkLog::STATUS_APPROVED, $newWorkLog->fresh()->status);
-        $this->assertSame(WorkLog::STATUS_APPROVED, $finance->notifications()->sole()->data['status']);
-
-        $this->get(route('work-logs.resubmit', $workLog))->assertStatus(409);
-        $this->assertDatabaseCount('work_logs', 2);
+        $this->assertDatabaseCount('work_logs', 1);
     }
 }

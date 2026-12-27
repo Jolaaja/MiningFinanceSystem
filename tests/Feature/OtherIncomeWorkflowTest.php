@@ -3,11 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\OtherIncome;
-use App\Models\PhotoEvidence;
 use App\Models\User;
 use App\Notifications\SubmissionNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -18,7 +16,7 @@ class OtherIncomeWorkflowTest extends TestCase
 
     public function test_other_income_index_guides_and_filters_by_status_shortcut(): void
     {
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'finance']);
         OtherIncome::factory()->create([
             'submitted_by' => $operator->id,
             'status' => OtherIncome::STATUS_PENDING,
@@ -55,87 +53,28 @@ class OtherIncomeWorkflowTest extends TestCase
     public function test_other_income_create_guides_and_links_to_statuses(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
 
         $this->actingAs($operator)
             ->get(route('other-incomes.create'))
-            ->assertOk()
-            ->assertSeeText('Cara mencatat pemasukan lain')
-            ->assertSeeText('Shortcut pemasukan lainnya')
-            ->assertSeeText('Menunggu tinjauan')
-            ->assertSeeText('Yang ditolak')
-            ->assertSee(route('other-incomes.index'));
+            ->assertForbidden();
+
+        $this->actingAs($finance)
+            ->get(route('other-incomes.create'))
+            ->assertForbidden();
     }
 
     public function test_manager_submits_other_income_with_photo_and_notifies_active_finance(): void
     {
-        $this->freezeTime();
-        Storage::fake('local');
         Notification::fake();
         $operator = User::factory()->create(['name' => 'Manager Lapangan', 'role' => 'operator']);
-        $finance = User::factory()->create(['role' => 'finance']);
-        $inactiveFinance = User::factory()->create(['role' => 'finance', 'is_active' => false]);
-        $payload = [
-            'income_type' => OtherIncome::TYPE_SERVICE,
-            'source' => 'Jasa pengangkutan',
-            'received_from' => 'PT Tambang Sentosa',
-            'income_date' => today()->toDateString(),
-            'amount' => 275000,
-            'description' => 'Pembayaran jasa di luar pesanan.',
-        ];
 
         $this->actingAs($operator)
-            ->post(route('other-incomes.store'), $payload)
-            ->assertRedirectBackWithErrors([
-                'evidence' => 'Foto bukti pemasukan wajib diunggah.',
-            ]);
+            ->post(route('other-incomes.store'), [])
+            ->assertForbidden();
 
         $this->assertDatabaseCount('other_incomes', 0);
-
-        $this->post(route('other-incomes.store'), [
-            ...$payload,
-            'evidence' => UploadedFile::fake()->image('jasa.png'),
-        ])->assertRedirect(route('other-incomes.index'));
-
-        $income = OtherIncome::query()->sole();
-        $photoEvidence = PhotoEvidence::query()->sole();
-
-        $this->assertDatabaseHas('other_incomes', [
-            'id' => $income->id,
-            'status' => OtherIncome::STATUS_PENDING,
-            'submitted_by' => $operator->id,
-            'amount' => 275000,
-        ]);
-        $this->assertSame('other_income', $photoEvidence->evidence_type);
-        $this->assertSame($income->evidence_path, $photoEvidence->file_path);
-        Storage::disk('local')->assertExists($income->evidence_path);
-        $this->assertDatabaseHas('audit_logs', [
-            'event' => 'other_income.submitted',
-            'auditable_type' => OtherIncome::class,
-            'auditable_id' => $income->id,
-            'actor_id' => $operator->id,
-        ]);
-        Notification::assertSentTo(
-            [$finance],
-            SubmissionNotification::class,
-            fn (SubmissionNotification $notification): bool => $notification->subject === 'other_income'
-                && $notification->subjectId === $income->id
-                && $notification->status === OtherIncome::STATUS_PENDING,
-        );
-        Notification::assertNotSentTo([$inactiveFinance], SubmissionNotification::class);
-
-        $previousPath = $income->evidence_path;
-        $this->from(route('other-incomes.index'))
-            ->put(route('photo-evidences.update', $photoEvidence), [
-                'evidence_'.$photoEvidence->id => UploadedFile::fake()->image('jasa-replacement.png'),
-            ])
-            ->assertRedirect(route('other-incomes.index'));
-
-        $income->refresh();
-        $photoEvidence->refresh();
-        $this->assertNotSame($previousPath, $income->evidence_path);
-        $this->assertSame(2, $photoEvidence->version);
-        Storage::disk('local')->assertMissing($previousPath);
-        Storage::disk('local')->assertExists($income->evidence_path);
+        Notification::assertNothingSent();
     }
 
     public function test_only_finance_can_review_other_income_and_submitter_receives_the_decision(): void
@@ -160,9 +99,7 @@ class OtherIncomeWorkflowTest extends TestCase
 
         $this->actingAs($otherOperator)
             ->get(route('other-incomes.index'))
-            ->assertOk()
-            ->assertDontSeeText($income->source)
-            ->assertSeeText($otherIncome->source);
+            ->assertForbidden();
 
         $this->post(route('other-incomes.review', $income), [
             'status' => OtherIncome::STATUS_REJECTED,
@@ -264,17 +201,14 @@ class OtherIncomeWorkflowTest extends TestCase
 
         $this->actingAs($operator)
             ->get(route('other-incomes.index', ['q' => 'KODE-PEMASUKAN-RAHASIA']))
-            ->assertOk()
-            ->assertDontSeeText($ownIncome->incomeNumber())
-            ->assertDontSeeText($otherIncome->incomeNumber())
-            ->assertSeeText('Tidak ada pemasukan yang cocok');
+            ->assertForbidden();
     }
 
     public function test_only_approved_other_income_is_in_cash_reports_and_income_export(): void
     {
         $this->freezeTime();
         $finance = User::factory()->create(['role' => 'finance']);
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'finance']);
         $approvedIncome = OtherIncome::factory()->create([
             'submitted_by' => $operator->id,
             'status' => OtherIncome::STATUS_APPROVED,
@@ -309,7 +243,7 @@ class OtherIncomeWorkflowTest extends TestCase
 
     public function test_other_income_text_is_escaped_when_rendered(): void
     {
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'finance']);
         $script = '<script>alert(1)</script>';
         OtherIncome::factory()->create([
             'submitted_by' => $operator->id,
@@ -338,7 +272,7 @@ class OtherIncomeWorkflowTest extends TestCase
 
         $this->actingAs($otherOperator)
             ->get(route('other-incomes.evidence', $income))
-            ->assertNotFound();
+            ->assertForbidden();
 
         $this->actingAs($finance)
             ->get(route('other-incomes.evidence', $income))

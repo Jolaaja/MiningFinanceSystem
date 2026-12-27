@@ -137,7 +137,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '🛠️',
                         'title' => 'Kelola kategori biaya dan anggaran',
-                        'description' => 'Perbarui kategori biaya dan anggaran bulanan. Kendaraan dan unit dikelola Manager Lapangan. Kode kategori duplikat ditolak dan transaksi lama tetap tercatat pada riwayat.',
+                        'description' => 'Perbarui kategori biaya dan anggaran bulanan. Keuangan mengelola data kendaraan dan unit; Manager Lapangan hanya mencatat kendaraan masuk dan keluar. Kode kategori duplikat ditolak dan transaksi lama tetap tercatat pada riwayat.',
                         'links' => [
                             ['label' => 'Kategori biaya', 'url' => route('expense-categories.index')],
                             ['label' => 'Anggaran', 'url' => route('budgets.index')],

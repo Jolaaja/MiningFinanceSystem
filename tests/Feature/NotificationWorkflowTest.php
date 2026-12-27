@@ -63,10 +63,11 @@ class NotificationWorkflowTest extends TestCase
         $inactiveFinance = User::factory()->create(['role' => 'finance', 'is_active' => false]);
         $category = ExpenseCategory::factory()->create();
 
-        $this->actingAs($operator)
+        $this->actingAs($finance)
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 275000,
+                'expense_date' => today()->toDateString(),
                 'description' => 'Pembelian solar untuk unit',
                 'evidence' => UploadedFile::fake()->image('nota.png'),
             ])
@@ -106,29 +107,15 @@ class NotificationWorkflowTest extends TestCase
                 'equipment_id' => $equipment->id,
                 'description' => 'Mengangkut material',
             ])
-            ->assertRedirect(route('work-logs.index'));
+            ->assertForbidden();
 
-        $workLog = WorkLog::query()->sole();
-        $this->assertSame(WorkLog::STATUS_IN_PROGRESS, $workLog->status);
+        $this->assertDatabaseCount('work_logs', 0);
         $this->assertSame(0, $finance->notifications()->count());
-
-        $this->travelTo('2026-12-05 17:00:00');
-        $this->post(route('work-logs.finish.store', $workLog), [
-            'evidence' => UploadedFile::fake()->image('aktivitas.png'),
-        ])->assertRedirect(route('work-logs.index'));
-
-        $workLog->refresh();
-        $notification = $finance->notifications()->sole();
-
-        $this->assertSame('work_log', $notification->data['subject']);
-        $this->assertSame($workLog->id, $notification->data['subject_id']);
-        $this->assertSame(WorkLog::STATUS_APPROVED, $notification->data['status']);
-        $this->assertStringContainsString('DT-14', $notification->data['message']);
         $this->assertSame(0, $director->notifications()->count());
-        $this->assertDatabaseCount('notifications', 1);
+        $this->assertDatabaseCount('notifications', 0);
     }
 
-    public function test_submission_decisions_notify_operators_with_the_finance_note(): void
+    public function test_expense_decisions_notify_submitters_and_legacy_work_log_review_is_blocked(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
@@ -148,10 +135,10 @@ class NotificationWorkflowTest extends TestCase
             ])
             ->assertRedirect(route('expenses.index'));
 
-        $this->actingAs($operator)
+        $this->actingAs($finance)
             ->post(route('work-logs.review', $workLog), [
                 'status' => WorkLog::STATUS_APPROVED,
-            ])->assertRedirect(route('work-logs.index'));
+            ])->assertForbidden();
 
         $notifications = $operator->notifications()->get();
         $expenseNotification = $notifications->first(
@@ -166,10 +153,8 @@ class NotificationWorkflowTest extends TestCase
         $this->assertNotNull($expenseNotification);
         $this->assertSame(Expense::STATUS_REJECTED, $expenseNotification->data['status']);
         $this->assertStringContainsString('Mohon lampirkan bukti pembelian.', $expenseNotification->data['message']);
-        $this->assertNotNull($workLogNotification);
-        $this->assertSame(WorkLog::STATUS_APPROVED, $workLogNotification->data['status']);
-        $this->assertStringContainsString('disetujui', $workLogNotification->data['message']);
-        $this->assertDatabaseCount('notifications', 3);
+        $this->assertNull($workLogNotification);
+        $this->assertDatabaseCount('notifications', 1);
     }
 
     public function test_notification_center_scopes_users_marks_items_read_and_updates_the_unread_count(): void

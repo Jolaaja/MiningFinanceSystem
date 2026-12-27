@@ -23,7 +23,7 @@ class PhotoEvidenceWorkflowTest extends TestCase
     {
         $this->freezeTime();
         Storage::fake('local');
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'finance']);
         $this->actingAs($operator);
         $expense = Expense::factory()->for($operator, 'submitter')->create([
             'expense_date' => today()->subDay(),
@@ -70,7 +70,7 @@ class PhotoEvidenceWorkflowTest extends TestCase
     {
         $this->freezeTime();
         Storage::fake('local');
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'finance']);
         $this->actingAs($operator);
         $expense = Expense::factory()->for($operator, 'submitter')->create();
         $previousPath = UploadedFile::fake()
