@@ -7,7 +7,6 @@ use App\Models\VehicleRevenueRecap;
 use App\Models\VehicleVisit;
 use App\Services\AuditTrail;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\BinaryFileResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class VehicleRevenueController extends Controller
 {

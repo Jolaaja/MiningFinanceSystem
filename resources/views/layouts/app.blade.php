@@ -114,6 +114,18 @@
                         <span class="finance-nav-copy"><strong>Input Kendaraan DT/CD</strong><small>Catat masuk dan keluar</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">&rsaquo;</span>
                     </a>
+                    <a class="operational-start-link {{ request()->routeIs('expenses.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}" href="{{ route('expenses.index') }}">
+                        <span class="operational-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/><path d="M7 7.5V5.8A1.8 1.8 0 0 1 8.8 4H18"/></svg></span>
+                        <span class="finance-nav-copy"><strong>Pengeluaran</strong><small>Ajukan dan pantau pengeluaran</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                    @can('view-other-incomes')
+                        <a class="operational-start-link {{ request()->routeIs('other-incomes.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('other-incomes.*') ? 'page' : 'false' }}" href="{{ route('other-incomes.index') }}">
+                            <span class="operational-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.4-2.2-2.5-5-2.5S7 6.1 7 7.5 9.2 10 12 10s5 1.1 5 2.5S14.8 15 12 15s-5 1.1-5 2.5S9.2 20 12 20s5-1.1 5-2.5"/></svg></span>
+                            <span class="finance-nav-copy"><strong>Pemasukan lainnya</strong><small>Catat pemasukan di luar perjalanan</small></span>
+                            <span class="finance-nav-arrow" aria-hidden="true">&rsaquo;</span>
+                        </a>
+                    @endcan
                 @else
                 <div class="nav-section-label">UTAMA</div>
                 <a class="{{ request()->routeIs('dashboard') ? 'active' : '' }}" aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}" href="{{ route('dashboard') }}">
@@ -317,6 +329,16 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/><path d="M8 10h3m-1.5-1.5v3"/></svg>
                 <span>Input kendaraan</span>
             </a>
+            <a class="mobile-tabbar-item {{ request()->routeIs('expenses.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}" href="{{ route('expenses.index') }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/><path d="M7 7.5V5.8A1.8 1.8 0 0 1 8.8 4H18"/></svg>
+                <span>Pengeluaran</span>
+            </a>
+            @can('view-other-incomes')
+                <a class="mobile-tabbar-item {{ request()->routeIs('other-incomes.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('other-incomes.*') ? 'page' : 'false' }}" href="{{ route('other-incomes.index') }}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M17 7.5c0-1.4-2.2-2.5-5-2.5S7 6.1 7 7.5 9.2 10 12 10s5 1.1 5 2.5S14.8 15 12 15s-5 1.1-5 2.5S9.2 20 12 20s5-1.1 5-2.5"/></svg>
+                    <span>Pemasukan</span>
+                </a>
+            @endcan
         @else
         <a class="mobile-tabbar-item {{ request()->routeIs('dashboard') ? 'active' : '' }}"
             aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}"

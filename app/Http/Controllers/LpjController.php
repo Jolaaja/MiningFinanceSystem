@@ -209,6 +209,8 @@ class LpjController extends Controller
                 'max:1000',
                 Rule::requiredIf(in_array($request->input('status'), [Lpj::STATUS_REJECTED, Lpj::STATUS_CORRECTION_REQUIRED], true)),
             ],
+        ], [
+            'review_note.required' => 'Catatan Direktur wajib diisi saat menolak atau meminta perbaikan LPJ.',
         ]);
 
         $lpj = DB::transaction(function () use ($request, $lpj, $validated): Lpj {
@@ -249,6 +251,10 @@ class LpjController extends Controller
         abort_unless($request->user()->role === 'finance', 403);
         $validated = $request->validate([
             'correction_response' => ['required', 'string', 'min:10', 'max:1000'],
+        ], [
+            'correction_response.required' => 'Tanggapan perbaikan wajib diisi.',
+            'correction_response.min' => 'Tanggapan perbaikan harus berisi minimal 10 karakter.',
+            'correction_response.max' => 'Tanggapan perbaikan tidak boleh lebih dari 1.000 karakter.',
         ]);
 
         $lpj = DB::transaction(function () use ($request, $lpj, $validated): Lpj {

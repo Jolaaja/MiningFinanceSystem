@@ -34,6 +34,8 @@ class VehicleVisitWorkflowTest extends TestCase
             ->assertOk()
             ->assertSeeText('Input kendaraan masuk')
             ->assertDontSeeText('Dashboard')
+            ->assertSee(route('expenses.index'))
+            ->assertSee(route('other-incomes.index'))
             ->assertDontSee(route('delivery-orders.index'));
 
         $this->get(route('expenses.index'))->assertOk();
@@ -215,5 +217,11 @@ class VehicleVisitWorkflowTest extends TestCase
             ->assertSeeText('A 1682 DX')
             ->assertSeeText('08:11')
             ->assertSeeText('10:00');
+
+        $this->get(route('vehicle-revenue.photo', ['vehicleVisit' => $visit, 'side' => 'arrival']))
+            ->assertOk();
+
+        $this->get(route('vehicle-revenue.photo', ['vehicleVisit' => $visit, 'side' => 'departure']))
+            ->assertOk();
     }
 }

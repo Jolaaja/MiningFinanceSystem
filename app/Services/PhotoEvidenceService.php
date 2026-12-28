@@ -117,7 +117,13 @@ class PhotoEvidenceService
             return false;
         }
 
-        if ($user->role === 'operator' && (! $record instanceof Expense || $record->user_id !== $user->id)) {
+        if (
+            $user->role === 'operator'
+            && ! (
+                ($record instanceof Expense && $record->user_id === $user->id)
+                || ($record instanceof OtherIncome && $record->submitted_by === $user->id)
+            )
+        ) {
             return false;
         }
 

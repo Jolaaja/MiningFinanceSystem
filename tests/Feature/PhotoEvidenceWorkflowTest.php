@@ -7,6 +7,7 @@ use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderPayment;
 use App\Models\Expense;
 use App\Models\FundRequest;
+use App\Models\OtherIncome;
 use App\Models\PhotoEvidence;
 use App\Models\User;
 use App\Models\WorkLog;
@@ -181,5 +182,34 @@ class PhotoEvidenceWorkflowTest extends TestCase
         $this->assertSame($finance->id, $fundRequest->photoEvidences()->where('evidence_type', 'fund_return')->sole()->uploaded_by);
         $this->assertSame($finance->id, $payment->photoEvidences()->sole()->uploaded_by);
         $this->assertSame(4, $delivery->photoEvidences()->count());
+    }
+
+    public function test_operator_can_view_own_other_income_photo_status_but_not_another_operators(): void
+    {
+        Storage::fake('local');
+        $operator = User::factory()->create(['role' => 'operator']);
+        $otherOperator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($operator);
+        $ownIncome = OtherIncome::factory()->create([
+            'submitted_by' => $operator->id,
+            'evidence_path' => UploadedFile::fake()->image('own-income.jpg')->store('other-incomes', 'local'),
+        ]);
+        $ownPhotoEvidence = $ownIncome->photoEvidences()->sole();
+
+        $this->actingAs($otherOperator);
+        $otherIncome = OtherIncome::factory()->create([
+            'submitted_by' => $otherOperator->id,
+            'evidence_path' => UploadedFile::fake()->image('other-income.jpg')->store('other-incomes', 'local'),
+        ]);
+        $otherPhotoEvidence = $otherIncome->photoEvidences()->sole();
+
+        $this->actingAs($operator)
+            ->get(route('photo-evidences.status', $ownPhotoEvidence))
+            ->assertOk()
+            ->assertJsonPath('can_edit', true);
+
+        $this->get(route('photo-evidences.status', $otherPhotoEvidence))
+            ->assertNotFound();
     }
 }

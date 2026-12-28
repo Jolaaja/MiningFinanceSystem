@@ -211,7 +211,9 @@ class LpjWorkflowTest extends TestCase
             ->post(route('lpjs.review', $lpj), [
                 'status' => Lpj::STATUS_REJECTED,
             ])
-            ->assertSessionHasErrors('review_note');
+            ->assertSessionHasErrors([
+                'review_note' => 'Catatan Direktur wajib diisi saat menolak atau meminta perbaikan LPJ.',
+            ]);
 
         $this->assertSame(Lpj::STATUS_PENDING, $lpj->fresh()->status);
 
@@ -255,7 +257,15 @@ class LpjWorkflowTest extends TestCase
             ->assertSeeText('Ajukan ulang setelah perbaikan');
 
         $this->post(route('lpjs.resubmit', $lpj))
-            ->assertSessionHasErrors('correction_response');
+            ->assertSessionHasErrors([
+                'correction_response' => 'Tanggapan perbaikan wajib diisi.',
+            ]);
+
+        $this->post(route('lpjs.resubmit', $lpj), [
+            'correction_response' => 'Sudah.',
+        ])->assertSessionHasErrors([
+            'correction_response' => 'Tanggapan perbaikan harus berisi minimal 10 karakter.',
+        ]);
 
         $this->assertSame(Lpj::STATUS_CORRECTION_REQUIRED, $lpj->fresh()->status);
 

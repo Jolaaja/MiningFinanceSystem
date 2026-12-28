@@ -115,7 +115,8 @@ class UserGuideTest extends TestCase
             ->assertSee('Manager Lapangan tidak mengatur tarif atau membuka riwayat kendaraan')
             ->assertSee(route('vehicle-visits.create'))
             ->assertDontSee(route('delivery-orders.index'))
-            ->assertDontSee(route('expenses.index'))
+            ->assertSee(route('expenses.index'))
+            ->assertSee(route('other-incomes.index'))
             ->assertDontSee(route('fund-requests.index'));
     }
 
