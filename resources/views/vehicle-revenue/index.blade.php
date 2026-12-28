@@ -99,6 +99,77 @@
         @endif
     </section>
 
+    <section class="panel" id="pemasukan-harian">
+        <div class="panel-heading">
+            <div>
+                <h3>Pemasukan Harian</h3>
+                <p class="muted">{{ \Illuminate\Support\Carbon::parse($date)->translatedFormat('d F Y') }}</p>
+            </div>
+            @if ($recap)<span class="badge badge-approved">Terkunci</span>@endif
+        </div>
+
+        @if ($recap)
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Customer</th><th>Jenis</th><th>Jumlah</th><th>Tarif</th><th>Total</th></tr></thead>
+                    <tbody>
+                        @foreach ($recap->lines as $line)
+                            <tr>
+                                <td>{{ $line->customer_name === '*' ? 'Semua customer' : $line->customer_name }}</td>
+                                <td>{{ $vehicleTypes[$line->vehicle_type] ?? $line->vehicle_type }}</td>
+                                <td>{{ number_format($line->vehicle_count, 0, ',', '.') }}</td>
+                                <td class="amount">Rp {{ number_format($line->unit_rate, 0, ',', '.') }}</td>
+                                <td class="amount">Rp {{ number_format($line->amount, 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                        <tr><th colspan="4">Total pemasukan</th><th class="amount">Rp {{ number_format($recap->total_amount, 0, ',', '.') }}</th></tr>
+                    </tbody>
+                </table>
+            </div>
+        @elseif ($previewLines->isEmpty())
+            <div class="empty-state">
+                <strong>Belum ada kendaraan selesai keluar</strong>
+                <p>Pemasukan harian akan tersedia setelah data pengawas selesai dicatat.</p>
+            </div>
+        @else
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Customer</th><th>Jenis</th><th>Jumlah</th><th>Tarif</th><th>Total</th></tr></thead>
+                    <tbody>
+                        @foreach ($previewLines as $line)
+                            <tr>
+                                <td>{{ $line['customer_name'] === '*' ? 'Semua customer' : $line['customer_name'] }}</td>
+                                <td>{{ $vehicleTypes[$line['vehicle_type']] ?? $line['vehicle_type'] }}</td>
+                                <td>{{ number_format($line['vehicle_count'], 0, ',', '.') }}</td>
+                                <td class="amount">{{ $line['unit_rate'] === null ? 'Tarif belum ada' : 'Rp '.number_format($line['unit_rate'], 0, ',', '.') }}</td>
+                                <td class="amount">{{ $line['amount'] === null ? '—' : 'Rp '.number_format($line['amount'], 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                        <tr><th colspan="4">Total pemasukan</th><th class="amount">Rp {{ number_format($previewLines->sum('amount'), 0, ',', '.') }}</th></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            @if ($hasMissingRates)
+                <p class="alert alert-error">Lengkapi tarif DT/CD pada tanggal ini sebelum mengunci rekap.</p>
+            @else
+                <form method="POST" action="{{ route('vehicle-revenue.lock') }}" class="form-actions">
+                    @csrf
+                    <input type="hidden" name="recap_date" value="{{ $date }}">
+                    <button class="button button-primary" type="submit" onclick="return confirm('Kunci rekap pemasukan tanggal ini? Rekap yang dikunci tidak dapat diubah.')">Kunci pemasukan harian</button>
+                </form>
+            @endif
+        @endif
+
+        <div class="record-heading vehicle-income-detail-link">
+            <div>
+                <strong>Rincian kendaraan</strong>
+                <p class="muted">Nama customer, nomor polisi, jenis kendaraan, jam masuk/keluar, dan foto.</p>
+            </div>
+            <a class="button button-secondary" href="{{ route('vehicle-revenue.index', ['date' => $date]) }}#data-operasional">Lihat rincian kendaraan</a>
+        </div>
+    </section>
+
     <section class="panel form-panel" id="pengaturan-tarif">
         <div class="panel-heading">
             <div>
@@ -172,74 +243,5 @@
             </table>
         </div>
         <div class="pagination-wrap">{{ $rates->links() }}</div>
-    </section>
-
-    <section class="panel" id="pemasukan-harian">
-        <div class="panel-heading">
-            <div>
-                <h3>Pemasukan Harian</h3>
-                <p class="muted">{{ \Illuminate\Support\Carbon::parse($date)->translatedFormat('d F Y') }}</p>
-            </div>
-            @if ($recap)<span class="badge badge-approved">Terkunci</span>@endif
-        </div>
-
-        @if ($recap)
-            <div class="table-wrap">
-                <table>
-                    <thead><tr><th>Jenis</th><th>Jumlah</th><th>Tarif</th><th>Total</th></tr></thead>
-                    <tbody>
-                        @foreach ($recap->lines as $line)
-                            <tr>
-                                <td>{{ $vehicleTypes[$line->vehicle_type] ?? $line->vehicle_type }}</td>
-                                <td>{{ number_format($line->vehicle_count, 0, ',', '.') }}</td>
-                                <td class="amount">Rp {{ number_format($line->unit_rate, 0, ',', '.') }}</td>
-                                <td class="amount">Rp {{ number_format($line->amount, 0, ',', '.') }}</td>
-                            </tr>
-                        @endforeach
-                        <tr><th colspan="3">Total pemasukan</th><th class="amount">Rp {{ number_format($recap->total_amount, 0, ',', '.') }}</th></tr>
-                    </tbody>
-                </table>
-            </div>
-        @elseif ($previewLines->isEmpty())
-            <div class="empty-state">
-                <strong>Belum ada kendaraan selesai keluar</strong>
-                <p>Pemasukan harian akan tersedia setelah data pengawas selesai dicatat.</p>
-            </div>
-        @else
-            <div class="table-wrap">
-                <table>
-                    <thead><tr><th>Jenis</th><th>Jumlah</th><th>Tarif</th><th>Total</th></tr></thead>
-                    <tbody>
-                        @foreach ($previewLines as $line)
-                            <tr>
-                                <td>{{ $vehicleTypes[$line['vehicle_type']] ?? $line['vehicle_type'] }}</td>
-                                <td>{{ number_format($line['vehicle_count'], 0, ',', '.') }}</td>
-                                <td class="amount">{{ $line['unit_rate'] === null ? 'Tarif belum ada' : 'Rp '.number_format($line['unit_rate'], 0, ',', '.') }}</td>
-                                <td class="amount">{{ $line['amount'] === null ? '—' : 'Rp '.number_format($line['amount'], 0, ',', '.') }}</td>
-                            </tr>
-                        @endforeach
-                        <tr><th colspan="3">Total pemasukan</th><th class="amount">Rp {{ number_format($previewLines->sum('amount'), 0, ',', '.') }}</th></tr>
-                    </tbody>
-                </table>
-            </div>
-
-            @if ($hasMissingRates)
-                <p class="alert alert-error">Lengkapi tarif DT/CD pada tanggal ini sebelum mengunci rekap.</p>
-            @else
-                <form method="POST" action="{{ route('vehicle-revenue.lock') }}" class="form-actions">
-                    @csrf
-                    <input type="hidden" name="recap_date" value="{{ $date }}">
-                    <button class="button button-primary" type="submit" onclick="return confirm('Kunci rekap pemasukan tanggal ini? Rekap yang dikunci tidak dapat diubah.')">Kunci pemasukan harian</button>
-                </form>
-            @endif
-        @endif
-
-        <div class="record-heading vehicle-income-detail-link">
-            <div>
-                <strong>Rincian kendaraan</strong>
-                <p class="muted">Nama customer, nomor polisi, jenis kendaraan, jam masuk/keluar, dan foto.</p>
-            </div>
-            <a class="button button-secondary" href="{{ route('vehicle-revenue.index', ['date' => $date]) }}#data-operasional">Lihat rincian kendaraan</a>
-        </div>
     </section>
 @endsection

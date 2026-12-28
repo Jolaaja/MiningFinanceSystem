@@ -145,6 +145,107 @@ class VehicleVisitWorkflowTest extends TestCase
         $this->post(route('vehicle-revenue.lock'), ['recap_date' => today()->toDateString()])->assertConflict();
     }
 
+    public function test_finance_uses_each_customer_rate_in_the_preview_and_locked_recap(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $manager = User::factory()->create(['role' => 'operator']);
+
+        foreach (['Customer A' => 1000000, 'Customer B' => 1500000] as $customer => $rate) {
+            VehicleRate::query()->create([
+                'customer_name' => $customer,
+                'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+                'effective_from' => today()->toDateString(),
+                'rate' => $rate,
+                'updated_by' => $finance->id,
+            ]);
+            VehicleVisit::query()->create([
+                'visit_number' => 'PU-'.today()->format('Ymd').'-'.($customer === 'Customer A' ? '000001' : '000002'),
+                'customer_name' => $customer,
+                'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+                'plate_number' => $customer === 'Customer A' ? 'A 1111 AA' : 'B 2222 BB',
+                'arrived_at' => now(),
+                'arrival_photo_path' => 'vehicle-visits/arrival/'.$customer.'.jpg',
+                'departed_at' => now()->addHour(),
+                'departure_photo_path' => 'vehicle-visits/departure/'.$customer.'.jpg',
+                'recorded_by' => $manager->id,
+            ]);
+        }
+
+        $this->actingAs($finance)
+            ->get(route('vehicle-revenue.index', ['date' => today()->toDateString()]))
+            ->assertOk()
+            ->assertViewHas('previewLines', fn ($previewLines): bool => $previewLines->map(
+                fn (array $line): array => [$line['customer_name'], $line['unit_rate'], $line['amount']],
+            )->all() === [
+                ['Customer A', 1000000, 1000000],
+                ['Customer B', 1500000, 1500000],
+            ]);
+
+        $this->post(route('vehicle-revenue.lock'), ['recap_date' => today()->toDateString()])
+            ->assertRedirect(route('vehicle-revenue.index', ['date' => today()->toDateString()]));
+
+        $recap = VehicleRevenueRecap::query()->with('lines')->sole();
+        $this->assertSame(2500000, $recap->total_amount);
+        $this->assertSame(
+            [
+                ['Customer A', 1, 1000000, 1000000],
+                ['Customer B', 1, 1500000, 1500000],
+            ],
+            $recap->lines
+                ->sortBy('customer_name')
+                ->map(fn ($line): array => [$line->customer_name, $line->vehicle_count, $line->unit_rate, $line->amount])
+                ->values()
+                ->all(),
+        );
+    }
+
+    public function test_finance_combines_customers_under_a_global_rate_when_locking_a_daily_recap(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $manager = User::factory()->create(['role' => 'operator']);
+        VehicleRate::query()->create([
+            'customer_name' => '*',
+            'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+            'effective_from' => today()->toDateString(),
+            'rate' => 1250000,
+            'updated_by' => $finance->id,
+        ]);
+
+        foreach (['Customer A', 'Customer B'] as $index => $customer) {
+            VehicleVisit::query()->create([
+                'visit_number' => 'PU-'.today()->format('Ymd').'-00000'.($index + 1),
+                'customer_name' => $customer,
+                'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+                'plate_number' => $index === 0 ? 'A 1111 AA' : 'B 2222 BB',
+                'arrived_at' => now(),
+                'arrival_photo_path' => 'vehicle-visits/arrival/'.$customer.'.jpg',
+                'departed_at' => now()->addHour(),
+                'departure_photo_path' => 'vehicle-visits/departure/'.$customer.'.jpg',
+                'recorded_by' => $manager->id,
+            ]);
+        }
+
+        $this->actingAs($finance)
+            ->get(route('vehicle-revenue.index', ['date' => today()->toDateString()]))
+            ->assertOk()
+            ->assertViewHas('previewLines', fn ($previewLines): bool => $previewLines->map(
+                fn (array $line): array => [$line['customer_name'], $line['vehicle_count'], $line['unit_rate'], $line['amount']],
+            )->all() === [['*', 2, 1250000, 2500000]]);
+
+        $this->post(route('vehicle-revenue.lock'), ['recap_date' => today()->toDateString()])
+            ->assertRedirect(route('vehicle-revenue.index', ['date' => today()->toDateString()]));
+
+        $recap = VehicleRevenueRecap::query()->with('lines')->sole();
+        $this->assertSame(2500000, $recap->total_amount);
+        $this->assertSame(1, $recap->lines->count());
+        $this->assertSame('*', $recap->lines->sole()->customer_name);
+        $this->assertSame(2, $recap->lines->sole()->vehicle_count);
+        $this->assertSame(1250000, $recap->lines->sole()->unit_rate);
+        $this->assertSame(2500000, $recap->lines->sole()->amount);
+    }
+
     public function test_finance_can_set_copy_and_edit_global_daily_vehicle_rates(): void
     {
         $this->freezeTime();
@@ -185,8 +286,7 @@ class VehicleVisitWorkflowTest extends TestCase
 
         $this->get(route('vehicle-revenue.index', ['date' => today()->toDateString()]))
             ->assertOk()
-            ->assertSeeText('Pengaturan Tarif')
-            ->assertSeeText('Pemasukan Harian')
+            ->assertSeeTextInOrder(['Pemasukan Harian', 'Lihat rincian kendaraan', 'Pengaturan Tarif'])
             ->assertSeeText('Lihat rincian kendaraan');
     }
 

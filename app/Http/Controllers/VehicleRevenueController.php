@@ -9,6 +9,7 @@ use App\Services\AuditTrail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -37,44 +38,14 @@ class VehicleRevenueController extends Controller
             ->when($filters['plate'] ?? null, fn (Builder $query, string $plate) => $query->where('plate_number', 'like', '%'.trim($plate).'%'));
 
         $visits = (clone $visitsQuery)->latest('arrived_at')->latest('id')->paginate(25)->withQueryString();
-        $completeVisits = VehicleVisit::query()
-            ->whereDate('arrived_at', $date)
-            ->whereNotNull('departed_at')
-            ->selectRaw('vehicle_type, COUNT(*) as vehicle_count')
-            ->groupBy('vehicle_type')
-            ->orderBy('vehicle_type')
-            ->get();
-        $previewLines = $completeVisits->map(function (object $row) use ($date): array {
-            $rate = VehicleRate::query()
-                ->where('vehicle_type', $row->vehicle_type)
-                ->where('customer_name', '*')
-                ->whereDate('effective_from', '<=', $date)
-                ->latest('effective_from')
-                ->latest('id')
-                ->first();
-            if ($rate === null) {
-                $rate = VehicleRate::query()
-                    ->where('vehicle_type', $row->vehicle_type)
-                    ->where('customer_name', '!=', '*')
-                    ->whereDate('effective_from', '<=', $date)
-                    ->latest('effective_from')
-                    ->latest('id')
-                    ->first();
-            }
-
-            return [
-                'vehicle_type' => $row->vehicle_type,
-                'vehicle_count' => (int) $row->vehicle_count,
-                'unit_rate' => $rate?->rate,
-                'amount' => $rate === null ? null : (int) $row->vehicle_count * $rate->rate,
-            ];
-        });
+        $completeVisits = $this->completedVisitGroups($date);
+        $previewLines = collect($this->dailyRevenueLines($completeVisits, $date));
         $operationalCounts = collect([
             VehicleVisit::VEHICLE_DUMP_TRUCK => 0,
             VehicleVisit::VEHICLE_COLT_DIESEL => 0,
         ]);
         foreach ($completeVisits as $row) {
-            $operationalCounts[$row->vehicle_type] = (int) $row->vehicle_count;
+            $operationalCounts[$row->vehicle_type] += (int) $row->vehicle_count;
         }
         $recap = VehicleRevenueRecap::query()
             ->with(['lines', 'locker'])
@@ -178,49 +149,21 @@ class VehicleRevenueController extends Controller
                 abort(409, 'Rekap tanggal ini sudah dikunci dan tidak dapat diubah.');
             }
 
-            $groups = VehicleVisit::query()
-                ->whereDate('arrived_at', $date)
-                ->whereNotNull('departed_at')
-                ->selectRaw('customer_name, vehicle_type, COUNT(*) as vehicle_count')
-                ->groupBy('customer_name', 'vehicle_type')
-                ->get();
+            $groups = $this->completedVisitGroups($date);
             if ($groups->isEmpty()) {
                 throw ValidationException::withMessages([
                     'recap_date' => 'Belum ada kendaraan selesai keluar pada tanggal ini untuk direkap.',
                 ]);
             }
 
-            $lines = $groups->map(function (object $row) use ($date): array {
-                $rate = VehicleRate::query()
-                    ->where('vehicle_type', $row->vehicle_type)
-                    ->where('customer_name', '*')
-                    ->whereDate('effective_from', '<=', $date)
-                    ->latest('effective_from')
-                    ->latest('id')
-                    ->first();
-                if ($rate === null) {
-                    $rate = VehicleRate::query()
-                        ->where('customer_name', $row->customer_name)
-                        ->where('vehicle_type', $row->vehicle_type)
-                        ->whereDate('effective_from', '<=', $date)
-                        ->latest('effective_from')
-                        ->latest('id')
-                        ->first();
-                }
-                if ($rate === null) {
-                    throw ValidationException::withMessages([
-                        'recap_date' => 'Tarif kendaraan '.(VehicleVisit::vehicleTypes()[$row->vehicle_type] ?? $row->vehicle_type).' belum tersedia pada tanggal tersebut.',
-                    ]);
-                }
+            $lines = collect($this->dailyRevenueLines($groups, $date));
+            if ($lines->contains(fn (array $line): bool => $line['unit_rate'] === null)) {
+                $missingLine = $lines->first(fn (array $line): bool => $line['unit_rate'] === null);
+                throw ValidationException::withMessages([
+                    'recap_date' => 'Tarif kendaraan '.(VehicleVisit::vehicleTypes()[$missingLine['vehicle_type']] ?? $missingLine['vehicle_type']).' untuk '.$missingLine['customer_name'].' belum tersedia pada tanggal tersebut.',
+                ]);
+            }
 
-                return [
-                    'customer_name' => '*',
-                    'vehicle_type' => $row->vehicle_type,
-                    'vehicle_count' => (int) $row->vehicle_count,
-                    'unit_rate' => $rate->rate,
-                    'amount' => (int) $row->vehicle_count * $rate->rate,
-                ];
-            });
             $recap = VehicleRevenueRecap::query()->create([
                 'recap_date' => $date,
                 'total_amount' => $lines->sum('amount'),
@@ -238,6 +181,72 @@ class VehicleRevenueController extends Controller
         });
 
         return redirect()->route('vehicle-revenue.index', ['date' => $date])->with('success', 'Rekap pemasukan harian berhasil dikunci.');
+    }
+
+    private function completedVisitGroups(string $date): Collection
+    {
+        return VehicleVisit::query()
+            ->whereDate('arrived_at', $date)
+            ->whereNotNull('departed_at')
+            ->selectRaw('customer_name, vehicle_type, COUNT(*) as vehicle_count')
+            ->groupBy('customer_name', 'vehicle_type')
+            ->orderBy('vehicle_type')
+            ->orderBy('customer_name')
+            ->get();
+    }
+
+    private function dailyRevenueLines(Collection $visitGroups, string $date): array
+    {
+        if ($visitGroups->isEmpty()) {
+            return [];
+        }
+
+        $globalRates = [];
+        $customerRates = [];
+        $rates = VehicleRate::query()
+            ->whereIn('vehicle_type', array_keys(VehicleVisit::vehicleTypes()))
+            ->whereDate('effective_from', '<=', $date)
+            ->orderByDesc('effective_from')
+            ->orderByDesc('id')
+            ->get();
+
+        foreach ($rates as $rate) {
+            if ($rate->customer_name === '*') {
+                $globalRates[$rate->vehicle_type] ??= $rate;
+
+                continue;
+            }
+
+            $customerRates[$rate->customer_name][$rate->vehicle_type] ??= $rate;
+        }
+
+        $lines = [];
+        foreach ($visitGroups as $group) {
+            $globalRate = $globalRates[$group->vehicle_type] ?? null;
+            $rate = $globalRate ?? $customerRates[$group->customer_name][$group->vehicle_type] ?? null;
+            $lineCustomerName = $globalRate === null ? $group->customer_name : '*';
+            $lineKey = $lineCustomerName;
+
+            if (! isset($lines[$group->vehicle_type][$lineKey])) {
+                $lines[$group->vehicle_type][$lineKey] = [
+                    'customer_name' => $lineCustomerName,
+                    'vehicle_type' => $group->vehicle_type,
+                    'vehicle_count' => 0,
+                    'unit_rate' => $rate?->rate,
+                    'amount' => $rate === null ? null : 0,
+                ];
+            }
+
+            $lines[$group->vehicle_type][$lineKey]['vehicle_count'] += (int) $group->vehicle_count;
+            if ($rate !== null) {
+                $lines[$group->vehicle_type][$lineKey]['amount'] += (int) $group->vehicle_count * $rate->rate;
+            }
+        }
+
+        return collect($lines)
+            ->flatMap(fn (array $vehicleLines): array => array_values($vehicleLines))
+            ->values()
+            ->all();
     }
 
     public function photo(VehicleVisit $vehicleVisit, string $side): BinaryFileResponse
