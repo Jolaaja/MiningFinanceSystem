@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CustomerInvoicePayment;
 use App\Models\Delivery;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderPayment;
@@ -10,6 +11,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\FundRequest;
 use App\Models\OtherIncome;
+use App\Models\Payroll;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\WorkLog;
@@ -59,16 +61,61 @@ class FinanceWorkflowTest extends TestCase
         ])->assertStatus(429);
     }
 
-    public function test_operator_cannot_submit_expenses_or_access_legacy_operational_forms(): void
+    public function test_operator_can_submit_expenses_and_only_view_their_own_records(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);
-        $this->actingAs($operator)->get(route('expenses.index'))->assertForbidden();
-        $this->get(route('expenses.create'))->assertForbidden();
-        $this->post(route('expenses.store'), [])->assertForbidden();
+        $otherOperator = User::factory()->create(['role' => 'operator']);
+        $category = ExpenseCategory::factory()->create(['is_active' => true]);
+        $ownExpense = Expense::factory()->create([
+            'user_id' => $operator->id,
+            'expense_category_id' => $category->id,
+            'expense_date' => today()->toDateString(),
+            'description' => 'Solar milik operator pertama',
+        ]);
+        $otherExpense = Expense::factory()->create([
+            'user_id' => $otherOperator->id,
+            'expense_category_id' => $category->id,
+            'expense_date' => today()->toDateString(),
+            'description' => 'Solar milik operator kedua',
+        ]);
+
+        Storage::fake('local');
+        $this->actingAs($operator)
+            ->get(route('expenses.index'))
+            ->assertOk()
+            ->assertSeeText($ownExpense->description)
+            ->assertDontSeeText($otherExpense->description)
+            ->assertViewHas('shortcutCounts', [
+                'all' => 1,
+                'pending' => 1,
+                'approved' => 0,
+                'rejected' => 0,
+                'unpaid' => 0,
+                'paid' => 0,
+            ]);
+        $this->get(route('expenses.history'))
+            ->assertOk()
+            ->assertSeeText($ownExpense->description)
+            ->assertDontSeeText($otherExpense->description);
+        $this->get(route('expenses.show', $otherExpense))->assertNotFound();
+        $this->get(route('expenses.create'))->assertOk();
+        $this->post(route('expenses.store'), [
+            'expense_category_id' => $category->id,
+            'amount' => 123000,
+            'description' => 'Solar operasional lapangan',
+            'evidence' => UploadedFile::fake()->image('nota.png'),
+        ])->assertRedirect(route('expenses.index'));
+        $submittedExpense = Expense::query()
+            ->where('user_id', $operator->id)
+            ->where('expense_category_id', $category->id)
+            ->where('amount', 123000)
+            ->whereDate('expense_date', today()->toDateString())
+            ->where('expense_type', Expense::TYPE_MINE_OPERATIONAL)
+            ->where('status', Expense::STATUS_PENDING)
+            ->firstOrFail();
+        $this->assertModelExists($submittedExpense);
         $this->get(route('work-logs.index'))->assertForbidden();
         $this->get(route('deliveries.create'))->assertForbidden();
-        $this->get(route('other-incomes.index'))->assertForbidden();
-        $this->assertDatabaseCount('expenses', 0);
     }
 
     public function test_finance_dashboard_counts_financial_reviews_but_not_legacy_work_logs(): void
@@ -467,7 +514,7 @@ class FinanceWorkflowTest extends TestCase
                 'description' => 'Pengeluaran terlambat',
                 'evidence' => UploadedFile::fake()->image('nota.png'),
             ])
-            ->assertForbidden();
+            ->assertSessionHasErrors('expense_date');
 
         $this->post(route('work-logs.store'), [
             'equipment_id' => $equipment->id,
@@ -537,12 +584,14 @@ class FinanceWorkflowTest extends TestCase
 
         $this->actingAs($operator)
             ->get(route('expenses.index', ['q' => 'Keterangan milik operator lain']))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertViewHas('expenses', fn ($expenses): bool => $expenses->total() === 0)
+            ->assertDontSeeText('Keterangan milik operator lain');
 
         $this->post(route('expenses.review', $expense), ['status' => Expense::STATUS_APPROVED])
             ->assertForbidden();
 
-        $this->get(route('expenses.evidence', $expense))->assertForbidden();
+        $this->get(route('expenses.evidence', $expense))->assertNotFound();
 
         $this->assertSame(Expense::STATUS_PENDING, $expense->fresh()->status);
     }
@@ -776,12 +825,18 @@ class FinanceWorkflowTest extends TestCase
     public function test_operator_must_upload_a_new_expense_photo(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);
+        $category = ExpenseCategory::factory()->create();
+        Storage::fake('local');
 
         $this->actingAs($operator)
             ->get(route('expenses.create'))
-            ->assertForbidden();
+            ->assertOk();
 
-        $this->post(route('expenses.store'), [])->assertForbidden();
+        $this->post(route('expenses.store'), [
+            'expense_category_id' => $category->id,
+            'amount' => 10000,
+            'description' => 'Pembelian lapangan',
+        ])->assertSessionHasErrors('evidence');
 
         $this->assertDatabaseCount('expenses', 0);
     }
@@ -958,8 +1013,8 @@ class FinanceWorkflowTest extends TestCase
             ]))
             ->assertOk()
             ->assertSeeText('Saldo awal')
-            ->assertSeeText('Total pemasukan')
-            ->assertSeeText('Total pengeluaran')
+            ->assertSeeText('Penerimaan kas')
+            ->assertSeeText('Pengeluaran kas')
             ->assertSeeText('Saldo akhir')
             ->assertSeeText('Pemasukan operasional DT/CD');
 
@@ -974,6 +1029,79 @@ class FinanceWorkflowTest extends TestCase
             ->assertSeeText('RINCIAN PENGELUARAN')
             ->assertSeeText('POSISI SALDO')
             ->assertSeeText('Unduh / Simpan PDF');
+    }
+
+    public function test_financial_report_balance_uses_cash_movements_including_manual_invoice_payments(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        DeliveryOrderPayment::factory()->create([
+            'payment_date' => today()->toDateString(),
+            'amount' => 100000,
+        ]);
+        CustomerInvoicePayment::factory()->create([
+            'payment_date' => today()->toDateString(),
+            'amount' => 200000,
+        ]);
+        OtherIncome::factory()->create([
+            'status' => OtherIncome::STATUS_APPROVED,
+            'income_date' => today()->toDateString(),
+            'amount' => 30000,
+        ]);
+        Expense::factory()->create([
+            'status' => Expense::STATUS_APPROVED,
+            'paid_date' => today()->toDateString(),
+            'amount' => 40000,
+        ]);
+        Expense::factory()->create([
+            'status' => Expense::STATUS_APPROVED,
+            'paid_date' => null,
+            'amount' => 900000,
+        ]);
+        FundRequest::factory()->create([
+            'disbursed_amount' => 60000,
+            'disbursed_at' => now(),
+        ]);
+        Payroll::factory()->create([
+            'status' => Payroll::STATUS_PAID,
+            'paid_date' => today()->toDateString(),
+            'base_salary_amount' => 70000,
+        ]);
+        $cashEntries = app(LedgerEntryService::class)->entriesForPeriod(
+            now()->startOfMonth()->toImmutable(),
+            now()->endOfDay()->toImmutable(),
+        );
+        $this->assertSame(
+            100000,
+            (int) $cashEntries->where('transaction_type', LedgerEntryService::TYPE_CUSTOMER_PAYMENT)->sum('amount'),
+        );
+        $this->assertSame(
+            30000,
+            (int) $cashEntries->where('transaction_type', LedgerEntryService::TYPE_OTHER_INCOME)->sum('amount'),
+        );
+
+        $this->actingAs($finance)
+            ->get(route('reports.index', [
+                'period' => 'custom',
+                'date_from' => today()->startOfMonth()->toDateString(),
+                'date_to' => today()->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertViewHas('cashIncomingTotal', 330000)
+            ->assertViewHas('cashOutgoingTotal', 170000)
+            ->assertViewHas('closingBalance', 160000);
+
+        $this->get(route('reports.pdf-preview', [
+            'period' => 'custom',
+            'date_from' => today()->startOfMonth()->toDateString(),
+            'date_to' => today()->toDateString(),
+        ]))
+            ->assertOk()
+            ->assertSeeText('Penerimaan kas')
+            ->assertSeeText('Pengeluaran kas')
+            ->assertViewHas('cashIncomingTotal', 330000)
+            ->assertViewHas('cashOutgoingTotal', 170000)
+            ->assertViewHas('closingBalance', 160000);
     }
 
     public function test_finance_report_shows_trip_values_and_customer_payments_for_the_selected_period(): void

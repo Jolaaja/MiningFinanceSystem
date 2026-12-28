@@ -6,6 +6,7 @@ use App\Models\OtherIncome;
 use App\Models\User;
 use App\Notifications\SubmissionNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -56,8 +57,13 @@ class OtherIncomeWorkflowTest extends TestCase
         $finance = User::factory()->create(['role' => 'finance']);
 
         $this->actingAs($operator)
-            ->get(route('other-incomes.create'))
-            ->assertForbidden();
+            ->get(route('other-incomes.index'))
+            ->assertOk()
+            ->assertSeeText('Cara memakai Pemasukan lainnya');
+
+        $this->get(route('other-incomes.create'))
+            ->assertOk()
+            ->assertSeeText('Catat pemasukan lain');
 
         $this->actingAs($finance)
             ->get(route('other-incomes.create'))
@@ -66,15 +72,33 @@ class OtherIncomeWorkflowTest extends TestCase
 
     public function test_manager_submits_other_income_with_photo_and_notifies_active_finance(): void
     {
-        Notification::fake();
         $operator = User::factory()->create(['name' => 'Manager Lapangan', 'role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance', 'is_active' => true]);
+        Storage::fake('local');
+        Notification::fake();
 
         $this->actingAs($operator)
-            ->post(route('other-incomes.store'), [])
-            ->assertForbidden();
+            ->post(route('other-incomes.store'), [
+                'income_type' => OtherIncome::TYPE_SERVICE,
+                'source' => 'Sewa alat',
+                'received_from' => 'PT Tambang Sentosa',
+                'income_date' => today()->toDateString(),
+                'amount' => 250000,
+                'description' => 'Penerimaan sewa alat',
+                'evidence' => UploadedFile::fake()->image('bukti.png'),
+            ])
+            ->assertRedirect(route('other-incomes.index'));
 
-        $this->assertDatabaseCount('other_incomes', 0);
-        Notification::assertNothingSent();
+        $income = OtherIncome::query()->sole();
+        $this->assertSame($operator->id, $income->submitted_by);
+        $this->assertSame(OtherIncome::STATUS_PENDING, $income->status);
+        Storage::disk('local')->assertExists($income->evidence_path);
+        Notification::assertSentTo(
+            [$finance],
+            SubmissionNotification::class,
+            fn (SubmissionNotification $notification): bool => $notification->subject === 'other_income'
+                && $notification->subjectId === $income->id,
+        );
     }
 
     public function test_only_finance_can_review_other_income_and_submitter_receives_the_decision(): void
@@ -99,7 +123,9 @@ class OtherIncomeWorkflowTest extends TestCase
 
         $this->actingAs($otherOperator)
             ->get(route('other-incomes.index'))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertSeeText($otherIncome->incomeNumber())
+            ->assertDontSeeText($income->incomeNumber());
 
         $this->post(route('other-incomes.review', $income), [
             'status' => OtherIncome::STATUS_REJECTED,
@@ -200,8 +226,15 @@ class OtherIncomeWorkflowTest extends TestCase
         ]);
 
         $this->actingAs($operator)
-            ->get(route('other-incomes.index', ['q' => 'KODE-PEMASUKAN-RAHASIA']))
-            ->assertForbidden();
+            ->get(route('other-incomes.index', ['q' => 'Pemasukan milik sendiri']))
+            ->assertOk()
+            ->assertSeeText($ownIncome->incomeNumber())
+            ->assertDontSeeText($otherIncome->incomeNumber());
+
+        $this->get(route('other-incomes.index', ['q' => 'KODE-PEMASUKAN-RAHASIA']))
+            ->assertOk()
+            ->assertViewHas('incomes', fn ($incomes): bool => $incomes->total() === 0)
+            ->assertDontSeeText($otherIncome->incomeNumber());
     }
 
     public function test_only_approved_other_income_is_in_cash_reports_and_income_export(): void
@@ -272,7 +305,7 @@ class OtherIncomeWorkflowTest extends TestCase
 
         $this->actingAs($otherOperator)
             ->get(route('other-incomes.evidence', $income))
-            ->assertForbidden();
+            ->assertNotFound();
 
         $this->actingAs($finance)
             ->get(route('other-incomes.evidence', $income))

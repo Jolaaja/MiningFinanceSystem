@@ -44,13 +44,16 @@ class ReportController extends Controller
             ->where('status', Expense::STATUS_APPROVED);
         $paidExpenses = (clone $approvedExpenses)->whereNotNull('paid_date');
         $approvedDeliveries = Delivery::query()
-            ->whereBetween('delivery_date', [$startDate, $endDate])
+            ->whereDate('delivery_date', '>=', $startDate)
+            ->whereDate('delivery_date', '<=', $endDate)
             ->where('status', Delivery::STATUS_APPROVED);
         $receivedPayments = DeliveryOrderPayment::query()
-            ->whereBetween('payment_date', [$startDate, $endDate]);
+            ->whereDate('payment_date', '>=', $startDate)
+            ->whereDate('payment_date', '<=', $endDate);
         $approvedOtherIncomes = OtherIncome::query()
             ->where('status', OtherIncome::STATUS_APPROVED)
-            ->whereBetween('income_date', [$startDate, $endDate]);
+            ->whereDate('income_date', '>=', $startDate)
+            ->whereDate('income_date', '<=', $endDate);
         $canReviewFinance = $user->canReviewFinance();
         $deliveryRevenueDetails = $canReviewFinance
             ? (clone $approvedDeliveries)
@@ -85,7 +88,12 @@ class ReportController extends Controller
             + (int) $approvedRevenueTotal;
         $expenseTotal = (int) $approvedExpenseTotal;
         $openingBalance = $this->ledgerEntries->openingBalance($periodStart);
-        $closingBalance = $openingBalance + $incomeTotal - $expenseTotal;
+        $cashTotals = $this->ledgerEntries->movementTotals(
+            $this->ledgerEntries->entriesForPeriod($periodStart, $periodEnd),
+        );
+        $cashIncomingTotal = $cashTotals['incoming'];
+        $cashOutgoingTotal = $cashTotals['outgoing'];
+        $closingBalance = $openingBalance + $cashIncomingTotal - $cashOutgoingTotal;
         $payrollCount = 0;
         $payrollBaseSalaryTotal = 0;
         $payrollEarningTotal = 0;
@@ -165,16 +173,17 @@ class ReportController extends Controller
             'otherIncomeDetails' => $otherIncomeDetails,
             'otherIncomeTotal' => (int) (clone $approvedOtherIncomes)->sum('amount'),
             'pendingDeliveryCount' => Delivery::query()
-                ->whereBetween('delivery_date', [$startDate, $endDate])
+                ->whereDate('delivery_date', '>=', $startDate)
+                ->whereDate('delivery_date', '<=', $endDate)
                 ->whereIn('status', [
                     Delivery::STATUS_PENDING,
                     Delivery::STATUS_AWAITING_REVIEW,
                     Delivery::STATUS_REJECTED,
                 ])
                 ->count(),
-            'cashReceivedTotal' => $receivedPayments->sum('amount')
-                + (int) (clone $approvedOtherIncomes)->sum('amount')
-                + (int) $fundSettlementVerificationSummary->returned_total,
+            'cashIncomingTotal' => $cashIncomingTotal,
+            'cashOutgoingTotal' => $cashOutgoingTotal,
+            'cashReceivedTotal' => $cashIncomingTotal,
             'netOperatingResult' => $approvedRevenueTotal - $approvedExpenseTotal - $payrollCostTotal,
             'fundDisbursedTotal' => (int) $fundDisbursementSummary->total,
             'fundDisbursementCount' => (int) $fundDisbursementSummary->request_count,
@@ -229,28 +238,12 @@ class ReportController extends Controller
         [$period, $month, $weekStart, $startDate, $endDate] = $this->periodRange($request);
         $start = CarbonImmutable::parse($startDate)->startOfDay();
         $end = CarbonImmutable::parse($endDate)->endOfDay();
-
-        $operationalIncomeDetails = $this->operationalIncomeDetails($startDate, $endDate);
-        $operationalIncomeTotal = (int) $operationalIncomeDetails->sum('amount');
-        $approvedRevenueTotal = (int) Delivery::query()
-            ->whereBetween('delivery_date', [$startDate, $endDate])
-            ->where('status', Delivery::STATUS_APPROVED)
-            ->sum('revenue_amount');
-        $otherIncomeTotal = (int) OtherIncome::query()
-            ->where('status', OtherIncome::STATUS_APPROVED)
-            ->whereBetween('income_date', [$startDate, $endDate])
-            ->sum('amount');
-        $incomeTotal = $operationalIncomeTotal + $approvedRevenueTotal + $otherIncomeTotal;
-        $expenseDetails = (clone $this->expensesForPeriod($startDate, $endDate))
-            ->where('status', Expense::STATUS_APPROVED)
-            ->selectRaw('expense_category_id, SUM(amount) as total')
-            ->groupBy('expense_category_id')
-            ->with('category')
-            ->orderByDesc('total')
-            ->get();
-        $expenseTotal = (int) $expenseDetails->sum('total');
+        $cashEntries = $this->ledgerEntries->entriesForPeriod($start, $end);
+        $cashIncomeEntries = $cashEntries->where('direction', 'incoming')->values();
+        $cashExpenseEntries = $cashEntries->where('direction', 'outgoing')->values();
+        $cashTotals = $this->ledgerEntries->movementTotals($cashEntries);
         $openingBalance = $this->ledgerEntries->openingBalance($start);
-        $closingBalance = $openingBalance + $incomeTotal - $expenseTotal;
+        $closingBalance = $openingBalance + $cashTotals['incoming'] - $cashTotals['outgoing'];
 
         return view('reports.pdf', [
             'period' => $period,
@@ -258,13 +251,10 @@ class ReportController extends Controller
             'weekStart' => $weekStart,
             'startDate' => $startDate,
             'endDate' => $endDate,
-            'operationalIncomeDetails' => $operationalIncomeDetails,
-            'operationalIncomeTotal' => $operationalIncomeTotal,
-            'approvedRevenueTotal' => $approvedRevenueTotal,
-            'otherIncomeTotal' => $otherIncomeTotal,
-            'incomeTotal' => $incomeTotal,
-            'expenseDetails' => $expenseDetails,
-            'expenseTotal' => $expenseTotal,
+            'cashIncomeEntries' => $cashIncomeEntries,
+            'cashExpenseEntries' => $cashExpenseEntries,
+            'cashIncomingTotal' => $cashTotals['incoming'],
+            'cashOutgoingTotal' => $cashTotals['outgoing'],
             'openingBalance' => $openingBalance,
             'closingBalance' => $closingBalance,
         ]);
@@ -359,7 +349,8 @@ class ReportController extends Controller
                 ], ',', '"', '\\');
 
                 $deliveries = Delivery::query()
-                    ->whereBetween('delivery_date', [$startDate, $endDate])
+                    ->whereDate('delivery_date', '>=', $startDate)
+                    ->whereDate('delivery_date', '<=', $endDate)
                     ->where('status', Delivery::STATUS_APPROVED);
                 $maximumDeliveryId = (clone $deliveries)->max('id');
 
@@ -387,7 +378,8 @@ class ReportController extends Controller
                     });
 
                 $payments = DeliveryOrderPayment::query()
-                    ->whereBetween('payment_date', [$startDate, $endDate]);
+                    ->whereDate('payment_date', '>=', $startDate)
+                    ->whereDate('payment_date', '<=', $endDate);
                 $maximumPaymentId = (clone $payments)->max('id');
 
                 $payments
@@ -415,7 +407,8 @@ class ReportController extends Controller
 
                 $otherIncomes = OtherIncome::query()
                     ->where('status', OtherIncome::STATUS_APPROVED)
-                    ->whereBetween('income_date', [$startDate, $endDate]);
+                    ->whereDate('income_date', '>=', $startDate)
+                    ->whereDate('income_date', '<=', $endDate);
                 $maximumOtherIncomeId = (clone $otherIncomes)->max('id');
 
                 $otherIncomes
@@ -620,7 +613,9 @@ class ReportController extends Controller
 
     private function expensesForPeriod(string $startDate, string $endDate): Builder
     {
-        return Expense::query()->whereBetween('expense_date', [$startDate, $endDate]);
+        return Expense::query()
+            ->whereDate('expense_date', '>=', $startDate)
+            ->whereDate('expense_date', '<=', $endDate);
     }
 
     private function operationalIncomeDetails(string $startDate, string $endDate)

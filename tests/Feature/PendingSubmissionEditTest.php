@@ -193,8 +193,8 @@ class PendingSubmissionEditTest extends TestCase
 
         $this->actingAs($manager)
             ->get(route('expenses.edit', $pendingExpense))
-            ->assertForbidden();
-        $this->get(route('expenses.resubmit', $rejectedExpense))->assertForbidden();
+            ->assertStatus(409);
+        $this->get(route('expenses.resubmit', $rejectedExpense))->assertStatus(409);
         $this->get(route('work-logs.edit', $pendingWorkLog))->assertForbidden();
         $this->get(route('work-logs.resubmit', $rejectedWorkLog))->assertForbidden();
 

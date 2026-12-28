@@ -81,7 +81,7 @@
                                 <td><span class="mobile-table-label">Status</span><span class="badge badge-{{ $lpj->status }}">{{ $statuses[$lpj->status] }}</span></td>
                                 <td class="mobile-card-actions">
                                     <a class="button button-secondary button-small table-actions" href="{{ route('lpjs.show', $lpj) }}">Lihat detail</a>
-                                    <a class="button button-quiet button-small table-actions" href="{{ route('lpjs.pdf', $lpj) }}" target="_blank" rel="noopener">Unduh PDF</a>
+                                    <a class="button button-quiet button-small table-actions" href="{{ route('lpjs.pdf', $lpj) }}">Unduh PDF</a>
                                 </td>
                             </tr>
                         @endforeach

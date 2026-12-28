@@ -47,14 +47,14 @@
         <section class="lpj-evidence-section">
             <div class="panel-heading">
                 <div><h3>Lampiran Bukti Pengeluaran</h3><p class="muted">Bukti otomatis dari detail pengeluaran pada periode LPJ.</p></div>
-                <span class="badge badge-approved">{{ $lpj->expenses->filter(fn ($expense) => $expense->evidence_path || $expense->payment_evidence_path)->count() }} lampiran</span>
+                <span class="badge badge-approved">{{ $lpj->expenses->sum(fn ($expense) => (int) filled($expense->evidence_path) + (int) filled($expense->payment_evidence_path)) }} lampiran</span>
             </div>
             @foreach ($lpj->expenses as $expense)
                 @if ($expense->evidence_path)
                     <a class="text-link" href="{{ route('expenses.evidence', $expense) }}" target="_blank" rel="noopener">{{ $expense->expenseNumber() }} · Bukti pengeluaran</a>
                 @endif
                 @if ($expense->payment_evidence_path)
-                    <a class="text-link" href="{{ route('expenses.paymentEvidence', $expense) }}" target="_blank" rel="noopener">{{ $expense->expenseNumber() }} · Bukti pembayaran</a>
+                    <a class="text-link" href="{{ route('expenses.payment-evidence', $expense) }}" target="_blank" rel="noopener">{{ $expense->expenseNumber() }} · Bukti pembayaran</a>
                 @endif
             @endforeach
         </section>
@@ -69,6 +69,9 @@
             @endif
             @if ($lpj->review_note)
                 <div><dt>Catatan peninjauan</dt><dd>{{ $lpj->review_note }}</dd></div>
+            @endif
+            @if ($lpj->correction_response)
+                <div><dt>Tanggapan Keuangan</dt><dd>{{ $lpj->correction_response }}</dd></div>
             @endif
         </dl>
 
@@ -90,9 +93,24 @@
             </section>
         @endif
 
+        @if (auth()->user()->role === 'finance' && $lpj->status === 'correction_required')
+            <section class="panel lpj-review-panel">
+                <div class="panel-heading"><div><h3>Ajukan ulang LPJ</h3><p class="muted">Setelah memperbaiki data atau bukti transaksi, kirim kembali LPJ ini untuk diperiksa Direktur.</p></div></div>
+                <form method="POST" action="{{ route('lpjs.resubmit', $lpj) }}" class="form-stack">
+                    @csrf
+                    <div class="field">
+                        <label for="lpj-correction-response">Tanggapan atas permintaan perbaikan <span class="required">*</span></label>
+                        <textarea id="lpj-correction-response" name="correction_response" minlength="10" maxlength="1000" rows="3" required>{{ old('correction_response') }}</textarea>
+                        @error('correction_response')<small class="field-error">{{ $message }}</small>@enderror
+                    </div>
+                    <button class="button button-primary" type="submit">Ajukan ulang setelah perbaikan</button>
+                </form>
+            </section>
+        @endif
+
         <div class="form-actions">
             <a class="button button-secondary" href="{{ route('lpjs.index') }}">Daftar LPJ</a>
-            <a class="button button-primary" href="{{ route('lpjs.pdf', $lpj) }}" target="_blank" rel="noopener">Unduh PDF</a>
+            <a class="button button-primary" href="{{ route('lpjs.pdf', $lpj) }}">Unduh PDF</a>
         </div>
     </section>
 @endsection

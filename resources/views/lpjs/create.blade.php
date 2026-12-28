@@ -24,11 +24,13 @@
                     <div class="field">
                         <label for="lpj-date">Pilih tanggal</label>
                         <input id="lpj-date" name="date" type="date" max="{{ today()->toDateString() }}" value="{{ $date }}">
+                        @error('date')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                 @else
                     <div class="field">
                         <label for="lpj-month">Pilih bulan</label>
-                        <input id="lpj-month" name="month" type="month" value="{{ $month }}">
+                        <input id="lpj-month" name="month" type="month" max="{{ now()->format('Y-m') }}" value="{{ $month }}">
+                        @error('month')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                 @endif
             </div>
@@ -67,7 +69,7 @@
                 </div>
                 <div class="lpj-evidence-summary">
                     <strong>Bukti transaksi</strong>
-                    <span>{{ $expenses->filter(fn ($expense) => $expense->evidence_path || $expense->payment_evidence_path)->count() }} lampiran tersedia</span>
+                    <span>{{ $expenses->sum(fn ($expense) => (int) filled($expense->evidence_path) + (int) filled($expense->payment_evidence_path)) }} lampiran tersedia</span>
                 </div>
             </section>
 

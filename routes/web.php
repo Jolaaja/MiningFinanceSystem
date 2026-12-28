@@ -216,6 +216,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         Route::post('/lpj', [LpjController::class, 'store'])->name('lpjs.store');
         Route::get('/lpj/{lpj}', [LpjController::class, 'show'])->name('lpjs.show');
         Route::get('/lpj/{lpj}/pdf', [LpjController::class, 'pdf'])->name('lpjs.pdf');
+        Route::post('/lpj/{lpj}/ajukan-ulang', [LpjController::class, 'resubmit'])->name('lpjs.resubmit');
         Route::post('/lpj/{lpj}/tinjau', [LpjController::class, 'review'])
             ->middleware('can:approve-lpj')
             ->name('lpjs.review');

@@ -54,39 +54,45 @@
         <table class="summary">
             <tbody>
                 <tr><td>Saldo awal</td><td>Rp {{ number_format($openingBalance, 0, ',', '.') }}</td></tr>
-                <tr><td>Total pemasukan</td><td class="income">Rp {{ number_format($incomeTotal, 0, ',', '.') }}</td></tr>
-                <tr><td>Total pengeluaran</td><td class="expense">Rp {{ number_format($expenseTotal, 0, ',', '.') }}</td></tr>
+                <tr><td>Penerimaan kas</td><td class="income">Rp {{ number_format($cashIncomingTotal, 0, ',', '.') }}</td></tr>
+                <tr><td>Pengeluaran kas</td><td class="expense">Rp {{ number_format($cashOutgoingTotal, 0, ',', '.') }}</td></tr>
                 <tr><td>Saldo akhir</td><td class="income closing">Rp {{ number_format($closingBalance, 0, ',', '.') }}</td></tr>
             </tbody>
         </table>
 
         <h2>B. RINCIAN PEMASUKAN</h2>
         <table>
-            <thead><tr><th>Sumber pemasukan</th><th>Nominal</th></tr></thead>
+            <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Pihak</th><th>Nominal</th></tr></thead>
             <tbody>
-                @foreach ($operationalIncomeDetails as $detail)
-                    <tr><td>{{ $detail['label'] }} <small>({{ $detail['count'] }} unit)</small></td><td>Rp {{ number_format($detail['amount'], 0, ',', '.') }}</td></tr>
-                @endforeach
-                @if ($approvedRevenueTotal > 0)
-                    <tr><td>Pendapatan pesanan terverifikasi</td><td>Rp {{ number_format($approvedRevenueTotal, 0, ',', '.') }}</td></tr>
-                @endif
-                @if ($otherIncomeTotal > 0)
-                    <tr><td>Pemasukan lain disetujui</td><td>Rp {{ number_format($otherIncomeTotal, 0, ',', '.') }}</td></tr>
-                @endif
-                <tr><th>Total pemasukan</th><th>Rp {{ number_format($incomeTotal, 0, ',', '.') }}</th></tr>
+                @forelse ($cashIncomeEntries as $entry)
+                    <tr>
+                        <td>{{ $entry['date']->translatedFormat('d M Y') }}</td>
+                        <td>{{ $entry['description'] }}</td>
+                        <td>{{ $entry['party'] }}</td>
+                        <td>Rp {{ number_format($entry['amount'], 0, ',', '.') }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="4">Tidak ada penerimaan kas pada periode ini</td></tr>
+                @endforelse
+                <tr><th colspan="3">Total penerimaan kas</th><th>Rp {{ number_format($cashIncomingTotal, 0, ',', '.') }}</th></tr>
             </tbody>
         </table>
 
         <h2>C. RINCIAN PENGELUARAN</h2>
         <table>
-            <thead><tr><th>Kategori pengeluaran</th><th>Nominal</th></tr></thead>
+            <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Pihak</th><th>Nominal</th></tr></thead>
             <tbody>
-                @forelse ($expenseDetails as $detail)
-                    <tr><td>{{ $detail->category->name }}</td><td>Rp {{ number_format($detail->total, 0, ',', '.') }}</td></tr>
+                @forelse ($cashExpenseEntries as $entry)
+                    <tr>
+                        <td>{{ $entry['date']->translatedFormat('d M Y') }}</td>
+                        <td>{{ $entry['description'] }}</td>
+                        <td>{{ $entry['party'] }}</td>
+                        <td>Rp {{ number_format($entry['amount'], 0, ',', '.') }}</td>
+                    </tr>
                 @empty
-                    <tr><td>Tidak ada pengeluaran disetujui</td><td>Rp 0</td></tr>
+                    <tr><td colspan="4">Tidak ada pengeluaran kas pada periode ini</td></tr>
                 @endforelse
-                <tr><th>Total pengeluaran</th><th>Rp {{ number_format($expenseTotal, 0, ',', '.') }}</th></tr>
+                <tr><th colspan="3">Total pengeluaran kas</th><th>Rp {{ number_format($cashOutgoingTotal, 0, ',', '.') }}</th></tr>
             </tbody>
         </table>
 
@@ -94,8 +100,8 @@
         <table>
             <tbody>
                 <tr><td>Saldo awal periode</td><td>Rp {{ number_format($openingBalance, 0, ',', '.') }}</td></tr>
-                <tr><td>Tambah pemasukan</td><td>Rp {{ number_format($incomeTotal, 0, ',', '.') }}</td></tr>
-                <tr><td>Kurang pengeluaran</td><td>Rp {{ number_format($expenseTotal, 0, ',', '.') }}</td></tr>
+                <tr><td>Tambah penerimaan kas</td><td>Rp {{ number_format($cashIncomingTotal, 0, ',', '.') }}</td></tr>
+                <tr><td>Kurang pengeluaran kas</td><td>Rp {{ number_format($cashOutgoingTotal, 0, ',', '.') }}</td></tr>
                 <tr><th>Saldo akhir periode</th><th>Rp {{ number_format($closingBalance, 0, ',', '.') }}</th></tr>
             </tbody>
         </table>
@@ -103,10 +109,10 @@
         <div class="notes">
             <strong>Keterangan:</strong>
             <ul>
-                <li>Data pemasukan dan pengeluaran diambil otomatis dari transaksi yang tersedia pada aplikasi.</li>
+                <li>Rincian laporan menampilkan mutasi kas yang tercatat pada aplikasi.</li>
                 <li>Invoice yang belum dibayar tidak dihitung sebagai penerimaan kas.</li>
-                <li>Pengeluaran yang belum disetujui tidak dihitung sebagai pengeluaran realisasi.</li>
-                <li>Saldo akhir merupakan gabungan saldo tunai dan rekening bank berdasarkan mutasi yang telah diterima dan dibayarkan.</li>
+                <li>Pengeluaran yang belum dibayar tidak dihitung sebagai pengeluaran kas.</li>
+                <li>Saldo akhir merupakan gabungan saldo tunai dan rekening bank berdasarkan penerimaan dan pembayaran yang tercatat.</li>
             </ul>
         </div>
         <div class="footer">Dokumen otomatis oleh NKM Finance</div>

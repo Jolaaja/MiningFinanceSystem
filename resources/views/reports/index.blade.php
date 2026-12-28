@@ -113,21 +113,21 @@
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-green">+</div>
-            <div class="stat-label">Total pemasukan</div>
-            <div class="stat-value">Rp {{ number_format($incomeTotal, 0, ',', '.') }}</div>
-            <div class="stat-note">Operasional, pesanan terverifikasi, dan pemasukan lain</div>
+            <div class="stat-label">Penerimaan kas</div>
+            <div class="stat-value">Rp {{ number_format($cashIncomingTotal, 0, ',', '.') }}</div>
+            <div class="stat-note">Pembayaran diterima, pemasukan lain, dan pengembalian dana</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-amber">−</div>
-            <div class="stat-label">Total pengeluaran</div>
-            <div class="stat-value">Rp {{ number_format($expenseTotal, 0, ',', '.') }}</div>
-            <div class="stat-note">Pengeluaran disetujui pada periode</div>
+            <div class="stat-label">Pengeluaran kas</div>
+            <div class="stat-value">Rp {{ number_format($cashOutgoingTotal, 0, ',', '.') }}</div>
+            <div class="stat-note">Pengeluaran dibayar, gaji, dan pencairan dana</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-green">=</div>
             <div class="stat-label">Saldo akhir</div>
             <div class="stat-value">Rp {{ number_format($closingBalance, 0, ',', '.') }}</div>
-            <div class="stat-note">Saldo awal + pemasukan − pengeluaran</div>
+            <div class="stat-note">Saldo awal + kas masuk − kas keluar</div>
         </article>
         <article class="stat-card">
             <div class="stat-icon icon-green">Rp</div>

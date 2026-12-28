@@ -36,13 +36,14 @@ class VehicleVisitWorkflowTest extends TestCase
             ->assertDontSeeText('Dashboard')
             ->assertDontSee(route('delivery-orders.index'));
 
+        $this->get(route('expenses.index'))->assertOk();
+        $this->get(route('other-incomes.index'))->assertOk();
+
         foreach ([
             route('vehicles.index'),
             route('delivery-orders.index'),
             route('deliveries.create'),
             route('work-logs.index'),
-            route('expenses.index'),
-            route('other-incomes.index'),
             route('fund-requests.index'),
             route('vehicle-revenue.index'),
         ] as $restrictedUrl) {

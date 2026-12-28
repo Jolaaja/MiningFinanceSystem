@@ -37,7 +37,8 @@ class LedgerEntryService
             ->keyBy(fn (LedgerReconciliation $record): string => $record->transaction_type.':'.$record->transaction_id);
 
         DeliveryOrderPayment::query()
-            ->whereBetween('payment_date', [$start->toDateString(), $end->toDateString()])
+            ->whereDate('payment_date', '>=', $start->toDateString())
+            ->whereDate('payment_date', '<=', $end->toDateString())
             ->with(['order', 'recorder'])
             ->get()
             ->each(function (DeliveryOrderPayment $payment) use ($entries, $reconciliations): void {
@@ -80,7 +81,8 @@ class LedgerEntryService
 
         OtherIncome::query()
             ->where('status', OtherIncome::STATUS_APPROVED)
-            ->whereBetween('income_date', [$start->toDateString(), $end->toDateString()])
+            ->whereDate('income_date', '>=', $start->toDateString())
+            ->whereDate('income_date', '<=', $end->toDateString())
             ->with('submitter')
             ->get()
             ->each(function (OtherIncome $income) use ($entries, $reconciliations): void {
@@ -124,7 +126,8 @@ class LedgerEntryService
         Expense::query()
             ->where('status', Expense::STATUS_APPROVED)
             ->whereNotNull('paid_date')
-            ->whereBetween('paid_date', [$start->toDateString(), $end->toDateString()])
+            ->whereDate('paid_date', '>=', $start->toDateString())
+            ->whereDate('paid_date', '<=', $end->toDateString())
             ->with(['category', 'submitter', 'payer'])
             ->get()
             ->each(function (Expense $expense) use ($entries, $reconciliations): void {
@@ -167,7 +170,8 @@ class LedgerEntryService
         Payroll::query()
             ->where('status', Payroll::STATUS_PAID)
             ->whereNotNull('paid_date')
-            ->whereBetween('paid_date', [$start->toDateString(), $end->toDateString()])
+            ->whereDate('paid_date', '>=', $start->toDateString())
+            ->whereDate('paid_date', '<=', $end->toDateString())
             ->with(['items', 'payer'])
             ->get()
             ->each(function (Payroll $payroll) use ($entries, $reconciliations): void {
@@ -222,6 +226,18 @@ class LedgerEntryService
                 ->sum(fn (Payroll $payroll): int => $payroll->netAmount());
 
         return (int) $incoming - (int) $outgoing;
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $entries
+     * @return array{incoming: int, outgoing: int}
+     */
+    public function movementTotals(Collection $entries): array
+    {
+        return [
+            'incoming' => (int) $entries->where('direction', 'incoming')->sum('amount'),
+            'outgoing' => (int) $entries->where('direction', 'outgoing')->sum('amount'),
+        ];
     }
 
     public function filter(Collection $entries, ?string $view): Collection

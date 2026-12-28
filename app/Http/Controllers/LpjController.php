@@ -7,10 +7,12 @@ use App\Models\Lpj;
 use App\Models\User;
 use App\Notifications\SubmissionNotification;
 use App\Services\AuditTrail;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
@@ -103,27 +105,33 @@ class LpjController extends Controller
             'month' => ['nullable', 'required_if:lpj_type,monthly', 'date_format:Y-m'],
         ]);
         [$start, $end] = $this->periodRange($validated['lpj_type'], $validated);
-        $preview = $this->expensePreview($start, $end);
+        $lpj = DB::transaction(function () use ($validated, $start, $end, $request): Lpj {
+            $preview = $this->expensePreview($start, $end, lockForUpdate: true);
 
-        if ($preview['expenses']->isEmpty()) {
-            throw ValidationException::withMessages([
-                'lpj_type' => 'Tidak ada pengeluaran disetujui pada periode ini untuk dibuat menjadi LPJ.',
-            ]);
-        }
+            if ($preview['expenses']->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'lpj_type' => 'Tidak ada pengeluaran disetujui pada periode ini untuk dibuat menjadi LPJ.',
+                ]);
+            }
 
-        $existing = Lpj::query()
-            ->where('lpj_type', $validated['lpj_type'])
-            ->whereDate('period_start', $start->toDateString())
-            ->whereDate('period_end', $end->toDateString())
-            ->whereIn('status', [Lpj::STATUS_DRAFT, Lpj::STATUS_PENDING, Lpj::STATUS_APPROVED])
-            ->exists();
-        if ($existing) {
-            throw ValidationException::withMessages([
-                'lpj_type' => 'LPJ untuk periode dan jenis ini sudah ada.',
-            ]);
-        }
+            $existing = Lpj::query()
+                ->where('lpj_type', $validated['lpj_type'])
+                ->whereDate('period_start', $start->toDateString())
+                ->whereDate('period_end', $end->toDateString())
+                ->whereIn('status', [
+                    Lpj::STATUS_DRAFT,
+                    Lpj::STATUS_PENDING,
+                    Lpj::STATUS_APPROVED,
+                    Lpj::STATUS_CORRECTION_REQUIRED,
+                ])
+                ->lockForUpdate()
+                ->exists();
+            if ($existing) {
+                throw ValidationException::withMessages([
+                    'lpj_type' => 'LPJ untuk periode dan jenis ini sudah ada.',
+                ]);
+            }
 
-        $lpj = DB::transaction(function () use ($validated, $start, $end, $preview, $request): Lpj {
             $lpj = Lpj::query()->create([
                 'lpj_number' => 'PENDING',
                 'lpj_type' => $validated['lpj_type'],
@@ -203,27 +211,32 @@ class LpjController extends Controller
             ],
         ]);
 
-        if ($lpj->status !== Lpj::STATUS_PENDING) {
-            abort(409, 'LPJ ini sudah ditinjau atau tidak menunggu persetujuan Direktur.');
-        }
+        $lpj = DB::transaction(function () use ($request, $lpj, $validated): Lpj {
+            $lockedLpj = Lpj::query()->lockForUpdate()->findOrFail($lpj->id);
+            if ($lockedLpj->status !== Lpj::STATUS_PENDING) {
+                abort(409, 'LPJ ini sudah ditinjau atau tidak menunggu persetujuan Direktur.');
+            }
 
-        $lpj->update([
-            'status' => $validated['status'],
-            'director_reviewer_id' => $request->user()->id,
-            'director_reviewed_at' => now(),
-            'review_note' => $validated['review_note'] ?? null,
-        ]);
+            $lockedLpj->update([
+                'status' => $validated['status'],
+                'director_reviewer_id' => $request->user()->id,
+                'director_reviewed_at' => now(),
+                'review_note' => $validated['review_note'] ?? null,
+            ]);
 
-        $this->auditTrail->record(
-            $request->user(),
-            'lpj.reviewed',
-            $lpj,
-            'LPJ ditinjau Direktur',
-            [
-                'status' => ['old' => Lpj::STATUS_PENDING, 'new' => $lpj->status],
-                'review_note' => ['old' => null, 'new' => $lpj->review_note],
-            ],
-        );
+            $this->auditTrail->record(
+                $request->user(),
+                'lpj.reviewed',
+                $lockedLpj,
+                'LPJ ditinjau Direktur',
+                [
+                    'status' => ['old' => Lpj::STATUS_PENDING, 'new' => $lockedLpj->status],
+                    'review_note' => ['old' => null, 'new' => $lockedLpj->review_note],
+                ],
+            );
+
+            return $lockedLpj;
+        });
 
         $lpj->creator()->first()?->notify(SubmissionNotification::lpjReviewed($lpj));
 
@@ -231,7 +244,78 @@ class LpjController extends Controller
             ->with('success', 'Keputusan LPJ berhasil disimpan.');
     }
 
-    public function pdf(Request $request, Lpj $lpj): View
+    public function resubmit(Request $request, Lpj $lpj): RedirectResponse
+    {
+        abort_unless($request->user()->role === 'finance', 403);
+        $validated = $request->validate([
+            'correction_response' => ['required', 'string', 'min:10', 'max:1000'],
+        ]);
+
+        $lpj = DB::transaction(function () use ($request, $lpj, $validated): Lpj {
+            $preview = $this->expensePreview(
+                CarbonImmutable::parse($lpj->period_start->toDateString()),
+                CarbonImmutable::parse($lpj->period_end->toDateString())->endOfDay(),
+                lockForUpdate: true,
+            );
+
+            $lockedLpj = Lpj::query()->lockForUpdate()->findOrFail($lpj->id);
+            if ($lockedLpj->status !== Lpj::STATUS_CORRECTION_REQUIRED) {
+                abort(409, 'LPJ ini tidak sedang menunggu perbaikan.');
+            }
+
+            if ($preview['expenses']->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'lpj_type' => 'Tidak ada pengeluaran disetujui pada periode ini untuk diajukan ulang.',
+                ]);
+            }
+
+            $oldTotal = $lockedLpj->total_expense;
+            $oldExpenseCount = $lockedLpj->expenses()->count();
+            $oldReviewNote = $lockedLpj->review_note;
+            $oldCorrectionResponse = $lockedLpj->correction_response;
+            $lockedLpj->expenses()->sync(
+                $preview['expenses']->mapWithKeys(fn (Expense $expense): array => [
+                    $expense->id => ['expense_amount' => (int) $expense->amount],
+                ])->all(),
+            );
+
+            $lockedLpj->update([
+                'total_expense' => $preview['total'],
+                'status' => Lpj::STATUS_PENDING,
+                'submitted_at' => now(),
+                'director_reviewer_id' => null,
+                'director_reviewed_at' => null,
+                'correction_response' => trim($validated['correction_response']),
+            ]);
+
+            $this->auditTrail->record(
+                $request->user(),
+                'lpj.resubmitted',
+                $lockedLpj,
+                'LPJ diajukan ulang setelah perbaikan',
+                [
+                    'status' => ['old' => Lpj::STATUS_CORRECTION_REQUIRED, 'new' => Lpj::STATUS_PENDING],
+                    'expense_count' => ['old' => $oldExpenseCount, 'new' => $preview['expenses']->count()],
+                    'total_expense' => ['old' => $oldTotal, 'new' => $preview['total']],
+                    'review_note' => ['old' => $oldReviewNote, 'new' => $lockedLpj->review_note],
+                    'correction_response' => [
+                        'old' => $oldCorrectionResponse,
+                        'new' => $lockedLpj->correction_response,
+                    ],
+                ],
+            );
+
+            return $lockedLpj;
+        });
+
+        $ownerUsers = User::query()->where('role', 'owner')->where('is_active', true)->get();
+        Notification::send($ownerUsers, SubmissionNotification::lpjSubmitted($lpj));
+
+        return redirect()->route('lpjs.show', $lpj)
+            ->with('success', 'LPJ berhasil diajukan ulang dan menunggu pemeriksaan Direktur.');
+    }
+
+    public function pdf(Request $request, Lpj $lpj): Response
     {
         abort_unless(in_array($request->user()->role, ['finance', 'owner'], true), 403);
         $lpj->load(['creator', 'directorReviewer', 'expenses.category', 'expenses.submitter', 'expenses.payer']);
@@ -244,26 +328,38 @@ class LpjController extends Controller
             ])
             ->values();
 
-        return view('lpjs.pdf', [
+        return Pdf::loadView('lpjs.pdf', [
             'lpj' => $lpj,
             'groups' => $groups,
-        ]);
+        ])
+            ->setPaper('a4', 'portrait')
+            ->download(str_replace('/', '-', $lpj->lpj_number).'.pdf');
     }
 
     private function periodRange(string $type, array $validated): array
     {
         if ($type === Lpj::TYPE_DAILY) {
             $date = CarbonImmutable::parse($validated['date'] ?? today()->toDateString())->startOfDay();
+            if ($date->greaterThan(today())) {
+                throw ValidationException::withMessages([
+                    'date' => 'Tanggal LPJ tidak boleh berada di masa depan.',
+                ]);
+            }
 
             return [$date, $date->endOfDay()];
         }
 
         $month = CarbonImmutable::parse(($validated['month'] ?? now()->format('Y-m')).'-01')->startOfMonth();
+        if ($month->greaterThan(now()->startOfMonth())) {
+            throw ValidationException::withMessages([
+                'month' => 'Bulan LPJ tidak boleh berada di masa depan.',
+            ]);
+        }
 
         return [$month, $month->endOfMonth()];
     }
 
-    private function expensePreview(CarbonImmutable $start, CarbonImmutable $end): array
+    private function expensePreview(CarbonImmutable $start, CarbonImmutable $end, bool $lockForUpdate = false): array
     {
         $expenses = Expense::query()
             ->with(['category', 'submitter', 'payer', 'photoEvidences.lastUploader'])
@@ -272,6 +368,7 @@ class LpjController extends Controller
             ->whereDate('expense_date', '<=', $end->toDateString())
             ->latest('expense_date')
             ->latest('id')
+            ->when($lockForUpdate, fn (Builder $query) => $query->lockForUpdate())
             ->get();
 
         $groups = $expenses

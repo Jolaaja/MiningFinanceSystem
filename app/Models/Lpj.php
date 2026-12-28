@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
     'director_reviewer_id',
     'director_reviewed_at',
     'review_note',
+    'correction_response',
     'pdf_path',
 ])]
 class Lpj extends Model

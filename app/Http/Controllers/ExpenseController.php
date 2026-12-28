@@ -153,15 +153,15 @@ class ExpenseController extends Controller
             'filters' => $filters,
             'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
             'shortcutCounts' => [
-                'all' => Expense::query()->count(),
-                'pending' => Expense::query()->where('status', Expense::STATUS_PENDING)->count(),
-                'approved' => Expense::query()->where('status', Expense::STATUS_APPROVED)->count(),
-                'rejected' => Expense::query()->where('status', Expense::STATUS_REJECTED)->count(),
-                'unpaid' => Expense::query()
+                'all' => (clone $visibleExpenseQuery)->count(),
+                'pending' => (clone $visibleExpenseQuery)->where('status', Expense::STATUS_PENDING)->count(),
+                'approved' => (clone $visibleExpenseQuery)->where('status', Expense::STATUS_APPROVED)->count(),
+                'rejected' => (clone $visibleExpenseQuery)->where('status', Expense::STATUS_REJECTED)->count(),
+                'unpaid' => (clone $visibleExpenseQuery)
                     ->where('status', Expense::STATUS_APPROVED)
                     ->whereNull('paid_date')
                     ->count(),
-                'paid' => Expense::query()
+                'paid' => (clone $visibleExpenseQuery)
                     ->where('status', Expense::STATUS_APPROVED)
                     ->whereNotNull('paid_date')
                     ->count(),

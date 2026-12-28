@@ -672,7 +672,9 @@ class DeliveryOrderWorkflowTest extends TestCase
             ->assertSeeText('300.000')
             ->assertSeeText('200.000')
             ->assertSeeText('150.000')
-            ->assertDontSeeText('700.000')
+            ->assertViewHas('approvedRevenueTotal', 300000)
+            ->assertViewHas('cashIncomingTotal', 200000)
+            ->assertViewHas('approvedTotal', 150000)
             ->assertDontSeeText('Pelanggan Luar Pekan');
     }
 }
