@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
     'payment_evidence_path',
     'paid_by',
     'payment_method',
+    'planned_payment_method',
     'resubmitted_from_id',
 ])]
 class Expense extends Model
@@ -93,7 +94,17 @@ class Expense extends Model
 
     public function paymentMethodLabel(): string
     {
-        return match ($this->payment_method) {
+        return $this->formatPaymentMethodLabel($this->payment_method);
+    }
+
+    public function plannedPaymentMethodLabel(): string
+    {
+        return $this->formatPaymentMethodLabel($this->planned_payment_method);
+    }
+
+    private function formatPaymentMethodLabel(?string $method): string
+    {
+        return match ($method) {
             self::PAYMENT_METHOD_TRANSFER => 'Transfer',
             self::PAYMENT_METHOD_CASH => 'Tunai',
             default => 'Belum dicatat',

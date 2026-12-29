@@ -44,6 +44,24 @@
             </table>
         </div>
 
+        <h3>Rincian Transaksi</h3>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>No.</th><th>Tanggal</th><th>Nomor pengeluaran</th><th>Kategori &amp; keterangan</th><th>Nominal</th></tr></thead>
+                <tbody>
+                    @foreach ($lpj->expenses as $index => $expense)
+                        <tr>
+                            <td>{{ $index + 1 }}</td>
+                            <td>{{ $expense->expense_date->translatedFormat('d M Y') }}</td>
+                            <td>{{ $expense->expenseNumber() }}</td>
+                            <td>{{ $expense->category->name }}<small>{{ $expense->description }}</small></td>
+                            <td>Rp {{ number_format($expense->pivot->expense_amount, 0, ',', '.') }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+
         <section class="lpj-evidence-section">
             <div class="panel-heading">
                 <div><h3>Lampiran Bukti Pengeluaran</h3><p class="muted">Bukti otomatis dari detail pengeluaran pada periode LPJ.</p></div>
@@ -51,10 +69,10 @@
             </div>
             @foreach ($lpj->expenses as $expense)
                 @if ($expense->evidence_path)
-                    <a class="text-link" href="{{ route('expenses.evidence', $expense) }}" target="_blank" rel="noopener">{{ $expense->expenseNumber() }} · Bukti pengeluaran</a>
+                    <a class="text-link" href="{{ route('expenses.evidence', $expense) }}" data-evidence-preview data-evidence-label="bukti pengeluaran">{{ $expense->expenseNumber() }} · Bukti pengeluaran</a>
                 @endif
                 @if ($expense->payment_evidence_path)
-                    <a class="text-link" href="{{ route('expenses.payment-evidence', $expense) }}" target="_blank" rel="noopener">{{ $expense->expenseNumber() }} · Bukti pembayaran</a>
+                    <a class="text-link" href="{{ route('expenses.payment-evidence', $expense) }}" data-evidence-preview data-evidence-label="bukti pembayaran">{{ $expense->expenseNumber() }} · Bukti pembayaran</a>
                 @endif
             @endforeach
         </section>
@@ -89,6 +107,18 @@
                         <button class="button button-secondary" name="status" value="correction_required" type="submit">Minta Perbaikan</button>
                         <button class="button button-primary" name="status" value="approved" type="submit">Setujui LPJ</button>
                     </div>
+                </form>
+            </section>
+        @endif
+
+        @if (auth()->user()->role === 'finance' && $lpj->status === 'draft')
+            <section class="panel lpj-review-panel">
+                <div class="panel-heading">
+                    <div><h3>Draft siap diajukan</h3><p class="muted">Pastikan rincian dan PDF sudah sesuai sebelum mengirim ke Direktur.</p></div>
+                </div>
+                <form method="POST" action="{{ route('lpjs.submit', $lpj) }}">
+                    @csrf
+                    <button class="button button-primary" type="submit">Ajukan LPJ</button>
                 </form>
             </section>
         @endif

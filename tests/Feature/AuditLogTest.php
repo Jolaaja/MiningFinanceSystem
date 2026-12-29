@@ -180,6 +180,7 @@ class AuditLogTest extends TestCase
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 275000,
+                'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
                 'expense_date' => today()->toDateString(),
                 'description' => 'Pembelian solar',
                 'evidence' => UploadedFile::fake()->image('nota.png'),

@@ -25,6 +25,7 @@ class ExpenseFactory extends Factory
             'equipment_id' => Equipment::factory(),
             'user_id' => User::factory(),
             'amount' => fake()->numberBetween(10000, 5000000),
+            'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
             'expense_date' => fake()->date(),
             'description' => fake()->sentence(),
             'status' => Expense::STATUS_PENDING,

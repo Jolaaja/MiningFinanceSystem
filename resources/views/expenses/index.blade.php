@@ -184,6 +184,9 @@
                             <td class="amount"><span class="mobile-table-label" aria-hidden="true">Jumlah</span>Rp {{ number_format($expense->amount, 0, ',', '.') }}</td>
                             <td><span class="mobile-table-label" aria-hidden="true">Persetujuan</span><span class="badge badge-{{ $expense->status }}">{{ $statuses[$expense->status] }}</span>@if ($expense->review_note)<small class="review-note">{{ $expense->review_note }}</small>@endif</td>
                             <td><span class="mobile-table-label" aria-hidden="true">Pembayaran</span>
+                                @if ($expense->planned_payment_method)
+                                    <small>Rencana: {{ $expense->plannedPaymentMethodLabel() }}</small>
+                                @endif
                                 @if ($expense->status === 'approved')
                                     @if ($expense->paid_date)
                                         <span class="badge badge-approved">Sudah dibayar</span>

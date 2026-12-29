@@ -104,6 +104,26 @@
         <p class="form-hint">Periode yang dipilih: {{ \Carbon\Carbon::parse($startDate)->translatedFormat('d M Y') }} – {{ \Carbon\Carbon::parse($endDate)->translatedFormat('d M Y') }}.</p>
     </section>
 
+    @can('review-finance')
+        <section class="panel report-filter">
+            <div class="panel-heading">
+                <div>
+                    <h3>Saldo awal sebelum sistem digunakan</h3>
+                    <p class="muted">Isi saldo kas dan bank pada tanggal mulai. Laporan berikutnya menghitung saldo awal dari nilai ini dan mutasi setelahnya.</p>
+                </div>
+            </div>
+            <form method="POST" action="{{ route('reports.opening-balance.update') }}" class="filter-row">
+                @csrf
+                @method('PUT')
+                <label for="opening_balance">Saldo awal (Rp)</label>
+                <input id="opening_balance" name="opening_balance" type="number" min="0" step="1" value="{{ old('opening_balance', $financialSetting?->opening_balance) }}" required>
+                <label for="effective_date">Tanggal mulai berlaku</label>
+                <input id="effective_date" name="effective_date" type="date" value="{{ old('effective_date', $financialSetting?->effective_date?->format('Y-m-d')) }}" required>
+                <button class="button button-secondary button-small" type="submit">Simpan saldo awal</button>
+            </form>
+        </section>
+    @endcan
+
     <section class="stat-grid report-stats" id="report-summary">
         <article class="stat-card">
             <div class="stat-icon icon-blue">↙</div>

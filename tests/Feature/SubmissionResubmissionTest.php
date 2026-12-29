@@ -45,6 +45,7 @@ class SubmissionResubmissionTest extends TestCase
             'expense_category_id' => $category->id,
             'equipment_id' => $equipment->id,
             'amount' => 275000,
+            'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
             'expense_date' => today()->toDateString(),
             'description' => 'Pembelian dengan rincian lengkap',
             'evidence_missing_reason' => 'Nota tidak tersedia di lokasi.',
@@ -54,6 +55,7 @@ class SubmissionResubmissionTest extends TestCase
             'expense_category_id' => $category->id,
             'equipment_id' => $equipment->id,
             'amount' => 275000,
+            'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
             'expense_date' => today()->toDateString(),
             'description' => 'Pembelian dengan rincian lengkap',
             'evidence' => UploadedFile::fake()->image('nota-baru.png'),
@@ -64,6 +66,7 @@ class SubmissionResubmissionTest extends TestCase
         $this->assertSame('Mohon jelaskan rincian pembelian.', $expense->fresh()->review_note);
         $this->assertSame(Expense::STATUS_PENDING, $newExpense->status);
         $this->assertSame('Pembelian dengan rincian lengkap', $newExpense->description);
+        $this->assertSame(Expense::PAYMENT_METHOD_TRANSFER, $newExpense->planned_payment_method);
         $this->assertTrue(Storage::disk('local')->exists($newExpense->evidence_path));
         $this->assertNull($newExpense->reviewed_by);
         $this->assertSame(1, $finance->notifications()->count());
@@ -105,6 +108,7 @@ class SubmissionResubmissionTest extends TestCase
             ->post(route('expenses.resubmit.store', $expense), [
                 'expense_category_id' => $category->id,
                 'amount' => 275000,
+                'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
                 'expense_date' => today()->toDateString(),
                 'description' => 'Pengajuan dengan bukti sebelumnya',
                 'evidence_missing_reason' => 'Bukti sebelumnya sudah ada.',
@@ -113,6 +117,7 @@ class SubmissionResubmissionTest extends TestCase
         $this->post(route('expenses.resubmit.store', $expense), [
             'expense_category_id' => $category->id,
             'amount' => 275000,
+            'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
             'expense_date' => today()->toDateString(),
             'description' => 'Pengajuan dengan foto bukti baru',
             'evidence' => UploadedFile::fake()->image('receipt-updated.jpg'),

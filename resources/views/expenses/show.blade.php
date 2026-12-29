@@ -36,6 +36,7 @@
         <dl class="detail-grid">
             <div><dt>Kategori</dt><dd>{{ $expense->category->name }}</dd></div>
             <div><dt>Keterangan</dt><dd>{{ $expense->description }}</dd></div>
+            <div><dt>Metode pembayaran rencana</dt><dd>{{ $expense->plannedPaymentMethodLabel() }}</dd></div>
             <div><dt>Unit terkait</dt><dd>{{ $expense->equipment?->name ?? 'Pengeluaran umum' }}</dd></div>
             <div><dt>Disetujui/ditolak oleh</dt><dd>{{ $expense->reviewer?->name ?? 'Belum ditinjau' }}</dd></div>
             <div><dt>Waktu peninjauan</dt><dd>{{ $expense->reviewed_at?->translatedFormat('d F Y, H:i') ?? 'Belum ditinjau' }}</dd></div>

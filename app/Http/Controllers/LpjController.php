@@ -138,9 +138,8 @@ class LpjController extends Controller
                 'period_start' => $start->toDateString(),
                 'period_end' => $end->toDateString(),
                 'total_expense' => $preview['total'],
-                'status' => Lpj::STATUS_PENDING,
+                'status' => Lpj::STATUS_DRAFT,
                 'created_by' => $request->user()->id,
-                'submitted_at' => now(),
             ]);
 
             $lpj->lpj_number = $this->lpjNumber($lpj);
@@ -153,9 +152,9 @@ class LpjController extends Controller
 
             $this->auditTrail->record(
                 $request->user(),
-                'lpj.submitted',
+                'lpj.drafted',
                 $lpj,
-                'LPJ diajukan untuk persetujuan Direktur',
+                'Draft LPJ disimpan',
                 [
                     'lpj_number' => ['old' => null, 'new' => $lpj->lpj_number],
                     'lpj_type' => ['old' => null, 'new' => $lpj->lpj_type],
@@ -163,10 +162,48 @@ class LpjController extends Controller
                     'period_end' => ['old' => null, 'new' => $lpj->period_end->toDateString()],
                     'expense_count' => ['old' => null, 'new' => $preview['expenses']->count()],
                     'total_expense' => ['old' => null, 'new' => $preview['total']],
+                    'status' => ['old' => null, 'new' => Lpj::STATUS_DRAFT],
                 ],
             );
 
             return $lpj;
+        });
+
+        return redirect()->route('lpjs.show', $lpj)
+            ->with('success', 'Draft LPJ tersimpan. Periksa rincian dan PDF sebelum mengajukan.');
+    }
+
+    public function submit(Request $request, Lpj $lpj): RedirectResponse
+    {
+        abort_unless($request->user()->role === 'finance', 403);
+
+        $lpj = DB::transaction(function () use ($request, $lpj): Lpj {
+            $lockedLpj = Lpj::query()->lockForUpdate()->findOrFail($lpj->id);
+            if ($lockedLpj->status !== Lpj::STATUS_DRAFT) {
+                abort(409, 'Hanya draft LPJ yang dapat diajukan.');
+            }
+
+            if (! $lockedLpj->expenses()->exists()) {
+                abort(409, 'Draft LPJ tidak memiliki rincian pengeluaran.');
+            }
+
+            $lockedLpj->update([
+                'status' => Lpj::STATUS_PENDING,
+                'submitted_at' => now(),
+            ]);
+
+            $this->auditTrail->record(
+                $request->user(),
+                'lpj.submitted',
+                $lockedLpj,
+                'LPJ diajukan untuk persetujuan Direktur',
+                [
+                    'status' => ['old' => Lpj::STATUS_DRAFT, 'new' => Lpj::STATUS_PENDING],
+                    'submitted_at' => ['old' => null, 'new' => $lockedLpj->submitted_at->toIso8601String()],
+                ],
+            );
+
+            return $lockedLpj;
         });
 
         $ownerUsers = User::query()->where('role', 'owner')->where('is_active', true)->get();

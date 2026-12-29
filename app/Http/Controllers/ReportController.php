@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Delivery;
 use App\Models\DeliveryOrderPayment;
 use App\Models\Expense;
+use App\Models\FinancialSetting;
 use App\Models\FundRequest;
 use App\Models\OtherIncome;
 use App\Models\Payroll;
@@ -12,6 +13,7 @@ use App\Models\PayrollItem;
 use App\Models\User;
 use App\Models\VehicleRate;
 use App\Models\VehicleVisit;
+use App\Services\AuditTrail;
 use App\Services\LedgerEntryService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -145,6 +147,7 @@ class ReportController extends Controller
 
         return view('reports.index', [
             'section' => $section,
+            'financialSetting' => FinancialSetting::query()->first(),
             'month' => $month,
             'period' => $period,
             'weekStart' => $weekStart,
@@ -231,6 +234,45 @@ class ReportController extends Controller
                 ->orderBy('expense_date')
                 ->get(),
         ]);
+    }
+
+    public function updateOpeningBalance(Request $request, AuditTrail $auditTrail): RedirectResponse
+    {
+        $validated = $request->validate([
+            'opening_balance' => ['required', 'integer', 'min:0', 'max:999999999999999'],
+            'effective_date' => ['required', 'date_format:Y-m-d'],
+        ]);
+        /** @var User $user */
+        $user = $request->user();
+        $setting = FinancialSetting::query()->firstOrNew(['id' => 1]);
+        $previousValues = [
+            'opening_balance' => $setting->exists ? (int) $setting->opening_balance : null,
+            'effective_date' => $setting->exists ? $setting->effective_date?->toDateString() : null,
+        ];
+        $setting->fill([
+            'opening_balance' => (int) $validated['opening_balance'],
+            'effective_date' => $validated['effective_date'],
+        ]);
+        $setting->save();
+
+        $auditTrail->record(
+            $user,
+            'financial_setting.opening_balance_updated',
+            $setting,
+            'Saldo awal keuangan diperbarui.',
+            [
+                'opening_balance' => [
+                    'from' => $previousValues['opening_balance'],
+                    'to' => (int) $setting->opening_balance,
+                ],
+                'effective_date' => [
+                    'from' => $previousValues['effective_date'],
+                    'to' => $setting->effective_date?->toDateString(),
+                ],
+            ],
+        );
+
+        return back()->with('success', 'Saldo awal berhasil disimpan.');
     }
 
     public function pdfPreview(Request $request): View
@@ -637,22 +679,11 @@ class ReportController extends Controller
 
             $amount = 0;
             foreach ($typeVisits as $visit) {
-                $rate = VehicleRate::query()
-                    ->where('customer_name', '*')
-                    ->where('vehicle_type', $visit->vehicle_type)
-                    ->whereDate('effective_from', '<=', $visit->arrived_at->toDateString())
-                    ->latest('effective_from')
-                    ->latest('id')
-                    ->first();
-                if ($rate === null) {
-                    $rate = VehicleRate::query()
-                        ->where('customer_name', $visit->customer_name)
-                        ->where('vehicle_type', $visit->vehicle_type)
-                        ->whereDate('effective_from', '<=', $visit->arrived_at->toDateString())
-                        ->latest('effective_from')
-                        ->latest('id')
-                        ->first();
-                }
+                $rate = VehicleRate::effectiveForCustomerOn(
+                    $visit->customer_name,
+                    $visit->vehicle_type,
+                    $visit->arrived_at->toDateString(),
+                );
                 $amount += (int) ($rate?->rate ?? 0);
             }
 

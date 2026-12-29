@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CustomerInvoicePayment;
 use App\Models\DeliveryOrderPayment;
 use App\Models\Expense;
+use App\Models\FinancialSetting;
 use App\Models\FundRequest;
 use App\Models\LedgerReconciliation;
 use App\Models\OtherIncome;
@@ -137,7 +138,7 @@ class LedgerEntryService
                     $expense->paid_date,
                     'outgoing',
                     (int) $expense->amount,
-                    null,
+                    $expense->payment_method,
                     'Pembayaran pengeluaran '.$expense->category->name,
                     $expense->submitter->name,
                     $expense->payment_evidence_path,
@@ -196,6 +197,25 @@ class LedgerEntryService
     }
 
     public function openingBalance(CarbonImmutable $start): int
+    {
+        $setting = FinancialSetting::query()->first();
+
+        if ($setting === null) {
+            return $this->historicalOpeningBalance($start);
+        }
+
+        $effectiveDate = CarbonImmutable::parse($setting->effective_date)->startOfDay();
+
+        if ($start->startOfDay()->lessThan($effectiveDate)) {
+            return $this->historicalOpeningBalance($start);
+        }
+
+        return (int) $setting->opening_balance
+            + $this->historicalOpeningBalance($start)
+            - $this->historicalOpeningBalance($effectiveDate);
+    }
+
+    private function historicalOpeningBalance(CarbonImmutable $start): int
     {
         $incoming = DeliveryOrderPayment::query()->where('payment_date', '<', $start->toDateString())->sum('amount')
             + CustomerInvoicePayment::query()->where('payment_date', '<', $start->toDateString())->sum('amount')

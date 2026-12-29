@@ -127,7 +127,7 @@
                                         @endif
                                         <small>Dicatat {{ $payment->recorder?->name ?? 'akun yang sudah tidak aktif' }}</small>
                                         @if ($payment->payment_evidence_path)
-                                            <a href="{{ route('delivery-order-payments.evidence', $payment) }}" target="_blank" rel="noopener">Lihat bukti pembayaran</a>
+                                            <a href="{{ route('delivery-order-payments.evidence', $payment) }}" data-evidence-preview data-evidence-label="bukti pembayaran pelanggan">Lihat bukti pembayaran</a>
                                         @else
                                             <small class="evidence-note">Bukti pembayaran belum tersimpan</small>
                                         @endif
@@ -231,7 +231,7 @@
                                         <td>{{ $payment->paymentMethodLabel() }}<small>{{ $payment->payment_reference ?: '—' }}</small></td>
                                         <td>
                                             <small>{{ $payment->recorder?->name ?? 'Pencatat tidak tersedia' }}</small>
-                                            <a href="{{ route('customer-invoices.payments.evidence', [$invoice, $payment]) }}" target="_blank" rel="noopener">Lihat bukti pembayaran</a>
+                                            <a href="{{ route('customer-invoices.payments.evidence', [$invoice, $payment]) }}" data-evidence-preview data-evidence-label="bukti pembayaran invoice">Lihat bukti pembayaran</a>
                                         </td>
                                         <td class="amount">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
                                     </tr>

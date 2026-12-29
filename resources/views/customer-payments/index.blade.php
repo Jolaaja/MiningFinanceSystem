@@ -68,13 +68,18 @@
     </section>
 
     <section class="panel">
-        @if ($payments->isEmpty())
+        @if ($payments->isEmpty() && $orderPayments->isEmpty())
             <div class="empty-state">
                 <strong>Belum ada pembayaran</strong>
-                <p>Pembayaran yang dicatat pada invoice manual atau DT/CD akan tampil di sini.</p>
+                <p>Pembayaran invoice manual dan penerimaan pesanan akan tampil di sini.</p>
                 <a class="button button-primary" href="{{ route('customer-payments.create') }}">Catat pembayaran pertama</a>
             </div>
-        @else
+        @endif
+
+        @if ($payments->isNotEmpty())
+            <div class="panel-heading">
+                <div><h3>Pembayaran invoice manual</h3><p class="muted">Pembayaran yang dicatat langsung pada invoice non-pesanan.</p></div>
+            </div>
             <div class="table-wrap mobile-card-table-wrap">
                 <table class="mobile-card-table payment-list-table">
                     <thead>
@@ -104,6 +109,47 @@
                 </table>
             </div>
             <div class="pagination-wrap">{{ $payments->links() }}</div>
+        @endif
+
+        @if ($orderPayments->isNotEmpty())
+            <div class="panel-heading">
+                <div><h3>Penerimaan dari pesanan</h3><p class="muted">Pembayaran pesanan tetap dicatat di pesanan, termasuk alokasinya ke invoice.</p></div>
+            </div>
+            <div class="table-wrap mobile-card-table-wrap">
+                <table class="mobile-card-table payment-list-table">
+                    <thead>
+                        <tr>
+                            <th>Nomor transaksi</th>
+                            <th>Pesanan / invoice</th>
+                            <th>Pelanggan</th>
+                            <th>Tanggal</th>
+                            <th>Metode</th>
+                            <th>Jumlah</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($orderPayments as $payment)
+                            <tr>
+                                <td class="mobile-card-wide"><span class="mobile-table-label">Nomor transaksi</span><strong>PS-{{ str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT) }}</strong></td>
+                                <td>
+                                    <span class="mobile-table-label">Pesanan / invoice</span>
+                                    <a class="text-link" href="{{ route('delivery-orders.show', $payment->order) }}">{{ $payment->order->orderNumber() }}</a>
+                                    @foreach ($payment->invoiceAllocations as $allocation)
+                                        <small>{{ $allocation->invoice->invoiceNumber() }} · Rp {{ number_format($allocation->amount, 0, ',', '.') }}</small>
+                                    @endforeach
+                                </td>
+                                <td><span class="mobile-table-label">Pelanggan</span>{{ $payment->order->customer_name }}</td>
+                                <td><span class="mobile-table-label">Tanggal</span>{{ $payment->payment_date->translatedFormat('d M Y') }}</td>
+                                <td><span class="mobile-table-label">Metode</span>{{ $payment->paymentMethodLabel() }}</td>
+                                <td class="amount"><span class="mobile-table-label">Jumlah</span>Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                                <td class="mobile-card-actions"><a class="button button-secondary button-small table-actions" href="{{ route('delivery-orders.show', $payment->order) }}">Detail</a></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <div class="pagination-wrap">{{ $orderPayments->links() }}</div>
         @endif
     </section>
 @endsection

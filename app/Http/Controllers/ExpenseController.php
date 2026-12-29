@@ -200,7 +200,7 @@ class ExpenseController extends Controller
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
         ]);
         $search = trim($filters['q'] ?? '');
-        $expenses = Expense::query()
+        $historyQuery = Expense::query()
             ->with(['category', 'equipment', 'submitter', 'reviewer', 'payer'])
             ->when(! $user->canViewAllExpenses(), fn (Builder $query) => $query->where('user_id', $user->id))
             ->when(
@@ -218,15 +218,14 @@ class ExpenseController extends Controller
                         ->orWhereHas('category', fn (Builder $categoryQuery) => $categoryQuery->where('name', 'like', $pattern))
                         ->orWhereHas('submitter', fn (Builder $submitterQuery) => $submitterQuery->where('name', 'like', $pattern));
                 });
-            })
+            });
+        $expenses = (clone $historyQuery)
             ->latest('expense_date')
             ->latest('id')
             ->paginate(15)
             ->withQueryString();
 
-        $visibleQuery = Expense::query()
-            ->when(! $user->canViewAllExpenses(), fn (Builder $query) => $query->where('user_id', $user->id));
-        $paidExpenses = (clone $visibleQuery)
+        $paidExpenses = (clone $historyQuery)
             ->where('status', Expense::STATUS_APPROVED)
             ->whereNotNull('paid_date');
 
@@ -337,6 +336,10 @@ class ExpenseController extends Controller
                     }
                 }),
             ],
+            'planned_payment_method' => [
+                'required',
+                Rule::in([Expense::PAYMENT_METHOD_TRANSFER, Expense::PAYMENT_METHOD_CASH]),
+            ],
             'amount' => ['required', 'integer', 'min:1', 'max:999999999999'],
             'expense_date' => $isFieldManager
                 ? ['prohibited']
@@ -391,6 +394,7 @@ class ExpenseController extends Controller
                         'expense_category_id' => $expense->expense_category_id,
                         'equipment_id' => $expense->equipment_id,
                         'amount' => $expense->amount,
+                        'planned_payment_method' => $expense->planned_payment_method,
                         'expense_date' => $expense->expense_date->toDateString(),
                         'description' => $expense->description,
                         'evidence_path' => $expense->evidence_path,
@@ -415,6 +419,10 @@ class ExpenseController extends Controller
                             'expense_category_id' => ['old' => $previousValues['expense_category_id'], 'new' => $expense->expense_category_id],
                             'equipment_id' => ['old' => $previousValues['equipment_id'], 'new' => $expense->equipment_id],
                             'amount' => ['old' => $previousValues['amount'], 'new' => $expense->amount],
+                            'planned_payment_method' => [
+                                'old' => $previousValues['planned_payment_method'],
+                                'new' => $expense->planned_payment_method,
+                            ],
                             'expense_date' => ['old' => $previousValues['expense_date'], 'new' => $expense->expense_date->toDateString()],
                             'description' => ['old' => $previousValues['description'], 'new' => $expense->description],
                             'evidence_replaced' => $previousValues['evidence_path'] !== $expense->evidence_path,
@@ -455,6 +463,7 @@ class ExpenseController extends Controller
                     [
                         'status' => ['old' => null, 'new' => $expense->status],
                         'amount' => ['old' => null, 'new' => $expense->amount],
+                        'planned_payment_method' => ['old' => null, 'new' => $expense->planned_payment_method],
                         'expense_date' => ['old' => null, 'new' => $expense->expense_date->toDateString()],
                     ],
                 );
@@ -561,7 +570,7 @@ class ExpenseController extends Controller
     {
         $validated = $request->validate([
             'paid_date' => ['required', 'date', 'before_or_equal:today'],
-            'payment_method' => ['nullable', Rule::in([Expense::PAYMENT_METHOD_TRANSFER, Expense::PAYMENT_METHOD_CASH])],
+            'payment_method' => ['required', Rule::in([Expense::PAYMENT_METHOD_TRANSFER, Expense::PAYMENT_METHOD_CASH])],
             'payment_reference' => ['nullable', 'string', 'max:255'],
             'payment_evidence' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
@@ -593,7 +602,7 @@ class ExpenseController extends Controller
 
                 $lockedExpense->update([
                     'paid_date' => $validated['paid_date'],
-                    'payment_method' => $validated['payment_method'] ?? Expense::PAYMENT_METHOD_TRANSFER,
+                    'payment_method' => $validated['payment_method'],
                     'payment_reference' => filled($validated['payment_reference'] ?? null)
                         ? trim($validated['payment_reference'])
                         : null,

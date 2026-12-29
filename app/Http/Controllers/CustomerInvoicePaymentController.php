@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CustomerInvoice;
 use App\Models\CustomerInvoicePayment;
+use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderPayment;
 use App\Models\User;
 use App\Services\AuditTrail;
@@ -32,7 +33,7 @@ class CustomerInvoicePaymentController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $payments = CustomerInvoicePayment::query()
+        $paymentsQuery = CustomerInvoicePayment::query()
             ->with(['invoice', 'recorder'])
             ->when(isset($filters['date_from']), fn (Builder $query) => $query->whereDate('payment_date', '>=', $filters['date_from']))
             ->when(isset($filters['date_to']), fn (Builder $query) => $query->whereDate('payment_date', '<=', $filters['date_to']))
@@ -44,38 +45,99 @@ class CustomerInvoicePaymentController extends Controller
             ->when(isset($filters['q']), function (Builder $query) use ($filters): void {
                 $search = trim($filters['q']);
                 if ($search !== '') {
-                    $query->where(function (Builder $searchQuery) use ($search): void {
+                    $invoiceId = preg_match('/\AINV-(\d+)\z/i', $search, $matches) === 1
+                        ? (int) $matches[1]
+                        : null;
+                    $query->where(function (Builder $searchQuery) use ($search, $invoiceId): void {
                         $pattern = '%'.$search.'%';
                         $searchQuery
                             ->where('payment_reference', 'like', $pattern)
-                            ->orWhereHas('invoice', fn (Builder $invoiceQuery) => $invoiceQuery
-                                ->where('customer_name', 'like', $pattern)
-                                ->orWhereRaw('CAST(id AS CHAR) LIKE ?', [$pattern]));
+                            ->orWhereHas('invoice', function (Builder $invoiceQuery) use ($pattern, $invoiceId): void {
+                                $invoiceQuery
+                                    ->where('customer_name', 'like', $pattern)
+                                    ->orWhereRaw('CAST(id AS CHAR) LIKE ?', [$pattern]);
+
+                                if ($invoiceId !== null) {
+                                    $invoiceQuery->orWhereKey($invoiceId);
+                                }
+                            });
                     });
                 }
             })
             ->latest('payment_date')
-            ->latest('id')
-            ->paginate(15)
+            ->latest('id');
+        $payments = $paymentsQuery
+            ->paginate(15, ['*'], 'manual_page')
+            ->withQueryString();
+
+        $orderPaymentsQuery = DeliveryOrderPayment::query()
+            ->with(['order', 'recorder', 'invoiceAllocations.invoice'])
+            ->when(isset($filters['date_from']), fn (Builder $query) => $query->whereDate('payment_date', '>=', $filters['date_from']))
+            ->when(isset($filters['date_to']), fn (Builder $query) => $query->whereDate('payment_date', '<=', $filters['date_to']))
+            ->when(isset($filters['method']), fn (Builder $query) => $query->where('payment_method', $filters['method']))
+            ->when(isset($filters['customer']), fn (Builder $query) => $query->whereHas(
+                'order',
+                fn (Builder $orderQuery) => $orderQuery->where('customer_name', $filters['customer']),
+            ))
+            ->when(isset($filters['q']), function (Builder $query) use ($filters): void {
+                $search = trim($filters['q']);
+                if ($search !== '') {
+                    $pattern = '%'.$search.'%';
+                    $invoiceId = preg_match('/\AINV-(\d+)\z/i', $search, $matches) === 1
+                        ? (int) $matches[1]
+                        : null;
+
+                    $query->where(function (Builder $searchQuery) use ($pattern, $invoiceId): void {
+                        $searchQuery
+                            ->where('payment_reference', 'like', $pattern)
+                            ->orWhereRaw('CAST(id AS CHAR) LIKE ?', [$pattern])
+                            ->orWhereHas('order', fn (Builder $orderQuery) => $orderQuery
+                                ->where('customer_name', 'like', $pattern)
+                                ->orWhereRaw('CAST(id AS CHAR) LIKE ?', [$pattern]));
+
+                        if ($invoiceId !== null) {
+                            $searchQuery->orWhereHas(
+                                'invoiceAllocations.invoice',
+                                fn (Builder $invoiceQuery) => $invoiceQuery->whereKey($invoiceId),
+                            );
+                        }
+                    });
+                }
+            })
+            ->latest('payment_date')
+            ->latest('id');
+        $orderPayments = $orderPaymentsQuery
+            ->paginate(15, ['*'], 'order_page')
             ->withQueryString();
 
         $customers = CustomerInvoice::query()
             ->whereNotNull('customer_name')
             ->distinct()
             ->orderBy('customer_name')
-            ->pluck('customer_name');
-
-        $allPayments = CustomerInvoicePayment::query()->get();
+            ->pluck('customer_name')
+            ->merge(
+                DeliveryOrder::query()
+                    ->whereNotNull('customer_name')
+                    ->distinct()
+                    ->orderBy('customer_name')
+                    ->pluck('customer_name'),
+            )
+            ->unique()
+            ->sort()
+            ->values();
 
         return view('customer-payments.index', [
             'payments' => $payments,
+            'orderPayments' => $orderPayments,
             'filters' => $filters,
             'customers' => $customers,
             'paymentSummary' => [
-                'count' => $allPayments->count(),
-                'total' => $allPayments->sum('amount'),
-                'transfer' => $allPayments->where('payment_method', DeliveryOrderPayment::METHOD_TRANSFER)->sum('amount'),
-                'cash' => $allPayments->where('payment_method', DeliveryOrderPayment::METHOD_CASH)->sum('amount'),
+                'count' => CustomerInvoicePayment::query()->count() + DeliveryOrderPayment::query()->count(),
+                'total' => CustomerInvoicePayment::query()->sum('amount') + DeliveryOrderPayment::query()->sum('amount'),
+                'transfer' => CustomerInvoicePayment::query()->where('payment_method', DeliveryOrderPayment::METHOD_TRANSFER)->sum('amount')
+                    + DeliveryOrderPayment::query()->where('payment_method', DeliveryOrderPayment::METHOD_TRANSFER)->sum('amount'),
+                'cash' => CustomerInvoicePayment::query()->where('payment_method', DeliveryOrderPayment::METHOD_CASH)->sum('amount')
+                    + DeliveryOrderPayment::query()->where('payment_method', DeliveryOrderPayment::METHOD_CASH)->sum('amount'),
             ],
             'hasFilters' => collect($filters)->contains(fn (mixed $value): bool => $value !== null && $value !== ''),
         ]);
@@ -85,6 +147,7 @@ class CustomerInvoicePaymentController extends Controller
     {
         $selectedInvoiceId = $request->integer('invoice');
         $invoices = CustomerInvoice::query()
+            ->whereNull('delivery_order_id')
             ->withSum('lines', 'amount')
             ->withSum('paymentAllocations', 'amount')
             ->withSum('manualPayments', 'amount')

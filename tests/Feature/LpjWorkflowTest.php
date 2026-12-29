@@ -44,15 +44,53 @@ class LpjWorkflowTest extends TestCase
         $this->post(route('lpjs.store'), [
             'lpj_type' => Lpj::TYPE_DAILY,
             'date' => today()->toDateString(),
-        ])->assertRedirect();
+        ])->assertRedirect(route('lpjs.show', Lpj::query()->sole()));
 
         $lpj = Lpj::query()->sole();
-        $this->assertSame(Lpj::STATUS_PENDING, $lpj->status);
+        $this->assertSame(Lpj::STATUS_DRAFT, $lpj->status);
         $this->assertSame(1500000, $lpj->total_expense);
         $this->assertSame(1, $lpj->expenses()->count());
         $this->assertSame($expense->id, $lpj->expenses()->sole()->id);
         $this->assertStringStartsWith('LPJ/NKM/', $lpj->lpj_number);
+        $this->assertNull($lpj->submitted_at);
+        $this->assertSame(0, $owner->notifications()->count());
+        $this->assertDatabaseHas('audit_logs', [
+            'auditable_type' => Lpj::class,
+            'auditable_id' => $lpj->id,
+            'event' => 'lpj.drafted',
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('lpjs.show', $lpj))
+            ->assertOk()
+            ->assertSeeText($lpj->lpj_number)
+            ->assertSeeText($expense->description)
+            ->assertSeeText('Draft siap diajukan');
+
+        $draftPdfResponse = $this->get(route('lpjs.pdf', $lpj))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $draftPdfResponse->getContent());
+
+        $this->actingAs($owner)
+            ->post(route('lpjs.submit', $lpj))
+            ->assertForbidden();
+
+        $this->actingAs($finance)
+            ->post(route('lpjs.submit', $lpj))
+            ->assertRedirect(route('lpjs.show', $lpj));
+
+        $this->post(route('lpjs.submit', $lpj))->assertStatus(409);
+
+        $lpj->refresh();
+        $this->assertSame(Lpj::STATUS_PENDING, $lpj->status);
+        $this->assertNotNull($lpj->submitted_at);
         $this->assertSame(1, $owner->notifications()->count());
+        $this->assertDatabaseHas('audit_logs', [
+            'auditable_type' => Lpj::class,
+            'auditable_id' => $lpj->id,
+            'event' => 'lpj.submitted',
+        ]);
 
         $this->from(route('lpjs.create', [
             'lpj_type' => Lpj::TYPE_DAILY,
@@ -72,6 +110,8 @@ class LpjWorkflowTest extends TestCase
             ->assertSeeText('2 lampiran')
             ->assertSee(route('expenses.evidence', $expense), false)
             ->assertSee(route('expenses.payment-evidence', $expense), false)
+            ->assertSee('data-evidence-preview', false)
+            ->assertDontSee('target="_blank"', false)
             ->assertSeeText('Persetujuan Direktur');
 
         $pdfResponse = $this->actingAs($finance)
@@ -180,7 +220,10 @@ class LpjWorkflowTest extends TestCase
         ])->assertRedirect();
 
         $lpj = Lpj::query()->sole();
+        $this->assertSame(Lpj::STATUS_DRAFT, $lpj->status);
+        $this->post(route('lpjs.submit', $lpj))->assertRedirect(route('lpjs.show', $lpj));
         $this->assertSame(Lpj::TYPE_MONTHLY, $lpj->lpj_type);
+        $this->assertSame(Lpj::STATUS_PENDING, $lpj->fresh()->status);
         $this->assertSame(200000, $lpj->total_expense);
         $this->assertSame(2, $lpj->expenses()->count());
         $this->assertSame(now()->startOfMonth()->toDateString(), $lpj->period_start->toDateString());
@@ -205,6 +248,7 @@ class LpjWorkflowTest extends TestCase
             ])
             ->assertRedirect();
         $lpj = Lpj::query()->sole();
+        $this->post(route('lpjs.submit', $lpj))->assertRedirect(route('lpjs.show', $lpj));
 
         $this->actingAs($owner)
             ->from(route('lpjs.show', $lpj))

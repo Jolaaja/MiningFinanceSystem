@@ -40,7 +40,7 @@
 
         <div class="field evidence-preview-field">
             <span class="field-label">Bukti pembayaran</span>
-            <a class="button button-secondary" href="{{ route('customer-invoices.payments.evidence', [$payment->invoice, $payment]) }}" target="_blank" rel="noopener">Buka bukti pembayaran</a>
+            <a class="button button-secondary" href="{{ route('customer-invoices.payments.evidence', [$payment->invoice, $payment]) }}" data-evidence-preview data-evidence-label="bukti pembayaran">Buka bukti pembayaran</a>
         </div>
 
         <div class="form-actions">

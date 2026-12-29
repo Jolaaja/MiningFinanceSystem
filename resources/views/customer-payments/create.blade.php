@@ -18,8 +18,8 @@
 
         @if ($invoices->isEmpty())
             <div class="empty-state">
-                <strong>Semua invoice sudah lunas</strong>
-                <p>Tidak ada sisa tagihan yang perlu dicatat.</p>
+                <strong>Tidak ada invoice manual yang belum lunas</strong>
+                <p>Pembayaran invoice berbasis pesanan dicatat melalui detail pesanan.</p>
                 <a class="button button-secondary" href="{{ route('customer-payments.index') }}">Lihat riwayat pembayaran</a>
             </div>
         @else

@@ -14,6 +14,8 @@ use App\Models\OtherIncome;
 use App\Models\Payroll;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehicleRate;
+use App\Models\VehicleVisit;
 use App\Models\WorkLog;
 use App\Services\LedgerEntryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -87,6 +89,7 @@ class FinanceWorkflowTest extends TestCase
         $this->post(route('expenses.store'), [
             'expense_category_id' => $category->id,
             'amount' => 123000,
+            'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
             'description' => 'Solar operasional lapangan',
             'evidence' => UploadedFile::fake()->image('nota.png'),
         ])->assertForbidden();
@@ -291,6 +294,73 @@ class FinanceWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_finance_can_set_opening_balance_for_future_report_periods(): void
+    {
+        $this->travelTo('2026-12-30 12:00:00');
+        $finance = User::factory()->create(['role' => 'finance']);
+        DeliveryOrderPayment::factory()->create([
+            'payment_date' => '2026-12-09',
+            'amount' => 900000,
+        ]);
+        DeliveryOrderPayment::factory()->create([
+            'payment_date' => '2026-12-10',
+            'amount' => 250000,
+        ]);
+        Expense::factory()->create([
+            'status' => Expense::STATUS_APPROVED,
+            'paid_date' => '2026-12-10',
+            'amount' => 50000,
+        ]);
+
+        $this->actingAs($finance)
+            ->from(route('reports.index'))
+            ->put(route('reports.opening-balance.update'), [
+                'opening_balance' => 10000000,
+                'effective_date' => '2026-12-10',
+            ])
+            ->assertRedirect(route('reports.index'));
+
+        $this->assertDatabaseHas('financial_settings', [
+            'opening_balance' => 10000000,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'financial_setting.opening_balance_updated',
+            'actor_id' => $finance->id,
+        ]);
+
+        $this->get(route('reports.index', [
+            'period' => 'custom',
+            'date_from' => '2026-12-11',
+            'date_to' => '2026-12-11',
+        ]))
+            ->assertOk()
+            ->assertViewHas('openingBalance', 10200000)
+            ->assertViewHas('closingBalance', 10200000);
+    }
+
+    public function test_only_finance_can_update_the_opening_balance_and_invalid_values_are_rejected(): void
+    {
+        $owner = User::factory()->create(['role' => 'owner']);
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($owner)
+            ->put(route('reports.opening-balance.update'), [
+                'opening_balance' => 10000000,
+                'effective_date' => '2026-12-10',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($finance)
+            ->from(route('reports.index'))
+            ->put(route('reports.opening-balance.update'), [
+                'opening_balance' => -1,
+                'effective_date' => 'invalid-date',
+            ])
+            ->assertSessionHasErrors(['opening_balance', 'effective_date']);
+
+        $this->assertDatabaseCount('financial_settings', 0);
+    }
+
     public function test_finance_ledger_balance_and_csv_follow_the_selected_period_and_shortcut(): void
     {
         $this->freezeTime();
@@ -433,6 +503,7 @@ class FinanceWorkflowTest extends TestCase
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 75000,
+                'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
                 'expense_date' => today()->toDateString(),
                 'description' => 'Biaya operasional Direktur tanpa bukti',
             ])
@@ -442,6 +513,7 @@ class FinanceWorkflowTest extends TestCase
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 75000,
+                'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
                 'expense_date' => today()->toDateString(),
                 'description' => 'Biaya operasional Direktur',
                 'evidence' => UploadedFile::fake()->image('nota-direktur.png'),
@@ -465,6 +537,7 @@ class FinanceWorkflowTest extends TestCase
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 75000,
+                'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
                 'expense_date' => today()->toDateString(),
                 'expense_type' => Expense::TYPE_MINE_OPERATIONAL,
                 'description' => 'Biaya operasional',
@@ -488,6 +561,7 @@ class FinanceWorkflowTest extends TestCase
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 10000,
+                'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
                 'expense_date' => $yesterday,
                 'description' => 'Pengeluaran terlambat',
                 'evidence' => UploadedFile::fake()->image('nota.png'),
@@ -594,12 +668,15 @@ class FinanceWorkflowTest extends TestCase
 
         $this->actingAs($finance)
             ->get(route('expenses.create'))
-            ->assertOk();
+            ->assertOk()
+            ->assertSee('name="planned_payment_method"', false)
+            ->assertSeeText('Metode pembayaran rencana');
 
         $this->actingAs($finance)
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 50000,
+                'planned_payment_method' => Expense::PAYMENT_METHOD_CASH,
                 'expense_date' => today()->toDateString(),
                 'description' => 'Biaya operasional finance',
                 'evidence' => UploadedFile::fake()->image('nota.png'),
@@ -611,6 +688,7 @@ class FinanceWorkflowTest extends TestCase
             'expense_type' => Expense::TYPE_MINE_OPERATIONAL,
             'status' => Expense::STATUS_PENDING,
             'amount' => 50000,
+            'planned_payment_method' => Expense::PAYMENT_METHOD_CASH,
         ]);
     }
 
@@ -811,6 +889,7 @@ class FinanceWorkflowTest extends TestCase
         $this->post(route('expenses.store'), [
             'expense_category_id' => $category->id,
             'amount' => 10000,
+            'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
             'description' => 'Pembelian lapangan',
         ])->assertSessionHasErrors('evidence');
 
@@ -828,6 +907,7 @@ class FinanceWorkflowTest extends TestCase
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 50000,
+                'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
                 'expense_date' => today()->toDateString(),
                 'description' => 'Pembelian dengan nota',
                 'evidence' => UploadedFile::fake()->image('nota.png'),
@@ -1176,6 +1256,49 @@ class FinanceWorkflowTest extends TestCase
             ->assertViewHas('deliveryRevenueDetails', fn ($deliveries): bool => $deliveries->total() === 2)
             ->assertViewHas('deliveryPaymentDetails', fn ($payments): bool => $payments->total() === 1)
             ->assertViewHas('pendingDeliveryCount', 3);
+    }
+
+    public function test_finance_report_prefers_customer_rate_and_falls_back_to_general_rate(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $manager = User::factory()->create(['role' => 'operator']);
+        VehicleRate::query()->create([
+            'customer_name' => '*',
+            'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+            'effective_from' => today()->toDateString(),
+            'rate' => 1000000,
+            'updated_by' => $finance->id,
+        ]);
+        VehicleRate::query()->create([
+            'customer_name' => 'Customer Khusus',
+            'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+            'effective_from' => today()->toDateString(),
+            'rate' => 1300000,
+            'updated_by' => $finance->id,
+        ]);
+
+        foreach ([
+            ['customer_name' => 'Customer Khusus', 'visit_number' => 'VISIT-SPECIAL'],
+            ['customer_name' => 'Customer Umum', 'visit_number' => 'VISIT-GENERAL'],
+        ] as $visit) {
+            VehicleVisit::query()->create([
+                ...$visit,
+                'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+                'plate_number' => 'B 1234 NKM',
+                'arrived_at' => now()->setTime(8, 0),
+                'arrival_photo_path' => 'vehicle-visits/arrival.jpg',
+                'departed_at' => now()->setTime(10, 0),
+                'departure_photo_path' => 'vehicle-visits/departure.jpg',
+                'recorded_by' => $manager->id,
+            ]);
+        }
+
+        $this->actingAs($finance)
+            ->get(route('reports.index', ['month' => today()->format('Y-m')]))
+            ->assertOk()
+            ->assertViewHas('operationalIncomeDetails', fn ($details): bool => $details->sole()['amount'] === 2300000
+                && $details->sole()['count'] === 2);
     }
 
     public function test_owner_report_does_not_expose_finance_only_trip_details(): void

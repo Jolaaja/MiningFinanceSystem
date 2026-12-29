@@ -35,7 +35,7 @@
             </div>
             <div>
                 <span>2</span>
-                <p><strong>Isi transaksi</strong><small>Cocokkan jumlah, tanggal, dan keterangan dengan bukti nyata.</small></p>
+                <p><strong>Isi transaksi</strong><small>Cocokkan jumlah, tanggal, metode pembayaran rencana, dan keterangan dengan bukti nyata.</small></p>
             </div>
             <div>
                 <span>3</span>
@@ -116,6 +116,16 @@
                     <label for="amount">Jumlah (Rp) <span class="required">*</span></label>
                     <input id="amount" name="amount" type="number" min="1" step="1" value="{{ old('amount', $formRecord?->amount) }}" placeholder="Contoh: 250000" required>
                     @error('amount')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field">
+                    <label for="planned_payment_method">Metode pembayaran rencana <span class="required">*</span></label>
+                    <select id="planned_payment_method" name="planned_payment_method" required>
+                        <option value="">Pilih metode pembayaran rencana</option>
+                        <option value="transfer" @selected(old('planned_payment_method', $formRecord?->planned_payment_method) === 'transfer')>Transfer</option>
+                        <option value="cash" @selected(old('planned_payment_method', $formRecord?->planned_payment_method) === 'cash')>Tunai</option>
+                    </select>
+                    @error('planned_payment_method')<small class="field-error">{{ $message }}</small>@enderror
+                    <small class="form-hint">Metode aktual tetap dicatat Keuangan saat pembayaran direalisasikan.</small>
                 </div>
                 <div class="field">
                     @if ($isFieldManager)

@@ -238,6 +238,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         Route::get('/lpj', [LpjController::class, 'index'])->name('lpjs.index');
         Route::get('/lpj/buat', [LpjController::class, 'create'])->name('lpjs.create');
         Route::post('/lpj', [LpjController::class, 'store'])->name('lpjs.store');
+        Route::post('/lpj/{lpj}/ajukan', [LpjController::class, 'submit'])->name('lpjs.submit');
         Route::get('/lpj/{lpj}', [LpjController::class, 'show'])->name('lpjs.show');
         Route::get('/lpj/{lpj}/pdf', [LpjController::class, 'pdf'])->name('lpjs.pdf');
         Route::post('/lpj/{lpj}/ajukan-ulang', [LpjController::class, 'resubmit'])->name('lpjs.resubmit');
@@ -268,6 +269,9 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::get('/laporan', ReportController::class)
         ->middleware('can:view-business-reports')
         ->name('reports.index');
+    Route::put('/laporan/saldo-awal', [ReportController::class, 'updateOpeningBalance'])
+        ->middleware('can:review-finance')
+        ->name('reports.opening-balance.update');
     Route::get('/laporan/buku-kas', [LedgerController::class, 'index'])
         ->middleware('can:review-finance')
         ->name('reports.ledger');

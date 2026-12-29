@@ -114,15 +114,17 @@ class UserGuideController extends Controller
                     [
                         'icon' => '✅',
                         'title' => 'Setujui pengajuan dan periksa LPJ',
-                        'description' => 'Setujui atau tolak pengajuan dari Direktur/Manager Lapangan, lalu catat satu kali pencairan dengan foto bukti transfer atau kuitansi serah-terima tunai. Jika pengajuan ditolak, pemohon perlu membuat pengajuan baru dengan nomor PG baru; catatan penolakan lama tetap tersimpan. Untuk audit bulanan, pilih bulan pada Monitoring LPJ. Periksa foto nota, cocokkan pemakaian dan sisa dana, catat pengembalian beserta foto bukti jika jumlahnya di atas Rp0, lalu tutup LPJ yang valid.',
+                        'description' => 'Setujui atau tolak pengajuan dari Direktur/Manager Lapangan, lalu catat satu kali pencairan dengan foto bukti transfer atau kuitansi serah-terima tunai. Jika pengajuan ditolak, pemohon perlu membuat pengajuan baru dengan nomor PG baru; catatan penolakan lama tetap tersimpan. Untuk LPJ internal, simpan draft dari pengeluaran yang disetujui, periksa rincian dan PDF, lalu ajukan kepada Direktur. Monitoring permintaan dana tetap tersedia untuk audit pemakaian dan pengembalian sisa.',
                         'links' => [
                             ['label' => 'Buka permintaan dana', 'url' => route('fund-requests.index')],
+                            ['label' => 'Buat LPJ internal', 'url' => route('lpjs.create')],
+                            ['label' => 'Daftar LPJ internal', 'url' => route('lpjs.index')],
                         ],
                     ],
                     [
                         'icon' => '💳',
                         'title' => 'Catat pembayaran pengeluaran',
-                        'description' => 'Setelah pengeluaran disetujui dan dibayar, catat tanggal dan foto bukti pembayaran. Untuk pembayaran tunai, unggah foto kuitansi atau serah-terima.',
+                        'description' => 'Setelah pengeluaran disetujui dan dibayar, catat tanggal, metode aktual, dan foto bukti pembayaran. Untuk pembayaran tunai, unggah foto kuitansi atau serah-terima. Metode rencana sudah dicatat saat pengajuan.',
                         'links' => [
                             ['label' => 'Periksa pembayaran', 'url' => route('expenses.index')],
                         ],
@@ -155,7 +157,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '📊',
                         'title' => 'Pantau dan unduh laporan',
-                        'description' => 'Pilih periode mingguan atau bulanan untuk melihat pendapatan perjalanan yang disetujui, uang pelanggan yang diterima, pemasukan lain yang disetujui, biaya, pencairan, pemakaian LPJ, dan pengembalian sisa dana. Komponen kas ditampilkan terpisah agar DP tidak dihitung sebagai penjualan dan transaksi tidak terhitung ganda.',
+                        'description' => 'Pilih periode mingguan atau bulanan untuk melihat pendapatan perjalanan yang disetujui, uang pelanggan yang diterima, pemasukan lain yang disetujui, biaya, pencairan, pemakaian LPJ, dan pengembalian sisa dana. Saat awal penggunaan, Keuangan mengisi saldo dasar dan tanggal mulai berlaku satu kali; setelah itu saldo per periode dihitung dari mutasi. Komponen kas ditampilkan terpisah agar DP tidak dihitung sebagai penjualan dan transaksi tidak terhitung ganda.',
                         'links' => [
                             ['label' => 'Buka laporan usaha', 'url' => route('reports.index')],
                         ],
@@ -182,14 +184,15 @@ class UserGuideController extends Controller
             'owner' => [
                 'roleLabel' => 'Direktur',
                 'roleAvatar' => '📊',
-                'intro' => 'Lihat ringkasan pemasukan dan pengeluaran usaha serta ringkasan total penggajian, dan ajukan pengeluaran serta kirim LPJ melalui akun Direktur.',
+                'intro' => 'Lihat ringkasan pemasukan dan pengeluaran usaha serta ringkasan total penggajian, ajukan pengeluaran, dan periksa LPJ yang diajukan Keuangan.',
                 'quickLinks' => [
                     ['label' => 'Laporan usaha', 'url' => route('reports.index'), 'icon' => 'RP'],
                     ['label' => 'Pengeluaran Direktur', 'url' => route('expenses.create'), 'icon' => 'PG'],
                     ['label' => 'Ajukan dana', 'url' => route('fund-requests.create'), 'icon' => 'DA'],
                     ['label' => 'LPJ saya', 'url' => route('fund-requests.index'), 'icon' => 'LPJ'],
+                    ['label' => 'Daftar LPJ internal', 'url' => route('lpjs.index'), 'icon' => 'LPJ'],
                 ],
-                'notice' => 'Laporan bersifat baca-saja. Ringkasan penggajian hanya menampilkan total tanpa nama atau rincian gaji karyawan. Persetujuan, transfer, dan penutupan LPJ ditangani Keuangan. Setiap pengajuan memiliki nomor PG otomatis untuk memudahkan pelacakan.',
+                'notice' => 'Laporan bersifat baca-saja. Ringkasan penggajian hanya menampilkan total tanpa nama atau rincian gaji karyawan. Direktur menyetujui LPJ internal yang diajukan Keuangan; transfer dan pencatatan pembayaran tetap ditangani Keuangan. Setiap pengajuan memiliki nomor PG otomatis untuk memudahkan pelacakan.',
                 'steps' => [
                     [
                         'icon' => '💼',
@@ -211,7 +214,7 @@ class UserGuideController extends Controller
                     [
                         'icon' => '🧾',
                         'title' => 'Catat pengeluaran Direktur',
-                        'description' => 'Untuk biaya operasional yang dicatat langsung, gunakan formulir pengeluaran Direktur dan isi kategori, jumlah, tanggal, serta keterangan. Foto nota/bukti transaksi wajib diunggah. Saat pengeluaran dibayar, Keuangan juga wajib mencatat foto bukti pembayaran. Keuangan akan meninjau pengajuan; laporan dan pengeluaran usaha lainnya tetap hanya dapat dilihat.',
+                        'description' => 'Untuk biaya operasional yang dicatat langsung, gunakan formulir pengeluaran Direktur dan isi kategori, jumlah, tanggal, metode pembayaran rencana, serta keterangan. Foto nota/bukti transaksi wajib diunggah. Saat pengeluaran dibayar, Keuangan juga mencatat metode aktual dan foto bukti pembayaran. Keuangan akan meninjau pengajuan; laporan dan pengeluaran usaha lainnya tetap hanya dapat dilihat.',
                         'links' => [
                             ['label' => 'Catat pengeluaran Direktur', 'url' => route('expenses.create')],
                             ['label' => 'Lihat pengeluaran', 'url' => route('expenses.index')],

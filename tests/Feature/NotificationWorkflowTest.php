@@ -7,6 +7,7 @@ use App\Models\Equipment;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\FundRequest;
+use App\Models\Lpj;
 use App\Models\OtherIncome;
 use App\Models\User;
 use App\Models\WorkLog;
@@ -67,6 +68,7 @@ class NotificationWorkflowTest extends TestCase
             ->post(route('expenses.store'), [
                 'expense_category_id' => $category->id,
                 'amount' => 275000,
+                'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
                 'expense_date' => today()->toDateString(),
                 'description' => 'Pembelian solar untuk unit',
                 'evidence' => UploadedFile::fake()->image('nota.png'),
@@ -286,6 +288,109 @@ class NotificationWorkflowTest extends TestCase
 
         $this->get(route('notifications.index', ['filter' => 'invalid']))
             ->assertSessionHasErrors('filter');
+    }
+
+    public function test_director_can_see_and_open_pending_lpj_notifications(): void
+    {
+        $director = User::factory()->create(['role' => 'owner']);
+        $director->notify(new SubmissionNotification(
+            'lpj',
+            501,
+            Lpj::STATUS_PENDING,
+            'Pengajuan LPJ menunggu persetujuan Direktur',
+            'LPJ/NKM/501/XII/2026 menunggu pemeriksaan.',
+        ));
+        $notification = $director->notifications()->sole();
+
+        $this->actingAs($director)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSeeText('Pengajuan LPJ menunggu persetujuan Direktur')
+            ->assertViewHas('notificationCounts', [
+                'all' => 1,
+                'unread' => 1,
+                'review' => 1,
+                'decision' => 0,
+            ]);
+
+        $this->get(route('notifications.unread-count'))
+            ->assertExactJson([
+                'count' => 1,
+                'pending_review_count' => 1,
+            ]);
+
+        $this->post(route('notifications.open', $notification->id))
+            ->assertRedirect(route('lpjs.show', 501));
+
+        $this->assertNotNull($notification->fresh()->read_at);
+    }
+
+    public function test_director_can_see_decisions_for_their_own_fund_requests(): void
+    {
+        $director = User::factory()->create(['role' => 'owner']);
+        $otherDirector = User::factory()->create(['role' => 'owner']);
+        $ownRequest = FundRequest::factory()->create([
+            'user_id' => $director->id,
+            'status' => FundRequest::STATUS_APPROVED,
+        ]);
+        $otherRequest = FundRequest::factory()->create([
+            'user_id' => $otherDirector->id,
+            'status' => FundRequest::STATUS_APPROVED,
+        ]);
+        $director->notify(new SubmissionNotification(
+            'fund_request',
+            $ownRequest->id,
+            FundRequest::STATUS_APPROVED,
+            'Permintaan dana disetujui',
+            'Permintaan dana milik Direktur disetujui.',
+        ));
+        $director->notify(new SubmissionNotification(
+            'fund_request',
+            $otherRequest->id,
+            FundRequest::STATUS_APPROVED,
+            'Permintaan lain',
+            'Permintaan dana lain.',
+        ));
+
+        $this->actingAs($director)
+            ->get(route('notifications.index', ['filter' => 'decision']))
+            ->assertOk()
+            ->assertSeeText('Permintaan dana disetujui')
+            ->assertDontSeeText('Permintaan lain')
+            ->assertViewHas('notificationCounts', [
+                'all' => 1,
+                'unread' => 1,
+                'review' => 0,
+                'decision' => 1,
+            ]);
+
+        $notification = $director->notifications()->firstOrFail();
+        $this->post(route('notifications.open', $notification->id))
+            ->assertRedirect(route('fund-requests.index', ['status' => FundRequest::STATUS_APPROVED]).'#fund-request-'.$ownRequest->id);
+    }
+
+    public function test_pending_equipment_activity_notifications_appear_in_review_filter_and_count(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $finance->notify(new SubmissionNotification(
+            'work_log',
+            502,
+            WorkLog::STATUS_PENDING,
+            'Aktivitas alat menunggu pemeriksaan',
+            'Aktivitas DT-14 perlu ditinjau.',
+        ));
+
+        $this->actingAs($finance)
+            ->get(route('notifications.index', ['filter' => 'review']))
+            ->assertOk()
+            ->assertViewHas('notifications', fn ($notifications): bool => $notifications->total() === 1
+                && $notifications->getCollection()->first()->data['subject'] === 'work_log');
+
+        $this->get(route('notifications.unread-count'))
+            ->assertExactJson([
+                'count' => 1,
+                'pending_review_count' => 1,
+            ]);
     }
 
     public function test_notification_action_labels_match_the_subject_type(): void

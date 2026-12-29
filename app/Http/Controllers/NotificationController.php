@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Delivery;
 use App\Models\Expense;
 use App\Models\FundRequest;
+use App\Models\Lpj;
 use App\Models\OtherIncome;
 use App\Models\User;
 use App\Models\WorkLog;
@@ -50,8 +51,15 @@ class NotificationController extends Controller
         /** @var User $user */
         $user = $request->user();
         $unreadNotifications = $this->visibleNotifications($user)->whereNull('read_at');
-        $pendingReviewCount = $user->canReviewFinance()
-            ? $this->visibleNotifications($user)
+        $pendingReviewCount = 0;
+        if ($user->role === 'owner') {
+            $pendingReviewCount = $this->visibleNotifications($user)
+                ->whereNull('read_at')
+                ->whereJsonContains('data->subject', 'lpj')
+                ->whereJsonContains('data->status', Lpj::STATUS_PENDING)
+                ->count();
+        } elseif ($user->canReviewFinance()) {
+            $pendingReviewCount = $this->visibleNotifications($user)
                 ->whereNull('read_at')
                 ->where(function (Builder $query): void {
                     $query
@@ -62,7 +70,9 @@ class NotificationController extends Controller
                                     $subjectQuery
                                         ->whereJsonContains('data->subject', 'expense')
                                         ->orWhereJsonContains('data->subject', 'fund_request')
-                                        ->orWhereJsonContains('data->subject', 'other_income');
+                                        ->orWhereJsonContains('data->subject', 'other_income')
+                                        ->orWhereJsonContains('data->subject', 'work_log')
+                                        ->orWhereJsonContains('data->subject', 'lpj');
                                 });
                         })
                         ->orWhere(function (Builder $deliveryQuery): void {
@@ -72,8 +82,8 @@ class NotificationController extends Controller
                         })
                         ->orWhereJsonContains('data->status', FundRequest::STATUS_SETTLEMENT_SUBMITTED);
                 })
-                ->count()
-            : 0;
+                ->count();
+        }
 
         return response()
             ->json([
@@ -124,7 +134,9 @@ class NotificationController extends Controller
                             $subjectQuery
                                 ->whereJsonContains('data->subject', 'expense')
                                 ->orWhereJsonContains('data->subject', 'fund_request')
-                                ->orWhereJsonContains('data->subject', 'other_income');
+                                ->orWhereJsonContains('data->subject', 'other_income')
+                                ->orWhereJsonContains('data->subject', 'work_log')
+                                ->orWhereJsonContains('data->subject', 'lpj');
                         });
                 })
                 ->orWhere(function (Builder $deliveryQuery): void {
@@ -142,13 +154,19 @@ class NotificationController extends Controller
             $query
                 ->whereJsonContains('data->status', Expense::STATUS_APPROVED)
                 ->orWhereJsonContains('data->status', Expense::STATUS_REJECTED)
+                ->orWhereJsonContains('data->status', FundRequest::STATUS_APPROVED)
+                ->orWhereJsonContains('data->status', FundRequest::STATUS_REJECTED)
+                ->orWhereJsonContains('data->status', FundRequest::STATUS_DISBURSED)
                 ->orWhereJsonContains('data->status', FundRequest::STATUS_SETTLED)
                 ->orWhereJsonContains('data->status', WorkLog::STATUS_APPROVED)
                 ->orWhereJsonContains('data->status', WorkLog::STATUS_REJECTED)
                 ->orWhereJsonContains('data->status', Delivery::STATUS_APPROVED)
                 ->orWhereJsonContains('data->status', Delivery::STATUS_REJECTED)
                 ->orWhereJsonContains('data->status', OtherIncome::STATUS_APPROVED)
-                ->orWhereJsonContains('data->status', OtherIncome::STATUS_REJECTED);
+                ->orWhereJsonContains('data->status', OtherIncome::STATUS_REJECTED)
+                ->orWhereJsonContains('data->status', Lpj::STATUS_APPROVED)
+                ->orWhereJsonContains('data->status', Lpj::STATUS_REJECTED)
+                ->orWhereJsonContains('data->status', Lpj::STATUS_CORRECTION_REQUIRED);
         });
     }
 
@@ -157,9 +175,20 @@ class NotificationController extends Controller
         $notifications = $user->notifications();
 
         if ($user->role === 'owner') {
-            $notifications
-                ->whereJsonContains('data->subject', 'expense')
-                ->whereIn('data->subject_id', $user->expenses()->select('id'));
+            $notifications->where(function (Builder $query) use ($user): void {
+                $query
+                    ->where(function (Builder $expenseQuery) use ($user): void {
+                        $expenseQuery
+                            ->whereJsonContains('data->subject', 'expense')
+                            ->whereIn('data->subject_id', $user->expenses()->select('id'));
+                    })
+                    ->orWhere(function (Builder $fundRequestQuery) use ($user): void {
+                        $fundRequestQuery
+                            ->whereJsonContains('data->subject', 'fund_request')
+                            ->whereIn('data->subject_id', $user->fundRequests()->select('id'));
+                    })
+                    ->orWhereJsonContains('data->subject', 'lpj');
+            });
         }
 
         return $notifications;
@@ -203,6 +232,13 @@ class NotificationController extends Controller
                 OtherIncome::STATUS_APPROVED,
                 OtherIncome::STATUS_REJECTED,
             ],
+            'lpj' => [
+                Lpj::STATUS_DRAFT,
+                Lpj::STATUS_PENDING,
+                Lpj::STATUS_APPROVED,
+                Lpj::STATUS_REJECTED,
+                Lpj::STATUS_CORRECTION_REQUIRED,
+            ],
             default => [],
         };
         abort_unless(is_string($status) && in_array($status, $validStatuses, true), 404);
@@ -215,6 +251,7 @@ class NotificationController extends Controller
             'delivery' => route('deliveries.index', ['status' => $status]).'#delivery-'.$subjectId,
             'audit_activity' => route('audit-logs.index', ['category' => 'finance']).'#audit-log-'.$subjectId,
             'other_income' => route('other-incomes.index', ['status' => $status]).'#other-income-'.$subjectId,
+            'lpj' => route('lpjs.show', $subjectId),
             default => abort(404),
         };
     }

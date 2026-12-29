@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\Expense;
+use App\Models\ExpenseCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -14,6 +15,45 @@ class PaymentTrackingTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_expense_submission_requires_a_planned_payment_method(): void
+    {
+        Storage::fake('local');
+        $finance = User::factory()->create(['role' => 'finance']);
+        $category = ExpenseCategory::factory()->create();
+
+        $this->actingAs($finance)
+            ->post(route('expenses.store'), [
+                'expense_category_id' => $category->id,
+                'amount' => 100000,
+                'expense_date' => today()->toDateString(),
+                'description' => 'Pengeluaran tanpa metode rencana',
+                'evidence' => UploadedFile::fake()->image('receipt.png'),
+            ])
+            ->assertSessionHasErrors('planned_payment_method');
+
+        $this->assertDatabaseCount('expenses', 0);
+    }
+
+    public function test_expense_submission_rejects_an_unsupported_planned_payment_method(): void
+    {
+        Storage::fake('local');
+        $finance = User::factory()->create(['role' => 'finance']);
+        $category = ExpenseCategory::factory()->create();
+
+        $this->actingAs($finance)
+            ->post(route('expenses.store'), [
+                'expense_category_id' => $category->id,
+                'amount' => 100000,
+                'planned_payment_method' => 'cheque',
+                'expense_date' => today()->toDateString(),
+                'description' => 'Pengeluaran dengan metode tidak didukung',
+                'evidence' => UploadedFile::fake()->image('receipt.png'),
+            ])
+            ->assertSessionHasErrors('planned_payment_method');
+
+        $this->assertDatabaseCount('expenses', 0);
+    }
+
     public function test_finance_can_record_payment_without_changing_approval_status(): void
     {
         Storage::fake('local');
@@ -23,8 +63,18 @@ class PaymentTrackingTest extends TestCase
             'paid_date' => null,
             'payment_reference' => null,
             'paid_by' => null,
+            'planned_payment_method' => Expense::PAYMENT_METHOD_CASH,
         ]);
         $paidDate = today()->subDay()->toDateString();
+
+        $this->actingAs($finance)
+            ->get(route('expenses.show', $expense))
+            ->assertOk()
+            ->assertSeeText('Metode pembayaran rencana')
+            ->assertSeeText('Tunai');
+
+        $this->get(route('expenses.index'))
+            ->assertSeeText('Rencana: Tunai');
 
         $this->actingAs($finance)
             ->get(route('expenses.index'))
@@ -47,6 +97,7 @@ class PaymentTrackingTest extends TestCase
         $this->assertSame($paidDate, $expense->paid_date->toDateString());
         $this->assertSame('TRF-EXP-001', $expense->payment_reference);
         $this->assertSame(Expense::PAYMENT_METHOD_TRANSFER, $expense->payment_method);
+        $this->assertSame(Expense::PAYMENT_METHOD_CASH, $expense->planned_payment_method);
         $this->assertSame($finance->id, $expense->paid_by);
         $this->assertTrue(Storage::disk('local')->exists($expense->payment_evidence_path));
 
@@ -64,6 +115,13 @@ class PaymentTrackingTest extends TestCase
             ->assertSee('data-evidence-dialog', false)
             ->assertSee('data-evidence-preview', false)
             ->assertDontSee('target="_blank"', false);
+
+        $this->get(route('reports.ledger', [
+            'period' => 'month',
+            'month' => today()->format('Y-m'),
+        ]))
+            ->assertOk()
+            ->assertSeeText('transfer');
 
         $this->get(route('expenses.payment-evidence', $expense))
             ->assertOk()
@@ -83,6 +141,7 @@ class PaymentTrackingTest extends TestCase
         $pendingExpense = Expense::factory()->create(['status' => Expense::STATUS_PENDING]);
         $payload = [
             'paid_date' => today()->toDateString(),
+            'payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
         ];
 
         $this->actingAs($operator)
@@ -125,8 +184,26 @@ class PaymentTrackingTest extends TestCase
         $this->actingAs($finance)
             ->post(route('expenses.payment.store', $expense), [
                 'paid_date' => today()->toDateString(),
+                'payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
             ])
             ->assertSessionHasErrors('payment_evidence');
+
+        $this->assertNull($expense->fresh()->paid_date);
+        $this->assertDatabaseCount('audit_logs', 0);
+    }
+
+    public function test_finance_must_record_the_actual_payment_method(): void
+    {
+        Storage::fake('local');
+        $finance = User::factory()->create(['role' => 'finance']);
+        $expense = Expense::factory()->create(['status' => Expense::STATUS_APPROVED]);
+
+        $this->actingAs($finance)
+            ->post(route('expenses.payment.store', $expense), [
+                'paid_date' => today()->toDateString(),
+                'payment_evidence' => UploadedFile::fake()->image('payment.png'),
+            ])
+            ->assertSessionHasErrors('payment_method');
 
         $this->assertNull($expense->fresh()->paid_date);
         $this->assertDatabaseCount('audit_logs', 0);
@@ -142,6 +219,7 @@ class PaymentTrackingTest extends TestCase
             'expense_date' => today()->toDateString(),
             'status' => Expense::STATUS_APPROVED,
             'paid_date' => today()->toDateString(),
+            'payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
             'payment_reference' => 'TRF-REPORT-001',
             'paid_by' => $payer->id,
         ]);
@@ -190,6 +268,33 @@ class PaymentTrackingTest extends TestCase
             ->assertOk()
             ->assertSeeText('Pembelian solar DT')
             ->assertSeeText('Lihat detail');
+    }
+
+    public function test_expense_history_totals_follow_the_active_filters(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        Expense::factory()->create([
+            'amount' => 300000,
+            'description' => 'Solar unit utama',
+            'status' => Expense::STATUS_APPROVED,
+            'paid_date' => today()->toDateString(),
+        ]);
+        Expense::factory()->create([
+            'amount' => 900000,
+            'description' => 'Perawatan unit cadangan',
+            'status' => Expense::STATUS_APPROVED,
+            'paid_date' => today()->toDateString(),
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('expenses.history', ['q' => 'unit utama']))
+            ->assertOk()
+            ->assertSeeText('Solar unit utama')
+            ->assertDontSeeText('Perawatan unit cadangan')
+            ->assertViewHas('historySummary', [
+                'paid_total' => 300000,
+                'paid_count' => 1,
+            ]);
     }
 
     public function test_owner_can_approve_expense_but_not_record_payment(): void

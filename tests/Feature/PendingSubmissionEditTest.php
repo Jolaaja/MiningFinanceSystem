@@ -52,6 +52,7 @@ class PendingSubmissionEditTest extends TestCase
             'expense_category_id' => $category->id,
             'equipment_id' => '',
             'amount' => 250000,
+            'planned_payment_method' => Expense::PAYMENT_METHOD_CASH,
             'expense_date' => today()->toDateString(),
             'description' => 'Rincian yang sudah diperbaiki',
             'evidence' => UploadedFile::fake()->image('nota.png'),
@@ -59,6 +60,7 @@ class PendingSubmissionEditTest extends TestCase
 
         $expense->refresh();
         $this->assertSame(250000, $expense->amount);
+        $this->assertSame(Expense::PAYMENT_METHOD_CASH, $expense->planned_payment_method);
         $this->assertSame('Rincian yang sudah diperbaiki', $expense->description);
         $this->assertSame(Expense::STATUS_PENDING, $expense->status);
         $this->assertNotSame($previousEvidencePath, $expense->evidence_path);
@@ -70,6 +72,8 @@ class PendingSubmissionEditTest extends TestCase
         $this->assertSame('Rincian yang sudah diperbaiki', $audit->changes['description']['new']);
         $this->assertSame(100000, $audit->changes['amount']['old']);
         $this->assertSame(250000, $audit->changes['amount']['new']);
+        $this->assertSame(Expense::PAYMENT_METHOD_TRANSFER, $audit->changes['planned_payment_method']['old']);
+        $this->assertSame(Expense::PAYMENT_METHOD_CASH, $audit->changes['planned_payment_method']['new']);
 
         $notification = $finance->notifications()->sole();
         $this->assertSame(Expense::STATUS_PENDING, $notification->data['status']);
@@ -80,6 +84,7 @@ class PendingSubmissionEditTest extends TestCase
             'expense_category_id' => $category->id,
             'equipment_id' => '',
             'amount' => 300000,
+            'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
             'expense_date' => today()->toDateString(),
             'description' => 'Ubah rincian tanpa mengganti foto',
         ])->assertRedirect(route('expenses.index'));
@@ -134,6 +139,7 @@ class PendingSubmissionEditTest extends TestCase
         $this->put(route('expenses.update', $otherExpense), [
             'expense_category_id' => $category->id,
             'amount' => 300000,
+            'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
             'description' => 'Tidak boleh diubah',
             'evidence_missing_reason' => 'Tidak ada bukti.',
         ])->assertNotFound();
@@ -142,6 +148,7 @@ class PendingSubmissionEditTest extends TestCase
         $this->put(route('expenses.update', $reviewedExpense), [
             'expense_category_id' => $category->id,
             'amount' => 300000,
+            'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
             'description' => 'Tidak boleh diubah',
             'evidence_missing_reason' => 'Tidak ada bukti.',
             'evidence' => UploadedFile::fake()->image('tidak-tersimpan.png'),
@@ -231,6 +238,7 @@ class PendingSubmissionEditTest extends TestCase
             ->put(route('expenses.update', $expense), [
                 'expense_category_id' => $category->id,
                 'amount' => 250000,
+                'planned_payment_method' => Expense::PAYMENT_METHOD_TRANSFER,
                 'expense_date' => today()->toDateString(),
                 'description' => 'Perbaikan yang tidak lagi diperlukan',
                 'evidence' => UploadedFile::fake()->image('nota.png'),

@@ -67,6 +67,22 @@
                         </tbody>
                     </table>
                 </div>
+                <h4>Rincian Transaksi</h4>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>No.</th><th>Tanggal</th><th>Kategori &amp; keterangan</th><th>Nominal</th></tr></thead>
+                        <tbody>
+                            @foreach ($expenses as $index => $expense)
+                                <tr>
+                                    <td>{{ $index + 1 }}</td>
+                                    <td>{{ $expense->expense_date->translatedFormat('d M Y') }}</td>
+                                    <td>{{ $expense->category->name }}<small>{{ $expense->description }}</small></td>
+                                    <td>Rp {{ number_format($expense->amount, 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
                 <div class="lpj-evidence-summary">
                     <strong>Bukti transaksi</strong>
                     <span>{{ $expenses->sum(fn ($expense) => (int) filled($expense->evidence_path) + (int) filled($expense->payment_evidence_path)) }} lampiran tersedia</span>
@@ -83,7 +99,7 @@
                 @endif
                 @error('lpj_type')<small class="field-error">{{ $message }}</small>@enderror
                 <div class="form-actions">
-                    <button class="button button-primary" type="submit">Ajukan LPJ</button>
+                    <button class="button button-primary" type="submit">Simpan Draft &amp; Lihat Preview</button>
                 </div>
             </form>
         @endif

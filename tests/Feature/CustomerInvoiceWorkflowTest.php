@@ -398,6 +398,99 @@ class CustomerInvoiceWorkflowTest extends TestCase
             ->assertSeeText('Rp 5.400.000');
     }
 
+    public function test_customer_specific_vehicle_rate_overrides_global_rate_in_preview_and_invoice(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        VehicleRate::query()->create([
+            'customer_name' => '*',
+            'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+            'effective_from' => today()->subDay(),
+            'rate' => 1200000,
+            'updated_by' => $finance->id,
+        ]);
+        VehicleRate::query()->create([
+            'customer_name' => 'Adi',
+            'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+            'effective_from' => today()->subDay(),
+            'rate' => 1500000,
+            'updated_by' => $finance->id,
+        ]);
+        VehicleVisit::query()->create([
+            'visit_number' => 'PU-'.today()->format('Ymd').'-000001',
+            'customer_name' => 'Adi',
+            'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+            'plate_number' => 'DT-1',
+            'arrived_at' => today()->setTime(8, 0),
+            'arrival_photo_path' => 'vehicle-visits/arrival/dt-1.jpg',
+            'departed_at' => today()->setTime(10, 0),
+            'departure_photo_path' => 'vehicle-visits/departure/dt-1.jpg',
+            'recorded_by' => $operator->id,
+        ]);
+
+        $this->actingAs($finance)
+            ->get(route('customer-invoices.create', [
+                'source' => 'vehicle',
+                'vehicle_customer' => 'Adi',
+                'vehicle_transaction_date' => today()->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertSeeText('Rp 1.500.000');
+
+        $this->post(route('customer-invoices.store'), [
+            'source' => 'vehicle',
+            'vehicle_customer' => 'Adi',
+            'vehicle_transaction_date' => today()->toDateString(),
+        ])->assertRedirect();
+
+        $invoice = CustomerInvoice::query()->sole();
+        $line = $invoice->lines()->sole();
+        $this->assertSame(1500000, $line->unit_price);
+        $this->assertSame(1500000, $invoice->totalAmount());
+    }
+
+    public function test_customer_payment_history_includes_order_receipts_and_manual_form_excludes_order_invoices(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $order = DeliveryOrder::factory()->create(['customer_name' => 'PT Pesanan Dibayar']);
+        $delivery = $this->completedDelivery($order, []);
+        $orderInvoice = $this->createInvoiceForDelivery($order, $delivery, $finance);
+        $manualInvoice = $this->createManualInvoice($finance, [
+            'customer_name' => 'PT Invoice Manual Terpisah',
+        ]);
+        $payment = DeliveryOrderPayment::factory()
+            ->for($order, 'order')
+            ->create([
+                'payment_date' => today()->toDateString(),
+                'amount' => 400000,
+                'payment_method' => DeliveryOrderPayment::METHOD_TRANSFER,
+            ]);
+        CustomerInvoicePaymentAllocation::factory()
+            ->forInvoiceAndPayment($orderInvoice, $payment)
+            ->create(['amount' => 400000]);
+
+        $this->actingAs($finance)
+            ->get(route('customer-payments.create'))
+            ->assertOk()
+            ->assertSeeText($manualInvoice->invoiceNumber())
+            ->assertDontSeeText($orderInvoice->invoiceNumber());
+
+        $this->get(route('customer-payments.index', ['q' => $orderInvoice->invoiceNumber()]))
+            ->assertOk()
+            ->assertSeeText($order->orderNumber())
+            ->assertSeeText($orderInvoice->invoiceNumber())
+            ->assertSeeText('Rp 400.000')
+            ->assertViewHas('paymentSummary', fn (array $summary): bool => $summary['count'] === 1
+                && $summary['total'] === 400000
+                && $summary['transfer'] === 400000
+                && $summary['cash'] === 0)
+            ->assertViewHas('orderPayments', fn ($orderPayments): bool => $orderPayments->total() === 1
+                && $orderPayments->getCollection()->contains(fn ($row): bool => $row->id === $payment->id));
+    }
+
     public function test_manual_invoice_requires_a_customer_and_at_least_one_line_item(): void
     {
         $finance = User::factory()->create(['role' => 'finance']);
@@ -527,7 +620,9 @@ class CustomerInvoiceWorkflowTest extends TestCase
             ->assertSeeText('PT Pembayar Manual')
             ->assertSeeText('Rp 500.000')
             ->assertSeeText('TRF-INV-01')
-            ->assertSee(route('customer-invoices.payments.evidence', [$invoice, $payment]));
+            ->assertSee(route('customer-invoices.payments.evidence', [$invoice, $payment]))
+            ->assertSee('data-evidence-preview', false)
+            ->assertDontSee('target="_blank"', false);
 
         $this->get(route('customer-invoices.payments.evidence', [$invoice, $payment]))
             ->assertOk()
@@ -569,12 +664,19 @@ class CustomerInvoiceWorkflowTest extends TestCase
             ->assertSeeText('Tunai')
             ->assertSeeText('Rp 750.000');
 
+        $this->get(route('customer-payments.index', ['q' => $invoice->invoiceNumber()]))
+            ->assertOk()
+            ->assertSeeText($invoice->invoiceNumber())
+            ->assertSeeText('Rp 750.000');
+
         $this->get(route('customer-payments.show', $payment))
             ->assertOk()
             ->assertSeeText('PMT-'.str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT))
             ->assertSeeText('PT Riwayat Bayar')
             ->assertSeeText('TUNAI-001')
-            ->assertSeeText('Rp 750.000');
+            ->assertSeeText('Rp 750.000')
+            ->assertSee('data-evidence-preview', false)
+            ->assertDontSee('target="_blank"', false);
 
         $this->assertSame(750000, $invoice->fresh()->amountPaid());
     }

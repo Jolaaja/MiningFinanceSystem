@@ -188,13 +188,11 @@ class CustomerInvoiceController extends Controller
                     continue;
                 }
 
-                $rate = VehicleRate::query()
-                    ->where('customer_name', '*')
-                    ->where('vehicle_type', $type)
-                    ->whereDate('effective_from', '<=', $vehicleTransactionDate)
-                    ->latest('effective_from')
-                    ->latest('id')
-                    ->first();
+                $rate = VehicleRate::effectiveForCustomerOn(
+                    $vehicleCustomer,
+                    $type,
+                    $vehicleTransactionDate,
+                );
                 if ($rate === null) {
                     continue;
                 }
@@ -382,14 +380,12 @@ class CustomerInvoiceController extends Controller
             $preparedLines = [];
             $invoiceTotal = 0;
             foreach ($visits as $visit) {
-                $rate = VehicleRate::query()
-                    ->where('customer_name', '*')
-                    ->where('vehicle_type', $visit->vehicle_type)
-                    ->whereDate('effective_from', '<=', $transactionDate)
-                    ->latest('effective_from')
-                    ->latest('id')
-                    ->lockForUpdate()
-                    ->first();
+                $rate = VehicleRate::effectiveForCustomerOn(
+                    $customerName,
+                    $visit->vehicle_type,
+                    $transactionDate,
+                    lockForUpdate: true,
+                );
 
                 if ($rate === null) {
                     throw ValidationException::withMessages([
