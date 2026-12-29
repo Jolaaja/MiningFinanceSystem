@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use RuntimeException;
@@ -85,20 +86,6 @@ class VehicleVisitController extends Controller
         $customerName = trim($validated['customer_name']);
         $plateNumber = mb_strtoupper(trim($validated['plate_number']));
         $arrivedAt = Carbon::parse($validated['operational_date'])->setTimeFrom(now());
-        $hasRate = VehicleRate::query()
-            ->where('vehicle_type', $validated['vehicle_type'])
-            ->whereDate('effective_from', '<=', $validated['operational_date'])
-            ->where(function (Builder $query) use ($customerName): void {
-                $query->where('customer_name', '*')
-                    ->orWhere('customer_name', $customerName);
-            })
-            ->exists();
-
-        if (! $hasRate) {
-            return back()->withErrors([
-                'vehicle_type' => 'Tarif customer dan jenis kendaraan ini belum ditetapkan Keuangan.',
-            ])->withInput($request->except('arrival_photo'));
-        }
 
         /** @var User $user */
         $user = $request->user();
@@ -112,7 +99,7 @@ class VehicleVisitController extends Controller
                 }
 
                 $visit = VehicleVisit::query()->create([
-                    'visit_number' => 'PENDING-'.str()->uuid(),
+                    'visit_number' => 'PENDING-'.Str::random(24),
                     'customer_name' => $customerName,
                     'vehicle_type' => $validated['vehicle_type'],
                     'material_type' => $validated['material_type'],

@@ -93,6 +93,7 @@ class VehicleVisitWorkflowTest extends TestCase
         $this->assertSame(VehicleVisit::MATERIAL_SCREENED, $visit->material_type);
         $this->assertSame(now()->toIso8601String(), $visit->arrived_at->toIso8601String());
         $this->assertNull($visit->departed_at);
+        $this->assertLessThanOrEqual(32, strlen($visit->visit_number));
         $this->assertStringStartsWith('PU-'.today()->format('Ymd').'-', $visit->visit_number);
         Storage::disk('local')->assertExists($visit->arrival_photo_path);
 
@@ -111,6 +112,66 @@ class VehicleVisitWorkflowTest extends TestCase
             ->assertSeeText('B 1234 XX')
             ->assertSeeText('Diayak')
             ->assertSeeText('Rp 1.250.000');
+    }
+
+    public function test_manager_can_record_before_rates_exist_and_finance_must_set_rates_before_locking_recap(): void
+    {
+        $this->freezeTime();
+        Storage::fake('local');
+        $manager = User::factory()->create(['role' => 'operator']);
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($manager)
+            ->get(route('vehicle-visits.dump-truck.create'))
+            ->assertOk()
+            ->assertSeeText('Kendaraan tetap bisa dicatat.')
+            ->assertSeeText('Input DT masuk');
+
+        $this->post(route('vehicle-visits.dump-truck.store'), [
+            'operational_date' => today()->toDateString(),
+            'customer_name' => 'Customer Baru',
+            'material_type' => VehicleVisit::MATERIAL_SCREENED,
+            'plate_number' => 'B 1234 XX',
+            'arrival_photo' => UploadedFile::fake()->image('arrival.jpg'),
+        ])->assertRedirect(route('vehicle-visits.dump-truck.create'));
+
+        $visit = VehicleVisit::query()->sole();
+        $this->put(route('vehicle-visits.depart', $visit), [
+            'departure_photo' => UploadedFile::fake()->image('departure.jpg'),
+        ])->assertRedirect(route('vehicle-visits.dump-truck.create'));
+
+        $this->actingAs($finance)
+            ->get(route('vehicle-revenue.index', ['date' => today()->toDateString()]))
+            ->assertOk()
+            ->assertViewHas('hasMissingRates', true)
+            ->assertSeeText('Tarif belum ada');
+
+        $this->post(route('vehicle-revenue.lock'), [
+            'recap_date' => today()->toDateString(),
+        ])
+            ->assertSessionHasErrors('recap_date');
+        $this->assertDatabaseCount('vehicle_revenue_recaps', 0);
+
+        VehicleRate::query()->create([
+            'customer_name' => '*',
+            'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+            'effective_from' => today()->toDateString(),
+            'rate' => 1250000,
+            'updated_by' => $finance->id,
+        ]);
+
+        $this->get(route('vehicle-revenue.index', ['date' => today()->toDateString()]))
+            ->assertOk()
+            ->assertViewHas('hasMissingRates', false)
+            ->assertSeeText('Rp 1.250.000');
+
+        $this->post(route('vehicle-revenue.lock'), [
+            'recap_date' => today()->toDateString(),
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('vehicle_revenue_recaps', [
+            'total_amount' => 1250000,
+        ]);
     }
 
     public function test_split_input_routes_determine_the_vehicle_type(): void

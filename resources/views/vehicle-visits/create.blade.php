@@ -9,72 +9,68 @@
     </div>
 
     @if (! $hasEntryRates)
-        <section class="panel empty-state">
+        <section class="panel">
             <span aria-hidden="true">!</span>
-            <strong>Tarif customer belum disiapkan</strong>
-            <p>Minta Keuangan menambahkan customer dan tarif DT/CD sebelum kendaraan dicatat.</p>
-        </section>
-    @else
-        <section class="panel form-panel">
-            <div class="panel-heading">
-                <div>
-                    <h3>Input {{ $vehicleTypes[$selectedVehicleType] }} masuk</h3>
-                    <p class="muted">Pastikan nomor polisi terlihat jelas pada foto.</p>
-                </div>
-            </div>
-            @error('vehicle_type')
-                <p class="alert alert-error">{{ $message }}</p>
-            @enderror
-            <form method="POST" action="{{ route($selectedVehicleType === \App\Models\VehicleVisit::VEHICLE_DUMP_TRUCK ? 'vehicle-visits.dump-truck.store' : 'vehicle-visits.colt-diesel.store') }}" enctype="multipart/form-data" class="form-stack">
-                @csrf
-                <div class="form-grid">
-                    <div class="field">
-                        <span class="field-label">Tanggal</span>
-                        <label class="sr-only" for="operational_date">Tanggal operasional</label>
-                        <input id="operational_date" name="operational_date" type="date" max="{{ today()->toDateString() }}" value="{{ old('operational_date', today()->toDateString()) }}" required>
-                        <small class="form-hint">Jam masuk tetap dicatat otomatis saat formulir disimpan.</small>
-                        @error('operational_date')<small class="field-error">{{ $message }}</small>@enderror
-                    </div>
-                    <div class="field">
-                        <span class="field-label">Nomor catatan</span>
-                        <strong>Dibuat otomatis setelah disimpan</strong>
-                    </div>
-                    <div class="field">
-                        <label for="customer_name">Customer <span class="required">*</span></label>
-                        <input id="customer_name" name="customer_name" value="{{ old('customer_name') }}" maxlength="255" list="vehicle-customers" placeholder="Masukkan nama customer" required>
-                        <datalist id="vehicle-customers">
-                            @foreach ($customers as $customer)
-                                <option value="{{ $customer }}">
-                            @endforeach
-                        </datalist>
-                        @error('customer_name')<small class="field-error">{{ $message }}</small>@enderror
-                    </div>
-                    <div class="field field-full">
-                        <label for="material_type">Jenis material <span class="required">*</span></label>
-                        <select id="material_type" name="material_type" required>
-                            <option value="">Pilih jenis material</option>
-                            @foreach ($materialTypes as $value => $label)
-                                <option value="{{ $value }}" @selected(old('material_type') === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        @error('material_type')<small class="field-error">{{ $message }}</small>@enderror
-                    </div>
-                    <div class="field field-full">
-                        <label for="plate_number">Nomor polisi <span class="required">*</span></label>
-                        <input id="plate_number" name="plate_number" value="{{ old('plate_number') }}" maxlength="32" placeholder="Contoh: B 1234 XX" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-                        @error('plate_number')<small class="field-error">{{ $message }}</small>@enderror
-                    </div>
-                    <div class="field field-full">
-                        <label for="arrival_photo">Foto kendaraan masuk <span class="required">*</span></label>
-                        <input id="arrival_photo" name="arrival_photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
-                        <small class="form-hint">Ambil foto langsung saat kendaraan tiba. JPG, PNG, atau WebP; maksimal 5 MB.</small>
-                        @error('arrival_photo')<small class="field-error">{{ $message }}</small>@enderror
-                    </div>
-                </div>
-                <div class="form-actions"><button class="button button-primary" type="submit">Simpan {{ $vehicleTypes[$selectedVehicleType] }} masuk</button></div>
-            </form>
+            <strong>Tarif {{ $vehicleTypes[$selectedVehicleType] }} belum tersedia</strong>
+            <p>Kendaraan tetap bisa dicatat. Keuangan perlu menyiapkan tarif yang berlaku sebelum rekap pemasukan dikunci.</p>
         </section>
     @endif
+    <section class="panel form-panel">
+        <div class="panel-heading">
+            <div>
+                <h3>Input {{ $vehicleTypes[$selectedVehicleType] }} masuk</h3>
+                <p class="muted">Pastikan nomor polisi terlihat jelas pada foto.</p>
+            </div>
+        </div>
+        <form method="POST" action="{{ route($selectedVehicleType === \App\Models\VehicleVisit::VEHICLE_DUMP_TRUCK ? 'vehicle-visits.dump-truck.store' : 'vehicle-visits.colt-diesel.store') }}" enctype="multipart/form-data" class="form-stack">
+            @csrf
+            <div class="form-grid">
+                <div class="field">
+                    <span class="field-label">Tanggal</span>
+                    <label class="sr-only" for="operational_date">Tanggal operasional</label>
+                    <input id="operational_date" name="operational_date" type="date" max="{{ today()->toDateString() }}" value="{{ old('operational_date', today()->toDateString()) }}" required>
+                    <small class="form-hint">Jam masuk tetap dicatat otomatis saat formulir disimpan.</small>
+                    @error('operational_date')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field">
+                    <span class="field-label">Nomor catatan</span>
+                    <strong>Dibuat otomatis setelah disimpan</strong>
+                </div>
+                <div class="field">
+                    <label for="customer_name">Customer <span class="required">*</span></label>
+                    <input id="customer_name" name="customer_name" value="{{ old('customer_name') }}" maxlength="255" list="vehicle-customers" placeholder="Masukkan nama customer" required>
+                    <datalist id="vehicle-customers">
+                        @foreach ($customers as $customer)
+                            <option value="{{ $customer }}">
+                        @endforeach
+                    </datalist>
+                    @error('customer_name')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field field-full">
+                    <label for="material_type">Jenis material <span class="required">*</span></label>
+                    <select id="material_type" name="material_type" required>
+                        <option value="">Pilih jenis material</option>
+                        @foreach ($materialTypes as $value => $label)
+                            <option value="{{ $value }}" @selected(old('material_type') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    @error('material_type')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field field-full">
+                    <label for="plate_number">Nomor polisi <span class="required">*</span></label>
+                    <input id="plate_number" name="plate_number" value="{{ old('plate_number') }}" maxlength="32" placeholder="Contoh: B 1234 XX" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+                    @error('plate_number')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field field-full">
+                    <label for="arrival_photo">Foto kendaraan masuk <span class="required">*</span></label>
+                    <input id="arrival_photo" name="arrival_photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
+                    <small class="form-hint">Ambil foto langsung saat kendaraan tiba. JPG, PNG, atau WebP; maksimal 5 MB.</small>
+                    @error('arrival_photo')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+            </div>
+            <div class="form-actions"><button class="button button-primary" type="submit">Simpan {{ $vehicleTypes[$selectedVehicleType] }} masuk</button></div>
+        </form>
+    </section>
 
     <section class="panel">
         <div class="panel-heading">

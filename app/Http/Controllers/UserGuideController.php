@@ -26,12 +26,12 @@ class UserGuideController extends Controller
                     ['label' => 'Riwayat Pesanan Unit', 'url' => route('vehicle-revenue.index'), 'icon' => 'RU'],
                     ['label' => 'Dokumentasi Kendaraan', 'url' => route('vehicle-documentation.index'), 'icon' => 'DK'],
                 ],
-                'notice' => 'Pastikan customer, jenis kendaraan, jenis material (diayak atau tidak diayak), dan nomor polisi sesuai sebelum menyimpan. Pilih tanggal operasional yang benar; jam masuk dan keluar dicatat otomatis. Catatan masuk hanya dapat diselesaikan oleh Manager yang membuatnya. Riwayat dan dokumentasi yang tersedia hanya milik akun Anda. Manager Lapangan tidak melihat rekap pemasukan atau mengatur tarif; hubungi Keuangan jika customer atau tarif belum tersedia.',
+                'notice' => 'Pastikan customer, jenis kendaraan, jenis material (diayak atau tidak diayak), dan nomor polisi sesuai sebelum menyimpan. Pilih tanggal operasional yang benar; jam masuk dan keluar dicatat otomatis. Catatan masuk hanya dapat diselesaikan oleh Manager yang membuatnya. Riwayat dan dokumentasi yang tersedia hanya milik akun Anda. Manager Lapangan tidak melihat rekap pemasukan atau mengatur tarif, tetapi tetap dapat mencatat kendaraan saat tarif belum tersedia; Keuangan harus menyiapkan tarif sebelum rekap dikunci.',
                 'steps' => [
                     [
                         'icon' => 'DT',
                         'title' => 'Catat kendaraan DT atau CD',
-                        'description' => 'Buka menu input sesuai jenis kendaraan, pilih tanggal operasional, isi customer, jenis material (diayak atau tidak diayak), dan nomor polisi, lalu ambil foto kendaraan saat masuk. Jam dan nomor catatan dibuat otomatis.',
+                        'description' => 'Buka menu input sesuai jenis kendaraan, pilih tanggal operasional, isi customer, jenis material (diayak atau tidak diayak), dan nomor polisi, lalu ambil foto kendaraan saat masuk. Kendaraan tetap dapat dicatat jika tarif belum tersedia, tetapi Keuangan perlu melengkapi tarif sebelum mengunci rekap pemasukan. Jam dan nomor catatan dibuat otomatis.',
                         'links' => [
                             ['label' => 'Input Kendaraan DT', 'url' => route('vehicle-visits.dump-truck.create')],
                             ['label' => 'Input Kendaraan CD', 'url' => route('vehicle-visits.colt-diesel.create')],
