@@ -266,9 +266,18 @@
 
     <section class="report-grid" id="report-income">
         <article class="panel">
-            <div class="panel-heading"><div><h3>Pemasukan operasional DT/CD</h3><p class="muted">Kendaraan selesai keluar dikalikan tarif efektif tanggal transaksi</p></div></div>
+            <div class="panel-heading"><div><h3>Pemasukan operasional DT/CD</h3><p class="muted">Kendaraan selesai keluar dikalikan tarif efektif tanggal transaksi. Unit tanpa tarif belum masuk nilai pemasukan.</p></div></div>
             @forelse ($operationalIncomeDetails as $item)
-                <div class="report-line"><span>{{ $item['label'] }}<small>{{ number_format($item['count'], 0, ',', '.') }} unit selesai</small></span><strong>Rp {{ number_format($item['amount'], 0, ',', '.') }}</strong></div>
+                <div class="report-line">
+                    <span>
+                        {{ $item['label'] }}
+                        <small>{{ number_format($item['count'], 0, ',', '.') }} unit selesai</small>
+                        @if ($item['unpriced_count'] > 0)
+                            <small><span class="badge badge-pending">Tarif belum tersedia: {{ number_format($item['unpriced_count'], 0, ',', '.') }} unit</span></small>
+                        @endif
+                    </span>
+                    <strong>Rp {{ number_format($item['amount'], 0, ',', '.') }}</strong>
+                </div>
             @empty
                 <p class="muted">Belum ada pemasukan operasional DT/CD pada periode ini.</p>
             @endforelse

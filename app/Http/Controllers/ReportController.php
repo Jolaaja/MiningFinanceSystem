@@ -19,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -660,7 +661,10 @@ class ReportController extends Controller
             ->whereDate('expense_date', '<=', $endDate);
     }
 
-    private function operationalIncomeDetails(string $startDate, string $endDate)
+    /**
+     * @return Collection<int, array{label: string, count: int, unpriced_count: int, amount: int}>
+     */
+    private function operationalIncomeDetails(string $startDate, string $endDate): Collection
     {
         $visits = VehicleVisit::query()
             ->whereBetween('arrived_at', [
@@ -678,18 +682,27 @@ class ReportController extends Controller
             }
 
             $amount = 0;
+            $unpricedCount = 0;
             foreach ($typeVisits as $visit) {
                 $rate = VehicleRate::effectiveForCustomerOn(
                     $visit->customer_name,
                     $visit->vehicle_type,
                     $visit->arrived_at->toDateString(),
                 );
-                $amount += (int) ($rate?->rate ?? 0);
+
+                if ($rate === null) {
+                    $unpricedCount++;
+
+                    continue;
+                }
+
+                $amount += $rate->rate;
             }
 
             $details->push([
                 'label' => 'Operasional '.$label,
                 'count' => $typeVisits->count(),
+                'unpriced_count' => $unpricedCount,
                 'amount' => $amount,
             ]);
         }

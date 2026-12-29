@@ -1301,6 +1301,45 @@ class FinanceWorkflowTest extends TestCase
                 && $details->sole()['count'] === 2);
     }
 
+    public function test_finance_report_marks_completed_visits_without_effective_rates_as_pending(): void
+    {
+        $this->freezeTime();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $manager = User::factory()->create(['role' => 'operator']);
+        VehicleRate::query()->create([
+            'customer_name' => 'Customer Bertarif',
+            'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+            'effective_from' => today()->toDateString(),
+            'rate' => 1250000,
+            'updated_by' => $finance->id,
+        ]);
+
+        foreach ([
+            ['customer_name' => 'Customer Bertarif', 'visit_number' => 'VISIT-PRICED'],
+            ['customer_name' => 'Customer Belum Bertarif', 'visit_number' => 'VISIT-UNPRICED'],
+        ] as $visit) {
+            VehicleVisit::query()->create([
+                ...$visit,
+                'vehicle_type' => VehicleVisit::VEHICLE_DUMP_TRUCK,
+                'plate_number' => 'B 1234 NKM',
+                'arrived_at' => now()->setTime(8, 0),
+                'arrival_photo_path' => 'vehicle-visits/arrival.jpg',
+                'departed_at' => now()->setTime(10, 0),
+                'departure_photo_path' => 'vehicle-visits/departure.jpg',
+                'recorded_by' => $manager->id,
+            ]);
+        }
+
+        $this->actingAs($finance)
+            ->get(route('reports.index', ['month' => today()->format('Y-m')]))
+            ->assertOk()
+            ->assertSeeText('Tarif belum tersedia: 1 unit')
+            ->assertSeeText('Unit tanpa tarif belum masuk nilai pemasukan.')
+            ->assertViewHas('operationalIncomeDetails', fn ($details): bool => $details->sole()['amount'] === 1250000
+                && $details->sole()['count'] === 2
+                && $details->sole()['unpriced_count'] === 1);
+    }
+
     public function test_owner_report_does_not_expose_finance_only_trip_details(): void
     {
         $owner = User::factory()->create(['role' => 'owner']);
