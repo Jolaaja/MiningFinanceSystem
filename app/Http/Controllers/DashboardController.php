@@ -34,7 +34,18 @@ class DashboardController extends Controller
         /** @var User $user */
         $user = $request->user();
         if ($user->role === 'operator') {
-            return redirect()->route('vehicle-visits.create');
+            $visits = VehicleVisit::query()
+                ->where('recorded_by', $user->id)
+                ->latest('arrived_at')
+                ->latest('id');
+
+            return view('operator-dashboard', [
+                'todayVisitCount' => (clone $visits)->whereDate('arrived_at', today())->count(),
+                'openVisitCount' => (clone $visits)->whereNull('departed_at')->count(),
+                'recentVisits' => $visits->limit(5)->get(),
+                'vehicleTypes' => VehicleVisit::vehicleTypes(),
+                'materialTypes' => VehicleVisit::materialTypes(),
+            ]);
         }
         $canReview = $user->canReviewFinance();
         $canViewAll = $user->canViewAllOperations();
@@ -104,7 +115,7 @@ class DashboardController extends Controller
         $periodVehicleRevenue = 0;
         foreach ($periodVehicleVisits as $visit) {
             $rate = VehicleRate::query()
-                ->where('customer_name', '*')
+                ->where('customer_name', $visit->customer_name)
                 ->where('vehicle_type', $visit->vehicle_type)
                 ->whereDate('effective_from', '<=', $visit->arrived_at->toDateString())
                 ->latest('effective_from')
@@ -112,7 +123,7 @@ class DashboardController extends Controller
                 ->first();
             if ($rate === null) {
                 $rate = VehicleRate::query()
-                    ->where('customer_name', $visit->customer_name)
+                    ->where('customer_name', '*')
                     ->where('vehicle_type', $visit->vehicle_type)
                     ->whereDate('effective_from', '<=', $visit->arrived_at->toDateString())
                     ->latest('effective_from')

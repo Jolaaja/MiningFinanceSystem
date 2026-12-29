@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
-@section('title', 'Data Operasional & Pemasukan')
-@section('heading', 'Data Operasional & Pemasukan')
+@section('title', 'Riwayat Pesanan Unit & Pemasukan Harian')
+@section('heading', 'Riwayat Pesanan Unit & Pemasukan Harian')
 
 @section('content')
     <section class="panel" id="data-operasional">
         <div class="panel-heading">
             <div>
-                <h3>Data Operasional</h3>
+                <h3>Riwayat Pesanan Unit</h3>
                 <p class="muted">Data kendaraan ditarik otomatis dari catatan pengawas.</p>
             </div>
         </div>
@@ -16,6 +16,15 @@
             <div class="field">
                 <label for="operational-date">Tanggal operasional</label>
                 <input id="operational-date" name="date" type="date" max="{{ today()->toDateString() }}" value="{{ $date }}">
+            </div>
+            <div class="field">
+                <label for="visit-customer">Customer</label>
+                <select id="visit-customer" name="customer">
+                    <option value="">Semua customer</option>
+                    @foreach ($customers as $customer)
+                        <option value="{{ $customer }}" @selected(($filters['customer'] ?? '') === $customer)>{{ $customer }}</option>
+                    @endforeach
+                </select>
             </div>
             <div class="field">
                 <label for="visit-type">Jenis kendaraan</label>
@@ -65,6 +74,7 @@
                             <th>Customer</th>
                             <th>Nomor polisi</th>
                             <th>Jenis</th>
+                            <th>Material</th>
                             <th>Jam masuk</th>
                             <th>Jam keluar</th>
                             <th>Status</th>
@@ -78,6 +88,7 @@
                                 <td><span class="mobile-table-label">Customer</span>{{ $visit->customer_name }}</td>
                                 <td><span class="mobile-table-label">Nomor polisi</span>{{ $visit->plate_number }}</td>
                                 <td><span class="mobile-table-label">Jenis</span>{{ $vehicleTypes[$visit->vehicle_type] ?? $visit->vehicle_type }}</td>
+                                <td><span class="mobile-table-label">Material</span>{{ $materialTypes[$visit->material_type] ?? 'Belum dicatat' }}</td>
                                 <td><span class="mobile-table-label">Jam masuk</span>{{ $visit->arrived_at->format('H:i') }}</td>
                                 <td><span class="mobile-table-label">Jam keluar</span>{{ $visit->departed_at?->format('H:i') ?? 'Belum keluar' }}</td>
                                 <td><span class="mobile-table-label">Status</span>
@@ -174,13 +185,31 @@
         <div class="panel-heading">
             <div>
                 <h3>Pengaturan Tarif</h3>
-                <p class="muted">Tarif DT/CD berlaku berdasarkan tanggal efektif.</p>
+                <p class="muted">Tarif khusus customer digunakan lebih dulu; tarif umum berlaku jika tarif customer belum ditetapkan.</p>
             </div>
         </div>
+
+        <form method="GET" action="{{ route('vehicle-revenue.index') }}" class="filter-row">
+            <input type="hidden" name="date" value="{{ $date }}">
+            <div class="field">
+                <label for="rate-customer">Pilih tarif customer</label>
+                <input id="rate-customer" name="rate_customer" value="{{ $rateCustomer === '*' ? '' : $rateCustomer }}" maxlength="255" list="vehicle-rate-customers" placeholder="Kosongkan untuk tarif umum">
+                <datalist id="vehicle-rate-customers">
+                    @foreach ($customers as $customer)
+                        <option value="{{ $customer }}">
+                    @endforeach
+                </datalist>
+                <small class="form-hint">Isi nama customer untuk mengatur tarif khusus; kosongkan untuk tarif umum.</small>
+            </div>
+            <div class="filter-actions">
+                <button class="button button-secondary" type="submit">Tampilkan tarif</button>
+            </div>
+        </form>
 
         <form method="POST" action="{{ route('vehicle-revenue.rates.store') }}" class="form-stack">
             @csrf
             <input type="hidden" name="date" value="{{ $date }}">
+            <input type="hidden" name="customer_name" value="{{ $rateCustomer === '*' ? '' : $rateCustomer }}">
             <div class="form-grid">
                 <div class="field">
                     <label for="effective-from">Tanggal mulai berlaku</label>
@@ -204,10 +233,11 @@
         </form>
 
         <details class="panel-subsection">
-            <summary><strong>Salin tarif</strong></summary>
+            <summary><strong>Salin tarif {{ $rateCustomer === '*' ? 'umum' : 'customer · '.$rateCustomer }}</strong></summary>
             <form method="POST" action="{{ route('vehicle-revenue.rates.copy') }}" class="form-grid">
                 @csrf
                 <input type="hidden" name="date" value="{{ $date }}">
+                <input type="hidden" name="customer_name" value="{{ $rateCustomer === '*' ? '' : $rateCustomer }}">
                 <div class="field">
                     <label for="source-date">Dari tanggal</label>
                     <input id="source-date" name="source_date" type="date" value="{{ $date }}" required>
@@ -227,17 +257,18 @@
         </div>
         <div class="table-wrap">
             <table>
-                <thead><tr><th>Berlaku mulai</th><th>Jenis</th><th>Tarif</th><th>Diubah oleh</th></tr></thead>
+                <thead><tr><th>Customer</th><th>Berlaku mulai</th><th>Jenis</th><th>Tarif</th><th>Diubah oleh</th></tr></thead>
                 <tbody>
                     @forelse ($rates as $rate)
                         <tr>
+                            <td>{{ $rate->customer_name === '*' ? 'Tarif umum' : $rate->customer_name }}</td>
                             <td>{{ $rate->effective_from->format('d M Y') }}</td>
                             <td>{{ $vehicleTypes[$rate->vehicle_type] ?? $rate->vehicle_type }}</td>
                             <td class="amount">Rp {{ number_format($rate->rate, 0, ',', '.') }}</td>
                             <td>{{ $rate->updater->name }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="4">Belum ada tarif.</td></tr>
+                        <tr><td colspan="5">Belum ada tarif.</td></tr>
                     @endforelse
                 </tbody>
             </table>

@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Input kendaraan DT/CD')
-@section('heading', 'Input kendaraan DT/CD')
+@section('title', 'Input kendaraan '.$vehicleTypes[$selectedVehicleType])
+@section('heading', 'Input kendaraan '.$vehicleTypes[$selectedVehicleType])
 
 @section('content')
     <div class="page-intro">
-        <p class="muted">Catat kendaraan saat masuk dan lengkapi foto keluar sebelum meninggalkan lokasi. Waktu dan nomor catatan dibuat otomatis.</p>
+        <p class="muted">Catat kendaraan {{ strtolower($vehicleTypes[$selectedVehicleType]) }} saat masuk dan lengkapi foto keluar sebelum meninggalkan lokasi. Jam dan nomor catatan dibuat otomatis.</p>
     </div>
 
     @if (! $hasEntryRates)
@@ -18,17 +18,22 @@
         <section class="panel form-panel">
             <div class="panel-heading">
                 <div>
-                    <h3>Input kendaraan masuk</h3>
+                    <h3>Input {{ $vehicleTypes[$selectedVehicleType] }} masuk</h3>
                     <p class="muted">Pastikan nomor polisi terlihat jelas pada foto.</p>
                 </div>
             </div>
-            <form method="POST" action="{{ route('vehicle-visits.store') }}" enctype="multipart/form-data" class="form-stack">
+            @error('vehicle_type')
+                <p class="alert alert-error">{{ $message }}</p>
+            @enderror
+            <form method="POST" action="{{ route($selectedVehicleType === \App\Models\VehicleVisit::VEHICLE_DUMP_TRUCK ? 'vehicle-visits.dump-truck.store' : 'vehicle-visits.colt-diesel.store') }}" enctype="multipart/form-data" class="form-stack">
                 @csrf
                 <div class="form-grid">
                     <div class="field">
                         <span class="field-label">Tanggal</span>
-                        <strong>{{ today()->translatedFormat('d F Y') }}</strong>
-                        <small class="form-hint">Mengikuti tanggal server.</small>
+                        <label class="sr-only" for="operational_date">Tanggal operasional</label>
+                        <input id="operational_date" name="operational_date" type="date" max="{{ today()->toDateString() }}" value="{{ old('operational_date', today()->toDateString()) }}" required>
+                        <small class="form-hint">Jam masuk tetap dicatat otomatis saat formulir disimpan.</small>
+                        @error('operational_date')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                     <div class="field">
                         <span class="field-label">Nomor catatan</span>
@@ -44,15 +49,15 @@
                         </datalist>
                         @error('customer_name')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
-                    <div class="field">
-                        <label for="vehicle_type">Jenis kendaraan <span class="required">*</span></label>
-                        <select id="vehicle_type" name="vehicle_type" required>
-                            <option value="">Pilih jenis kendaraan</option>
-                            @foreach ($vehicleTypes as $value => $label)
-                                <option value="{{ $value }}" @selected(old('vehicle_type') === $value)>{{ $label }}</option>
+                    <div class="field field-full">
+                        <label for="material_type">Jenis material <span class="required">*</span></label>
+                        <select id="material_type" name="material_type" required>
+                            <option value="">Pilih jenis material</option>
+                            @foreach ($materialTypes as $value => $label)
+                                <option value="{{ $value }}" @selected(old('material_type') === $value)>{{ $label }}</option>
                             @endforeach
                         </select>
-                        @error('vehicle_type')<small class="field-error">{{ $message }}</small>@enderror
+                        @error('material_type')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                     <div class="field field-full">
                         <label for="plate_number">Nomor polisi <span class="required">*</span></label>
@@ -66,7 +71,7 @@
                         @error('arrival_photo')<small class="field-error">{{ $message }}</small>@enderror
                     </div>
                 </div>
-                <div class="form-actions"><button class="button button-primary" type="submit">Simpan kendaraan masuk</button></div>
+                <div class="form-actions"><button class="button button-primary" type="submit">Simpan {{ $vehicleTypes[$selectedVehicleType] }} masuk</button></div>
             </form>
         </section>
     @endif

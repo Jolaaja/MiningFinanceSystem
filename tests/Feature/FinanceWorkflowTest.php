@@ -41,7 +41,7 @@ class FinanceWorkflowTest extends TestCase
         $this->post(route('login.store'), [
             'email' => $user->email,
             'password' => 'password',
-        ])->assertRedirect(route('vehicle-visits.create'));
+        ])->assertRedirect(route('dashboard'));
 
         $this->assertAuthenticatedAs($user);
     }
@@ -61,7 +61,7 @@ class FinanceWorkflowTest extends TestCase
         ])->assertStatus(429);
     }
 
-    public function test_operator_can_submit_expenses_and_only_view_their_own_records(): void
+    public function test_operator_cannot_open_or_submit_expenses(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);
         $otherOperator = User::factory()->create(['role' => 'operator']);
@@ -79,41 +79,18 @@ class FinanceWorkflowTest extends TestCase
             'description' => 'Solar milik operator kedua',
         ]);
 
-        Storage::fake('local');
         $this->actingAs($operator)
             ->get(route('expenses.index'))
-            ->assertOk()
-            ->assertSeeText($ownExpense->description)
-            ->assertDontSeeText($otherExpense->description)
-            ->assertViewHas('shortcutCounts', [
-                'all' => 1,
-                'pending' => 1,
-                'approved' => 0,
-                'rejected' => 0,
-                'unpaid' => 0,
-                'paid' => 0,
-            ]);
-        $this->get(route('expenses.history'))
-            ->assertOk()
-            ->assertSeeText($ownExpense->description)
-            ->assertDontSeeText($otherExpense->description);
-        $this->get(route('expenses.show', $otherExpense))->assertNotFound();
-        $this->get(route('expenses.create'))->assertOk();
+            ->assertForbidden();
+        $this->get(route('expenses.create'))->assertForbidden();
+        $this->get(route('expenses.show', $ownExpense))->assertForbidden();
         $this->post(route('expenses.store'), [
             'expense_category_id' => $category->id,
             'amount' => 123000,
             'description' => 'Solar operasional lapangan',
             'evidence' => UploadedFile::fake()->image('nota.png'),
-        ])->assertRedirect(route('expenses.index'));
-        $submittedExpense = Expense::query()
-            ->where('user_id', $operator->id)
-            ->where('expense_category_id', $category->id)
-            ->where('amount', 123000)
-            ->whereDate('expense_date', today()->toDateString())
-            ->where('expense_type', Expense::TYPE_MINE_OPERATIONAL)
-            ->where('status', Expense::STATUS_PENDING)
-            ->firstOrFail();
-        $this->assertModelExists($submittedExpense);
+        ])->assertForbidden();
+        $this->assertDatabaseCount('expenses', 2);
         $this->get(route('work-logs.index'))->assertForbidden();
         $this->get(route('deliveries.create'))->assertForbidden();
     }
@@ -381,7 +358,8 @@ class FinanceWorkflowTest extends TestCase
 
         $this->actingAs($operator)
             ->get(route('dashboard'))
-            ->assertRedirect(route('vehicle-visits.create'));
+            ->assertOk()
+            ->assertSeeText('Dashboard Manager Lapangan');
     }
 
     public function test_director_dashboard_keeps_fund_request_action_available_in_disclosure(): void
@@ -497,7 +475,7 @@ class FinanceWorkflowTest extends TestCase
         $this->assertDatabaseCount('expenses', 0);
     }
 
-    public function test_field_manager_cannot_submit_backdated_operational_records(): void
+    public function test_field_manager_cannot_submit_expenses_or_legacy_work_records(): void
     {
         $manager = User::factory()->create(['role' => 'operator']);
         $category = ExpenseCategory::factory()->create();
@@ -514,7 +492,7 @@ class FinanceWorkflowTest extends TestCase
                 'description' => 'Pengeluaran terlambat',
                 'evidence' => UploadedFile::fake()->image('nota.png'),
             ])
-            ->assertSessionHasErrors('expense_date');
+            ->assertForbidden();
 
         $this->post(route('work-logs.store'), [
             'equipment_id' => $equipment->id,
@@ -584,14 +562,12 @@ class FinanceWorkflowTest extends TestCase
 
         $this->actingAs($operator)
             ->get(route('expenses.index', ['q' => 'Keterangan milik operator lain']))
-            ->assertOk()
-            ->assertViewHas('expenses', fn ($expenses): bool => $expenses->total() === 0)
-            ->assertDontSeeText('Keterangan milik operator lain');
+            ->assertForbidden();
 
         $this->post(route('expenses.review', $expense), ['status' => Expense::STATUS_APPROVED])
             ->assertForbidden();
 
-        $this->get(route('expenses.evidence', $expense))->assertNotFound();
+        $this->get(route('expenses.evidence', $expense))->assertForbidden();
 
         $this->assertSame(Expense::STATUS_PENDING, $expense->fresh()->status);
     }
@@ -822,9 +798,9 @@ class FinanceWorkflowTest extends TestCase
             ->assertDontSee('<script>alert("xss")</script>', false);
     }
 
-    public function test_operator_must_upload_a_new_expense_photo(): void
+    public function test_finance_must_upload_a_new_expense_photo(): void
     {
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'finance']);
         $category = ExpenseCategory::factory()->create();
         Storage::fake('local');
 

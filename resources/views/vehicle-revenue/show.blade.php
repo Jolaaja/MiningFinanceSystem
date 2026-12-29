@@ -21,6 +21,7 @@
             <div><dt>Customer</dt><dd>{{ $visit->customer_name }}</dd></div>
             <div><dt>Nomor polisi</dt><dd>{{ $visit->plate_number }}</dd></div>
             <div><dt>Jenis kendaraan</dt><dd>{{ $vehicleTypes[$visit->vehicle_type] ?? $visit->vehicle_type }}</dd></div>
+            <div><dt>Jenis material</dt><dd>{{ $materialTypes[$visit->material_type] ?? 'Belum dicatat' }}</dd></div>
             <div><dt>Jam masuk</dt><dd>{{ $visit->arrived_at->format('d M Y, H:i') }}</dd></div>
             <div><dt>Jam keluar</dt><dd>{{ $visit->departed_at?->format('d M Y, H:i') ?? 'Belum keluar' }}</dd></div>
             <div><dt>Dicatat oleh</dt><dd>{{ $visit->recorder->name }}</dd></div>

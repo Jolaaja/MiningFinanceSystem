@@ -32,6 +32,7 @@ use App\Http\Controllers\VehicleRevenueController;
 use App\Http\Controllers\VehicleVisitController;
 use App\Http\Controllers\WorkLogController;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Models\VehicleVisit;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard');
@@ -48,18 +49,41 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::get('/kendaraan-masuk', [VehicleVisitController::class, 'create'])
         ->middleware('can:record-vehicle-visits')
         ->name('vehicle-visits.create');
+    Route::get('/kendaraan-masuk/dt', [VehicleVisitController::class, 'create'])
+        ->middleware('can:record-vehicle-visits')
+        ->defaults('vehicleType', VehicleVisit::VEHICLE_DUMP_TRUCK)
+        ->name('vehicle-visits.dump-truck.create');
+    Route::post('/kendaraan-masuk/dt', [VehicleVisitController::class, 'store'])
+        ->middleware('can:record-vehicle-visits')
+        ->defaults('vehicleType', VehicleVisit::VEHICLE_DUMP_TRUCK)
+        ->name('vehicle-visits.dump-truck.store');
+    Route::get('/kendaraan-masuk/cd', [VehicleVisitController::class, 'create'])
+        ->middleware('can:record-vehicle-visits')
+        ->defaults('vehicleType', VehicleVisit::VEHICLE_COLT_DIESEL)
+        ->name('vehicle-visits.colt-diesel.create');
+    Route::post('/kendaraan-masuk/cd', [VehicleVisitController::class, 'store'])
+        ->middleware('can:record-vehicle-visits')
+        ->defaults('vehicleType', VehicleVisit::VEHICLE_COLT_DIESEL)
+        ->name('vehicle-visits.colt-diesel.store');
     Route::post('/kendaraan-masuk', [VehicleVisitController::class, 'store'])
         ->middleware('can:record-vehicle-visits')
         ->name('vehicle-visits.store');
     Route::put('/kendaraan-masuk/{vehicleVisit}/keluar', [VehicleVisitController::class, 'depart'])
         ->middleware('can:record-vehicle-visits')
         ->name('vehicle-visits.depart');
+    Route::get('/riwayat-pesanan-unit', [VehicleRevenueController::class, 'index'])
+        ->middleware('can:view-vehicle-history')
+        ->name('vehicle-revenue.index');
+    Route::get('/dokumentasi-kendaraan', [VehicleVisitController::class, 'documentation'])
+        ->middleware('can:record-vehicle-visits')
+        ->name('vehicle-documentation.index');
+    Route::get('/riwayat-pesanan-unit/{vehicleVisit}/foto/{side}', [VehicleRevenueController::class, 'photo'])
+        ->middleware('can:view-vehicle-history')
+        ->name('vehicle-revenue.photo');
     Route::middleware('can:review-finance')->group(function (): void {
-        Route::get('/riwayat-pesanan-unit', [VehicleRevenueController::class, 'index'])->name('vehicle-revenue.index');
         Route::post('/riwayat-pesanan-unit/tarif', [VehicleRevenueController::class, 'storeRate'])->name('vehicle-revenue.rates.store');
         Route::post('/riwayat-pesanan-unit/tarif/salin', [VehicleRevenueController::class, 'copyRate'])->name('vehicle-revenue.rates.copy');
         Route::post('/riwayat-pesanan-unit/kunci-rekap', [VehicleRevenueController::class, 'lockRecap'])->name('vehicle-revenue.lock');
-        Route::get('/riwayat-pesanan-unit/{vehicleVisit}/foto/{side}', [VehicleRevenueController::class, 'photo'])->name('vehicle-revenue.photo');
         Route::get('/riwayat-pesanan-unit/{vehicleVisit}/rincian', [VehicleRevenueController::class, 'show'])->name('vehicle-revenue.show');
     });
     Route::get('/dashboard', DashboardController::class)->name('dashboard');

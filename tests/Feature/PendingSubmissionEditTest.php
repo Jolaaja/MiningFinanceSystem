@@ -159,7 +159,7 @@ class PendingSubmissionEditTest extends TestCase
         Storage::disk('local')->assertEmpty();
     }
 
-    public function test_field_manager_cannot_edit_or_resubmit_previous_day_records(): void
+    public function test_field_manager_cannot_edit_or_resubmit_expenses_or_legacy_activity_records(): void
     {
         $this->freezeTime();
         $manager = User::factory()->create(['role' => 'operator']);
@@ -193,8 +193,8 @@ class PendingSubmissionEditTest extends TestCase
 
         $this->actingAs($manager)
             ->get(route('expenses.edit', $pendingExpense))
-            ->assertStatus(409);
-        $this->get(route('expenses.resubmit', $rejectedExpense))->assertStatus(409);
+            ->assertForbidden();
+        $this->get(route('expenses.resubmit', $rejectedExpense))->assertForbidden();
         $this->get(route('work-logs.edit', $pendingWorkLog))->assertForbidden();
         $this->get(route('work-logs.resubmit', $rejectedWorkLog))->assertForbidden();
 

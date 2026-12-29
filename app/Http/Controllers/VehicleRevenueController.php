@@ -26,10 +26,16 @@ class VehicleRevenueController extends Controller
         $filters = $request->validate([
             'date' => ['nullable', 'date', 'before_or_equal:today'],
             'customer' => ['nullable', 'string', 'max:255'],
+            'rate_customer' => ['nullable', 'string', 'max:255'],
             'vehicle_type' => ['nullable', Rule::in(array_keys(VehicleVisit::vehicleTypes()))],
             'plate' => ['nullable', 'string', 'max:32'],
         ]);
+        if ($request->user()->role === 'operator') {
+            return $this->operatorHistory($request, $filters);
+        }
+
         $date = $filters['date'] ?? today()->toDateString();
+        $rateCustomer = trim($filters['rate_customer'] ?? '') ?: '*';
         $visitsQuery = VehicleVisit::query()
             ->with('recorder')
             ->whereDate('arrived_at', $date)
@@ -51,7 +57,22 @@ class VehicleRevenueController extends Controller
             ->with(['lines', 'locker'])
             ->whereDate('recap_date', $date)
             ->first();
-        $customers = VehicleVisit::query()->select('customer_name')->distinct()->orderBy('customer_name')->pluck('customer_name');
+        $customers = VehicleVisit::query()
+            ->select('customer_name')
+            ->distinct()
+            ->orderBy('customer_name')
+            ->pluck('customer_name')
+            ->merge(
+                VehicleRate::query()
+                    ->where('customer_name', '!=', '*')
+                    ->select('customer_name')
+                    ->distinct()
+                    ->orderBy('customer_name')
+                    ->pluck('customer_name'),
+            )
+            ->unique()
+            ->sort()
+            ->values();
 
         return view('vehicle-revenue.index', [
             'date' => $date,
@@ -62,11 +83,13 @@ class VehicleRevenueController extends Controller
             'recap' => $recap,
             'customers' => $customers,
             'vehicleTypes' => VehicleVisit::vehicleTypes(),
-            'rates' => VehicleRate::query()->with('updater')->where('customer_name', '*')->latest('effective_from')->latest('id')->paginate(20, ['*'], 'rates_page')->withQueryString(),
+            'materialTypes' => VehicleVisit::materialTypes(),
+            'rateCustomer' => $rateCustomer,
+            'rates' => VehicleRate::query()->with('updater')->latest('effective_from')->latest('id')->paginate(20, ['*'], 'rates_page')->withQueryString(),
             'selectedRates' => collect(VehicleVisit::vehicleTypes())
-                ->mapWithKeys(function (string $label, string $type) use ($date): array {
+                ->mapWithKeys(function (string $label, string $type) use ($date, $rateCustomer): array {
                     $rate = VehicleRate::query()
-                        ->where('customer_name', '*')
+                        ->where('customer_name', $rateCustomer)
                         ->where('vehicle_type', $type)
                         ->whereDate('effective_from', '<=', $date)
                         ->latest('effective_from')
@@ -84,21 +107,47 @@ class VehicleRevenueController extends Controller
     {
         $validated = $request->validate([
             'effective_from' => ['required', 'date'],
-            'dt_rate' => ['required', 'integer', 'min:1', 'max:999999999999999'],
-            'cd_rate' => ['required', 'integer', 'min:1', 'max:999999999999999'],
+            'customer_name' => ['nullable', 'string', 'max:255'],
+            'vehicle_type' => ['required_with:rate', Rule::in(array_keys(VehicleVisit::vehicleTypes()))],
+            'rate' => ['required_with:vehicle_type', 'integer', 'min:1', 'max:999999999999999'],
+            'dt_rate' => ['required_without:rate', 'integer', 'min:1', 'max:999999999999999'],
+            'cd_rate' => ['required_without:rate', 'integer', 'min:1', 'max:999999999999999'],
         ]);
+        $customerName = trim($validated['customer_name'] ?? '') ?: '*';
+        $rates = isset($validated['rate'])
+            ? [$validated['vehicle_type'] => $validated['rate']]
+            : [
+                VehicleVisit::VEHICLE_DUMP_TRUCK => $validated['dt_rate'],
+                VehicleVisit::VEHICLE_COLT_DIESEL => $validated['cd_rate'],
+            ];
+        $rateChanges = [];
+        foreach ($rates as $type => $rate) {
+            $rateChanges[$type.'_rate'] = ['new' => $rate];
+        }
         $auditableRate = null;
-        DB::transaction(function () use ($validated, $request, &$auditableRate): void {
-            foreach ([VehicleVisit::VEHICLE_DUMP_TRUCK => 'dt_rate', VehicleVisit::VEHICLE_COLT_DIESEL => 'cd_rate'] as $type => $field) {
-                $auditableRate = VehicleRate::query()->updateOrCreate(
-                    ['customer_name' => '*', 'vehicle_type' => $type, 'effective_from' => $validated['effective_from']],
-                    ['rate' => $validated[$field], 'updated_by' => $request->user()->id],
+        DB::transaction(function () use ($validated, $customerName, $rates, $request, &$auditableRate): void {
+            foreach ($rates as $type => $rate) {
+                $auditableRate = $this->saveRate(
+                    $customerName,
+                    $type,
+                    $validated['effective_from'],
+                    $rate,
+                    $request->user()->id,
                 );
             }
         });
-        $this->auditTrail->record($request->user(), 'vehicle_rate.saved', $auditableRate, "Tarif DT/CD disimpan untuk {$validated['effective_from']}.", ['dt_rate' => ['new' => $validated['dt_rate']], 'cd_rate' => ['new' => $validated['cd_rate']]]);
+        $this->auditTrail->record(
+            $request->user(),
+            'vehicle_rate.saved',
+            $auditableRate,
+            "Tarif DT/CD disimpan untuk {$validated['effective_from']}.",
+            ['customer_name' => ['new' => $customerName]] + $rateChanges,
+        );
 
-        return redirect()->route('vehicle-revenue.index', ['date' => $request->input('date') ?: today()->toDateString()])
+        return redirect()->route('vehicle-revenue.index', [
+            'date' => $request->input('date') ?: today()->toDateString(),
+            'rate_customer' => $customerName === '*' ? null : $customerName,
+        ])
             ->with('success', 'Tarif DT/CD berhasil disimpan.');
     }
 
@@ -108,13 +157,15 @@ class VehicleRevenueController extends Controller
             'source_date' => ['required', 'date'],
             'target_date' => ['required', 'date'],
             'date' => ['nullable', 'date'],
+            'customer_name' => ['nullable', 'string', 'max:255'],
         ]);
+        $customerName = trim($validated['customer_name'] ?? '') ?: '*';
 
         $auditableRate = null;
-        DB::transaction(function () use ($validated, $request, &$auditableRate): void {
+        DB::transaction(function () use ($validated, $customerName, $request, &$auditableRate): void {
             foreach (array_keys(VehicleVisit::vehicleTypes()) as $type) {
                 $source = VehicleRate::query()
-                    ->where('customer_name', '*')
+                    ->where('customer_name', $customerName)
                     ->where('vehicle_type', $type)
                     ->whereDate('effective_from', '<=', $validated['source_date'])
                     ->latest('effective_from')
@@ -126,16 +177,32 @@ class VehicleRevenueController extends Controller
                     ]);
                 }
 
-                $auditableRate = VehicleRate::query()->updateOrCreate(
-                    ['customer_name' => '*', 'vehicle_type' => $type, 'effective_from' => $validated['target_date']],
-                    ['rate' => $source->rate, 'updated_by' => $request->user()->id],
+                $auditableRate = $this->saveRate(
+                    $customerName,
+                    $type,
+                    $validated['target_date'],
+                    $source->rate,
+                    $request->user()->id,
                 );
             }
         });
 
-        $this->auditTrail->record($request->user(), 'vehicle_rate.copied', $auditableRate, "Tarif disalin dari {$validated['source_date']} ke {$validated['target_date']}.", []);
+        $this->auditTrail->record(
+            $request->user(),
+            'vehicle_rate.copied',
+            $auditableRate,
+            "Tarif disalin dari {$validated['source_date']} ke {$validated['target_date']}.",
+            [
+                'customer_name' => ['new' => $customerName],
+                'source_date' => ['new' => $validated['source_date']],
+                'target_date' => ['new' => $validated['target_date']],
+            ],
+        );
 
-        return redirect()->route('vehicle-revenue.index', ['date' => $validated['date'] ?? $validated['target_date']])
+        return redirect()->route('vehicle-revenue.index', [
+            'date' => $validated['date'] ?? $validated['target_date'],
+            'rate_customer' => $customerName === '*' ? null : $customerName,
+        ])
             ->with('success', 'Tarif berhasil disalin ke tanggal tujuan.');
     }
 
@@ -195,6 +262,34 @@ class VehicleRevenueController extends Controller
             ->get();
     }
 
+    private function saveRate(
+        string $customerName,
+        string $vehicleType,
+        string $effectiveFrom,
+        int $rate,
+        int $updatedBy,
+    ): VehicleRate {
+        $vehicleRate = VehicleRate::query()
+            ->where('customer_name', $customerName)
+            ->where('vehicle_type', $vehicleType)
+            ->whereDate('effective_from', $effectiveFrom)
+            ->first();
+
+        if ($vehicleRate === null) {
+            $vehicleRate = new VehicleRate([
+                'customer_name' => $customerName,
+                'vehicle_type' => $vehicleType,
+                'effective_from' => $effectiveFrom,
+            ]);
+        }
+
+        $vehicleRate->rate = $rate;
+        $vehicleRate->updated_by = $updatedBy;
+        $vehicleRate->save();
+
+        return $vehicleRate;
+    }
+
     private function dailyRevenueLines(Collection $visitGroups, string $date): array
     {
         if ($visitGroups->isEmpty()) {
@@ -222,9 +317,9 @@ class VehicleRevenueController extends Controller
 
         $lines = [];
         foreach ($visitGroups as $group) {
-            $globalRate = $globalRates[$group->vehicle_type] ?? null;
-            $rate = $globalRate ?? $customerRates[$group->customer_name][$group->vehicle_type] ?? null;
-            $lineCustomerName = $globalRate === null ? $group->customer_name : '*';
+            $customerRate = $customerRates[$group->customer_name][$group->vehicle_type] ?? null;
+            $rate = $customerRate ?? $globalRates[$group->vehicle_type] ?? null;
+            $lineCustomerName = $customerRate === null ? ($rate === null ? $group->customer_name : '*') : $group->customer_name;
             $lineKey = $lineCustomerName;
 
             if (! isset($lines[$group->vehicle_type][$lineKey])) {
@@ -249,8 +344,12 @@ class VehicleRevenueController extends Controller
             ->all();
     }
 
-    public function photo(VehicleVisit $vehicleVisit, string $side): BinaryFileResponse
+    public function photo(Request $request, VehicleVisit $vehicleVisit, string $side): BinaryFileResponse
     {
+        if ($request->user()->role === 'operator') {
+            abort_unless($vehicleVisit->recorded_by === $request->user()->id, 404);
+        }
+
         abort_unless(in_array($side, ['arrival', 'departure'], true), 404);
         $path = $side === 'arrival' ? $vehicleVisit->arrival_photo_path : $vehicleVisit->departure_photo_path;
         abort_unless(is_string($path) && Storage::disk('local')->exists($path), 404);
@@ -265,6 +364,31 @@ class VehicleRevenueController extends Controller
         return view('vehicle-revenue.show', [
             'visit' => $vehicleVisit,
             'vehicleTypes' => VehicleVisit::vehicleTypes(),
+            'materialTypes' => VehicleVisit::materialTypes(),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function operatorHistory(Request $request, array $filters): View
+    {
+        $visits = VehicleVisit::query()
+            ->where('recorded_by', $request->user()->id)
+            ->when($filters['date'] ?? null, fn (Builder $query, string $date) => $query->whereDate('arrived_at', $date))
+            ->when($filters['customer'] ?? null, fn (Builder $query, string $customer) => $query->where('customer_name', $customer))
+            ->when($filters['vehicle_type'] ?? null, fn (Builder $query, string $type) => $query->where('vehicle_type', $type))
+            ->when($filters['plate'] ?? null, fn (Builder $query, string $plate) => $query->where('plate_number', 'like', '%'.trim($plate).'%'))
+            ->latest('arrived_at')
+            ->latest('id')
+            ->paginate(25)
+            ->withQueryString();
+
+        return view('vehicle-visits.history', [
+            'visits' => $visits,
+            'filters' => $filters,
+            'vehicleTypes' => VehicleVisit::vehicleTypes(),
+            'materialTypes' => VehicleVisit::materialTypes(),
         ]);
     }
 }

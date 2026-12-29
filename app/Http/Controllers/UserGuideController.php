@@ -18,18 +18,23 @@ class UserGuideController extends Controller
             'operator' => [
                 'roleLabel' => 'Manager Lapangan',
                 'roleAvatar' => 'ML',
-                'intro' => 'Catat kendaraan DT/CD saat masuk dan keluar lokasi. Nomor catatan, tanggal, dan waktu dibuat otomatis; foto masuk dan keluar wajib disimpan.',
+                'intro' => 'Catat kendaraan DT atau CD, pantau riwayat catatan sendiri, dan buka dokumentasi foto masuk/keluar.',
                 'quickLinks' => [
-                    ['label' => 'Input Kendaraan DT/CD', 'url' => route('vehicle-visits.create'), 'icon' => 'KD'],
+                    ['label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'DB'],
+                    ['label' => 'Input Kendaraan DT', 'url' => route('vehicle-visits.dump-truck.create'), 'icon' => 'DT'],
+                    ['label' => 'Input Kendaraan CD', 'url' => route('vehicle-visits.colt-diesel.create'), 'icon' => 'CD'],
+                    ['label' => 'Riwayat Pesanan Unit', 'url' => route('vehicle-revenue.index'), 'icon' => 'RU'],
+                    ['label' => 'Dokumentasi Kendaraan', 'url' => route('vehicle-documentation.index'), 'icon' => 'DK'],
                 ],
-                'notice' => 'Pastikan customer, jenis kendaraan, dan nomor polisi sesuai sebelum menyimpan. Catatan masuk hanya dapat diselesaikan oleh Manager yang membuatnya. Ambil foto kendaraan saat masuk dan saat keluar; waktu mengikuti server. Manager Lapangan tidak mengatur tarif atau membuka riwayat kendaraan dan rekap pemasukan. Hubungi Keuangan jika customer atau tarif belum tersedia.',
+                'notice' => 'Pastikan customer, jenis kendaraan, jenis material (diayak atau tidak diayak), dan nomor polisi sesuai sebelum menyimpan. Pilih tanggal operasional yang benar; jam masuk dan keluar dicatat otomatis. Catatan masuk hanya dapat diselesaikan oleh Manager yang membuatnya. Riwayat dan dokumentasi yang tersedia hanya milik akun Anda. Manager Lapangan tidak melihat rekap pemasukan atau mengatur tarif; hubungi Keuangan jika customer atau tarif belum tersedia.',
                 'steps' => [
                     [
                         'icon' => 'DT',
-                        'title' => 'Catat kendaraan masuk',
-                        'description' => 'Pilih customer dan DT/CD, isi nomor polisi, lalu ambil foto kendaraan saat masuk. Tanggal, jam masuk, dan nomor catatan dibuat otomatis oleh sistem.',
+                        'title' => 'Catat kendaraan DT atau CD',
+                        'description' => 'Buka menu input sesuai jenis kendaraan, pilih tanggal operasional, isi customer, jenis material (diayak atau tidak diayak), dan nomor polisi, lalu ambil foto kendaraan saat masuk. Jam dan nomor catatan dibuat otomatis.',
                         'links' => [
-                            ['label' => 'Input kendaraan masuk', 'url' => route('vehicle-visits.create')],
+                            ['label' => 'Input Kendaraan DT', 'url' => route('vehicle-visits.dump-truck.create')],
+                            ['label' => 'Input Kendaraan CD', 'url' => route('vehicle-visits.colt-diesel.create')],
                         ],
                     ],
                     [
@@ -39,15 +44,19 @@ class UserGuideController extends Controller
                     ],
                     [
                         'icon' => 'CEK',
-                        'title' => 'Jaga data tetap sesuai',
-                        'description' => 'Gunakan nomor polisi yang terlihat pada foto dan pilih customer serta jenis yang benar. Tarif, riwayat, dan penguncian rekap menjadi tanggung jawab Keuangan.',
+                        'title' => 'Periksa riwayat dan dokumentasi',
+                        'description' => 'Buka riwayat untuk memeriksa catatan kendaraan milik Anda atau dokumentasi untuk melihat foto kendaraan masuk dan keluar.',
+                        'links' => [
+                            ['label' => 'Riwayat Pesanan Unit', 'url' => route('vehicle-revenue.index')],
+                            ['label' => 'Dokumentasi Kendaraan', 'url' => route('vehicle-documentation.index')],
+                        ],
                     ],
                 ],
             ],
             'finance' => [
                 'roleLabel' => 'Keuangan',
                 'roleAvatar' => '💼',
-                'intro' => 'Periksa riwayat kendaraan DT/CD, atur tarif customer yang berlaku, kunci rekap pemasukan harian, lalu kelola invoice, pembayaran, penggajian, dan laporan usaha. Manager Lapangan hanya mencatat kendaraan masuk dan keluar beserta fotonya.',
+                'intro' => 'Periksa riwayat kendaraan DT/CD, atur tarif umum atau tarif khusus customer, kunci rekap pemasukan harian, lalu kelola invoice, pembayaran, penggajian, dan laporan usaha. Manager Lapangan mencatat kendaraan dan melihat riwayat serta dokumentasi miliknya.',
                 'quickLinks' => [
                     ['label' => 'Buku Kas', 'url' => route('reports.ledger'), 'icon' => 'BK'],
                     ['label' => 'Pemasukan', 'url' => route('customer-invoices.index'), 'icon' => 'PM'],
@@ -57,7 +66,7 @@ class UserGuideController extends Controller
                     ['label' => 'Pengajuan Dana', 'url' => route('fund-requests.index'), 'icon' => 'DA'],
                     ['label' => 'Penggajian', 'url' => route('payrolls.index'), 'icon' => 'GJ'],
                 ],
-                'notice' => 'Riwayat kendaraan menampilkan waktu masuk/keluar, customer, jenis DT/CD, nomor polisi, dan foto. Tarif diberlakukan berdasarkan tanggal dan jenis kendaraan; perubahan tarif tidak mengubah rekap yang telah dikunci. Periksa jumlah unit dan tarif setiap customer sebelum mengunci rekap harian. Untuk transaksi perjalanan lama, periksa kesesuaian tarif, jumlah ditagihkan, dan bukti sebelum menagih invoice. Untuk setiap DP atau pembayaran pelanggan, pilih metode Transfer atau Tunai, lalu catat tanggal, nominal, serta bukti transfer atau kuitansi/serah-terima tunai. Foto bukti wajib disimpan saat mencatat pembayaran pengeluaran dan pencairan dana, baik transfer maupun tunai. Pengembalian sisa di atas Rp0 juga wajib memiliki foto bukti; pengembalian Rp0 dikecualikan. Pengajuan pengeluaran Direktur tersedia melalui bagian dan filter khusus pada halaman Pengeluaran. Saat meminta perbaikan pengajuan, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
+                'notice' => 'Riwayat kendaraan menampilkan waktu masuk/keluar, customer, jenis DT/CD, nomor polisi, dan foto. Tarif khusus customer akan digunakan lebih dulu; tarif umum berlaku jika tarif customer belum ditetapkan. Tarif diberlakukan berdasarkan tanggal dan jenis kendaraan; perubahan tarif tidak mengubah rekap yang telah dikunci. Periksa jumlah unit dan tarif setiap customer sebelum mengunci rekap harian. Untuk transaksi perjalanan lama, periksa kesesuaian tarif, jumlah ditagihkan, dan bukti sebelum menagih invoice. Untuk setiap DP atau pembayaran pelanggan, pilih metode Transfer atau Tunai, lalu catat tanggal, nominal, serta bukti transfer atau kuitansi/serah-terima tunai. Foto bukti wajib disimpan saat mencatat pembayaran pengeluaran dan pencairan dana, baik transfer maupun tunai. Pengembalian sisa di atas Rp0 juga wajib memiliki foto bukti; pengembalian Rp0 dikecualikan. Pengajuan pengeluaran Direktur tersedia melalui bagian dan filter khusus pada halaman Pengeluaran. Saat meminta perbaikan pengajuan, tulis catatan yang jelas agar pengaju tahu apa yang perlu dilengkapi.',
                 'steps' => [
                     [
                         'icon' => 'FX',

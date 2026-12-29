@@ -20,7 +20,7 @@
     <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
     <div class="app-shell {{ auth()->user()->role === 'operator' ? 'operator-shell' : '' }}">
         <aside class="sidebar">
-            <a class="brand" href="{{ route(auth()->user()->role === 'operator' ? 'vehicle-visits.create' : 'dashboard') }}">
+            <a class="brand" href="{{ route('dashboard') }}">
                 <img class="brand-mark" src="{{ asset('images/nkm-mark.svg') }}?v={{ filemtime(public_path('images/nkm-mark.svg')) }}" alt="" aria-hidden="true" width="42" height="42">
                 <span><strong>NKM Finance</strong><small>CV Nadia Karya Mandiri</small></span>
             </a>
@@ -35,7 +35,7 @@
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('customer-invoices.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('customer-invoices.*') ? 'page' : 'false' }}" href="{{ route('customer-invoices.index') }}">
                         <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.4-2.2-2.5-5-2.5S7 6.1 7 7.5 9.2 10 12 10s5 1.1 5 2.5S14.8 15 12 15s-5 1.1-5 2.5S9.2 20 12 20s5-1.1 5-2.5"/></svg></span>
-                        <span class="finance-nav-copy"><strong>Pemasukan</strong><small>Pendapatan, invoice dan pembayaran</small></span>
+                        <span class="finance-nav-copy"><strong>Invoice Customer</strong><small>Tagihan dan pembayaran pelanggan</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('customer-payments.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('customer-payments.*') ? 'page' : 'false' }}" href="{{ route('customer-payments.index') }}">
@@ -43,9 +43,19 @@
                         <span class="finance-nav-copy"><strong>Pembayaran</strong><small>Catat dan lihat pembayaran pelanggan</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
-                    <a class="finance-nav-item {{ request()->routeIs('vehicle-revenue.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-revenue.*') ? 'page' : 'false' }}" href="{{ route('vehicle-revenue.index') }}">
+                    <a class="finance-nav-item {{ request()->routeIs('other-incomes.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('other-incomes.*') ? 'page' : 'false' }}" href="{{ route('other-incomes.index') }}">
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.4-2.2-2.5-5-2.5S7 6.1 7 7.5 9.2 10 12 10s5 1.1 5 2.5S14.8 15 12 15s-5 1.1-5 2.5S9.2 20 12 20s5-1.1 5-2.5"/></svg></span>
+                        <span class="finance-nav-copy"><strong>Pemasukan lainnya</strong><small>Catat dan tinjau penerimaan lain</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('vehicle-revenue.*') && request('section') !== 'income' ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-revenue.*') && request('section') !== 'income' ? 'page' : 'false' }}" href="{{ route('vehicle-revenue.index') }}">
                         <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/><path d="M7 3v4m10-4v4"/></svg></span>
-                        <span class="finance-nav-copy"><strong>Data Operasional</strong><small>Catatan DT/CD dan pemasukan harian</small></span>
+                        <span class="finance-nav-copy"><strong>Riwayat Pesanan Unit</strong><small>Catatan DT/CD, tarif dan pemasukan harian</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">›</span>
+                    </a>
+                    <a class="finance-nav-item {{ request()->routeIs('vehicle-revenue.*') && request('section') === 'income' ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-revenue.*') && request('section') === 'income' ? 'page' : 'false' }}" href="{{ route('vehicle-revenue.index', ['section' => 'income']) }}#pemasukan-harian">
+                        <span class="finance-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.4-2.2-2.5-5-2.5S7 6.1 7 7.5 9.2 10 12 10s5 1.1 5 2.5S14.8 15 12 15s-5 1.1-5 2.5S9.2 20 12 20s5-1.1 5-2.5"/></svg></span>
+                        <span class="finance-nav-copy"><strong>Pemasukan Harian DT/CD</strong><small>Rekap unit dan pengaturan tarif</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                     <a class="finance-nav-item {{ request()->routeIs('delivery-orders.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('delivery-orders.*') ? 'page' : 'false' }}" href="{{ route('delivery-orders.index') }}">
@@ -109,23 +119,31 @@
                         <span class="finance-nav-arrow" aria-hidden="true">›</span>
                     </a>
                 @elseif (auth()->user()->role === 'operator')
-                    <a class="operational-start-link {{ request()->routeIs('vehicle-visits.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-visits.*') ? 'page' : 'false' }}" href="{{ route('vehicle-visits.create') }}">
+                    <a class="operational-start-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}" href="{{ route('dashboard') }}">
+                        <span class="operational-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>
+                        <span class="finance-nav-copy"><strong>Dashboard</strong><small>Ringkasan catatan kendaraan</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                    <a class="operational-start-link {{ request()->routeIs('vehicle-visits.dump-truck.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-visits.dump-truck.*') ? 'page' : 'false' }}" href="{{ route('vehicle-visits.dump-truck.create') }}">
                         <span class="operational-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/><path d="M8 10h3m-1.5-1.5v3"/></svg></span>
-                        <span class="finance-nav-copy"><strong>Input Kendaraan DT/CD</strong><small>Catat masuk dan keluar</small></span>
+                        <span class="finance-nav-copy"><strong>Input Kendaraan DT</strong><small>Catat dump truck masuk dan keluar</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">&rsaquo;</span>
                     </a>
-                    <a class="operational-start-link {{ request()->routeIs('expenses.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}" href="{{ route('expenses.index') }}">
-                        <span class="operational-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/><path d="M7 7.5V5.8A1.8 1.8 0 0 1 8.8 4H18"/></svg></span>
-                        <span class="finance-nav-copy"><strong>Pengeluaran</strong><small>Ajukan dan pantau pengeluaran</small></span>
+                    <a class="operational-start-link {{ request()->routeIs('vehicle-visits.colt-diesel.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-visits.colt-diesel.*') ? 'page' : 'false' }}" href="{{ route('vehicle-visits.colt-diesel.create') }}">
+                        <span class="operational-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/><path d="M8 10h3m-1.5-1.5v3"/></svg></span>
+                        <span class="finance-nav-copy"><strong>Input Kendaraan CD</strong><small>Catat colt diesel masuk dan keluar</small></span>
                         <span class="finance-nav-arrow" aria-hidden="true">&rsaquo;</span>
                     </a>
-                    @can('view-other-incomes')
-                        <a class="operational-start-link {{ request()->routeIs('other-incomes.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('other-incomes.*') ? 'page' : 'false' }}" href="{{ route('other-incomes.index') }}">
-                            <span class="operational-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.4-2.2-2.5-5-2.5S7 6.1 7 7.5 9.2 10 12 10s5 1.1 5 2.5S14.8 15 12 15s-5 1.1-5 2.5S9.2 20 12 20s5-1.1 5-2.5"/></svg></span>
-                            <span class="finance-nav-copy"><strong>Pemasukan lainnya</strong><small>Catat pemasukan di luar perjalanan</small></span>
-                            <span class="finance-nav-arrow" aria-hidden="true">&rsaquo;</span>
-                        </a>
-                    @endcan
+                    <a class="operational-start-link {{ request()->routeIs('vehicle-revenue.index') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-revenue.index') ? 'page' : 'false' }}" href="{{ route('vehicle-revenue.index') }}">
+                        <span class="operational-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></span>
+                        <span class="finance-nav-copy"><strong>Riwayat Pesanan Unit</strong><small>Lihat catatan kendaraan Anda</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                    <a class="operational-start-link {{ request()->routeIs('vehicle-documentation.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-documentation.*') ? 'page' : 'false' }}" href="{{ route('vehicle-documentation.index') }}">
+                        <span class="operational-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span>
+                        <span class="finance-nav-copy"><strong>Dokumentasi Kendaraan</strong><small>Foto kendaraan masuk dan keluar</small></span>
+                        <span class="finance-nav-arrow" aria-hidden="true">&rsaquo;</span>
+                    </a>
                 @else
                 <div class="nav-section-label">UTAMA</div>
                 <a class="{{ request()->routeIs('dashboard') ? 'active' : '' }}" aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}" href="{{ route('dashboard') }}">
@@ -325,20 +343,26 @@
 
     <nav class="mobile-tabbar" aria-label="Navigasi cepat">
         @if (auth()->user()->role === 'operator')
-            <a class="mobile-tabbar-item {{ request()->routeIs('vehicle-visits.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-visits.*') ? 'page' : 'false' }}" href="{{ route('vehicle-visits.create') }}">
+            <a class="mobile-tabbar-item {{ request()->routeIs('dashboard') ? 'active' : '' }}" aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}" href="{{ route('dashboard') }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+                <span>Dashboard</span>
+            </a>
+            <a class="mobile-tabbar-item {{ request()->routeIs('vehicle-visits.dump-truck.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-visits.dump-truck.*') ? 'page' : 'false' }}" href="{{ route('vehicle-visits.dump-truck.create') }}">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/><path d="M8 10h3m-1.5-1.5v3"/></svg>
-                <span>Input kendaraan</span>
+                <span>Input DT</span>
             </a>
-            <a class="mobile-tabbar-item {{ request()->routeIs('expenses.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('expenses.*') ? 'page' : 'false' }}" href="{{ route('expenses.index') }}">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16v12H4z"/><path d="M4 10.5h16M8 15h3"/><path d="M7 7.5V5.8A1.8 1.8 0 0 1 8.8 4H18"/></svg>
-                <span>Pengeluaran</span>
+            <a class="mobile-tabbar-item {{ request()->routeIs('vehicle-visits.colt-diesel.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-visits.colt-diesel.*') ? 'page' : 'false' }}" href="{{ route('vehicle-visits.colt-diesel.create') }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/><path d="M8 10h3m-1.5-1.5v3"/></svg>
+                <span>Input CD</span>
             </a>
-            @can('view-other-incomes')
-                <a class="mobile-tabbar-item {{ request()->routeIs('other-incomes.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('other-incomes.*') ? 'page' : 'false' }}" href="{{ route('other-incomes.index') }}">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M17 7.5c0-1.4-2.2-2.5-5-2.5S7 6.1 7 7.5 9.2 10 12 10s5 1.1 5 2.5S14.8 15 12 15s-5 1.1-5 2.5S9.2 20 12 20s5-1.1 5-2.5"/></svg>
-                    <span>Pemasukan</span>
-                </a>
-            @endcan
+            <a class="mobile-tabbar-item {{ request()->routeIs('vehicle-revenue.index') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-revenue.index') ? 'page' : 'false' }}" href="{{ route('vehicle-revenue.index') }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>
+                <span>Riwayat</span>
+            </a>
+            <a class="mobile-tabbar-item {{ request()->routeIs('vehicle-documentation.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('vehicle-documentation.*') ? 'page' : 'false' }}" href="{{ route('vehicle-documentation.index') }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>
+                <span>Dokumentasi</span>
+            </a>
         @else
         <a class="mobile-tabbar-item {{ request()->routeIs('dashboard') ? 'active' : '' }}"
             aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}"

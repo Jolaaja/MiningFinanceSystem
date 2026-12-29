@@ -58,21 +58,24 @@ class OtherIncomeWorkflowTest extends TestCase
 
         $this->actingAs($operator)
             ->get(route('other-incomes.index'))
+            ->assertForbidden();
+
+        $this->actingAs($finance)
+            ->get(route('other-incomes.index'))
             ->assertOk()
             ->assertSeeText('Cara memakai Pemasukan lainnya');
-
         $this->get(route('other-incomes.create'))
             ->assertOk()
             ->assertSeeText('Catat pemasukan lain');
 
-        $this->actingAs($finance)
+        $this->actingAs($operator)
             ->get(route('other-incomes.create'))
             ->assertForbidden();
     }
 
-    public function test_manager_submits_other_income_with_photo_and_notifies_active_finance(): void
+    public function test_finance_submits_other_income_with_photo_and_notifies_active_finance(): void
     {
-        $operator = User::factory()->create(['name' => 'Manager Lapangan', 'role' => 'operator']);
+        $operator = User::factory()->create(['name' => 'Staf Keuangan', 'role' => 'finance']);
         $finance = User::factory()->create(['role' => 'finance', 'is_active' => true]);
         Storage::fake('local');
         Notification::fake();
@@ -104,7 +107,7 @@ class OtherIncomeWorkflowTest extends TestCase
     public function test_only_finance_can_review_other_income_and_submitter_receives_the_decision(): void
     {
         Notification::fake();
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'finance']);
         $otherOperator = User::factory()->create(['role' => 'operator']);
         $finance = User::factory()->create(['role' => 'finance']);
         $owner = User::factory()->create(['role' => 'owner']);
@@ -123,13 +126,18 @@ class OtherIncomeWorkflowTest extends TestCase
 
         $this->actingAs($otherOperator)
             ->get(route('other-incomes.index'))
+            ->assertForbidden();
+
+        $this->actingAs($finance)
+            ->get(route('other-incomes.index'))
             ->assertOk()
             ->assertSeeText($otherIncome->incomeNumber())
-            ->assertDontSeeText($income->incomeNumber());
+            ->assertSeeText($income->incomeNumber());
 
-        $this->post(route('other-incomes.review', $income), [
-            'status' => OtherIncome::STATUS_REJECTED,
-        ])->assertForbidden();
+        $this->actingAs($otherOperator)
+            ->post(route('other-incomes.review', $income), [
+                'status' => OtherIncome::STATUS_REJECTED,
+            ])->assertForbidden();
 
         $this->actingAs($finance)
             ->from(route('other-incomes.index'))
@@ -212,7 +220,7 @@ class OtherIncomeWorkflowTest extends TestCase
             ->assertDontSeeText($otherIncome->incomeNumber());
     }
 
-    public function test_operator_search_does_not_escape_their_income_scope(): void
+    public function test_operator_cannot_open_other_income_history(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);
         $otherOperator = User::factory()->create(['role' => 'operator']);
@@ -227,14 +235,10 @@ class OtherIncomeWorkflowTest extends TestCase
 
         $this->actingAs($operator)
             ->get(route('other-incomes.index', ['q' => 'Pemasukan milik sendiri']))
-            ->assertOk()
-            ->assertSeeText($ownIncome->incomeNumber())
-            ->assertDontSeeText($otherIncome->incomeNumber());
+            ->assertForbidden();
 
         $this->get(route('other-incomes.index', ['q' => 'KODE-PEMASUKAN-RAHASIA']))
-            ->assertOk()
-            ->assertViewHas('incomes', fn ($incomes): bool => $incomes->total() === 0)
-            ->assertDontSeeText($otherIncome->incomeNumber());
+            ->assertForbidden();
     }
 
     public function test_only_approved_other_income_is_in_cash_reports_and_income_export(): void
@@ -305,7 +309,7 @@ class OtherIncomeWorkflowTest extends TestCase
 
         $this->actingAs($otherOperator)
             ->get(route('other-incomes.evidence', $income))
-            ->assertNotFound();
+            ->assertForbidden();
 
         $this->actingAs($finance)
             ->get(route('other-incomes.evidence', $income))

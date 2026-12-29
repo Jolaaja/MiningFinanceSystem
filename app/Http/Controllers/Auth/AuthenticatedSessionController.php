@@ -13,7 +13,7 @@ class AuthenticatedSessionController extends Controller
     public function create(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route(Auth::user()?->role === 'operator' ? 'vehicle-visits.create' : 'dashboard');
+            return redirect()->route('dashboard');
         }
 
         return view('auth.login');
@@ -33,10 +33,6 @@ class AuthenticatedSessionController extends Controller
         }
 
         $request->session()->regenerate();
-
-        if ($request->user()?->role === 'operator') {
-            return redirect()->route('vehicle-visits.create');
-        }
 
         return redirect()->intended(route('dashboard'));
     }

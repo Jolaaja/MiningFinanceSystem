@@ -55,10 +55,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('view-operational-records', fn (User $user): bool => $user->role === 'finance');
         Gate::define('submit-work-logs', fn (User $user): bool => false);
         Gate::define('submit-deliveries', fn (User $user): bool => false);
-        Gate::define('submit-expenses', fn (User $user): bool => in_array($user->role, ['operator', 'finance', 'owner'], true));
-        Gate::define('view-expenses', fn (User $user): bool => in_array($user->role, ['operator', 'finance', 'owner'], true));
-        Gate::define('view-other-incomes', fn (User $user): bool => in_array($user->role, ['operator', 'finance'], true));
-        Gate::define('submit-other-incomes', fn (User $user): bool => $user->role === 'operator');
+        Gate::define('submit-expenses', fn (User $user): bool => in_array($user->role, ['finance', 'owner'], true));
+        Gate::define('view-expenses', fn (User $user): bool => in_array($user->role, ['finance', 'owner'], true));
+        Gate::define('view-other-incomes', fn (User $user): bool => $user->role === 'finance');
+        Gate::define('submit-other-incomes', fn (User $user): bool => $user->role === 'finance');
         Gate::define('manage-users', fn (User $user): bool => $user->role === 'finance');
         Gate::define('manage-payroll', fn (User $user): bool => $user->role === 'finance');
         Gate::define('view-payroll-summary', fn (User $user): bool => $user->role === 'owner');
@@ -68,6 +68,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('approve-lpj', fn (User $user): bool => $user->role === 'owner');
         Gate::define('record-vehicle-visits', fn (User $user): bool => $user->role === 'operator');
         Gate::define('view-operator-history', fn (User $user): bool => $user->role === 'finance');
+        Gate::define('view-vehicle-history', fn (User $user): bool => in_array($user->role, ['operator', 'finance'], true));
 
         View::composer('layouts.app', function (ViewContract $view): void {
             $user = Auth::user();

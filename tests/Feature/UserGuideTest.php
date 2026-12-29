@@ -13,7 +13,7 @@ class UserGuideTest extends TestCase
     public function test_authenticated_users_see_instructions_for_their_role(): void
     {
         $roleGuides = [
-            'operator' => ['Manager Lapangan', 'Catat kendaraan masuk', route('vehicle-visits.create')],
+            'operator' => ['Manager Lapangan', 'Catat kendaraan DT atau CD', route('vehicle-visits.dump-truck.create')],
             'finance' => ['Keuangan', 'Setujui pengajuan dan periksa LPJ', route('fund-requests.index')],
             'owner' => ['Direktur', 'Lihat laporan usaha', route('reports.index')],
         ];
@@ -46,7 +46,13 @@ class UserGuideTest extends TestCase
         $roleGuides = [
             'operator' => [
                 'ML',
-                [route('vehicle-visits.create')],
+                [
+                    route('dashboard'),
+                    route('vehicle-visits.dump-truck.create'),
+                    route('vehicle-visits.colt-diesel.create'),
+                    route('vehicle-revenue.index'),
+                    route('vehicle-documentation.index'),
+                ],
             ],
             'finance' => [
                 '💼',
@@ -109,14 +115,17 @@ class UserGuideTest extends TestCase
         $this->actingAs($operator)
             ->get(route('user-guide.index'))
             ->assertOk()
-            ->assertSee('Catat kendaraan DT/CD saat masuk dan keluar lokasi')
-            ->assertSee('Catat kendaraan masuk')
+            ->assertSee('Catat kendaraan DT atau CD, pantau riwayat catatan sendiri')
+            ->assertSee('Catat kendaraan DT atau CD')
             ->assertSee('Jam keluar dicatat otomatis')
-            ->assertSee('Manager Lapangan tidak mengatur tarif atau membuka riwayat kendaraan')
-            ->assertSee(route('vehicle-visits.create'))
+            ->assertSee('Riwayat dan dokumentasi yang tersedia hanya milik akun Anda')
+            ->assertSee(route('vehicle-visits.dump-truck.create'))
+            ->assertSee(route('vehicle-visits.colt-diesel.create'))
+            ->assertSee(route('vehicle-revenue.index'))
+            ->assertSee(route('vehicle-documentation.index'))
             ->assertDontSee(route('delivery-orders.index'))
-            ->assertSee(route('expenses.index'))
-            ->assertSee(route('other-incomes.index'))
+            ->assertDontSee(route('expenses.index'))
+            ->assertDontSee(route('other-incomes.index'))
             ->assertDontSee(route('fund-requests.index'));
     }
 
@@ -147,7 +156,7 @@ class UserGuideTest extends TestCase
             ->assertSee('Nama/email hanya dapat diubah jika akun belum memiliki riwayat')
             ->assertSee('nonaktifkan akun lama dan buat akun baru')
             ->assertSee(route('users.index'))
-            ->assertSee('Periksa riwayat kendaraan DT/CD, atur tarif customer yang berlaku, kunci rekap pemasukan harian')
+            ->assertSee('Periksa riwayat kendaraan DT/CD, atur tarif umum atau tarif khusus customer')
             ->assertSee('pengembalian Rp0 dikecualikan')
             ->assertSee('Tinjau pemasukan lainnya')
             ->assertSee(route('other-incomes.index'))
@@ -162,7 +171,7 @@ class UserGuideTest extends TestCase
             ->assertSee('Buat invoice customer')
             ->assertSee('perjalanan yang sudah disetujui Keuangan dan belum pernah ditagihkan')
             ->assertSee(route('customer-invoices.index'))
-            ->assertSee('Manager Lapangan hanya mencatat kendaraan masuk dan keluar beserta fotonya')
+            ->assertSee('Manager Lapangan mencatat kendaraan dan melihat riwayat serta dokumentasi miliknya')
             ->assertDontSee(route('delivery-orders.create'))
             ->assertSee(route('expenses.create'))
             ->assertDontSee('Catat pengeluaran operasional')
